@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.muvo.app.data.QUICK_MAX_SECONDS
 import com.muvo.app.data.TRACKS
@@ -72,11 +73,11 @@ fun VideosScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Vídeos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("Vídeos", style = SiteHeading)
             Text(
                 "Vídeos públicos do YouTube para aprender a investir, do básico à renda variável.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = SiteSub,
+                color = SITE_MUTED,
             )
         }
 
@@ -110,8 +111,8 @@ fun VideosScreen() {
             item {
                 Text(
                     "Nada encontrado para \"${query.trim()}\".",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
+                    color = SITE_MUTED,
+                    style = SiteBody,
                 )
             }
         }
@@ -123,8 +124,8 @@ fun VideosScreen() {
                     Icon(track.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Text(track.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(track.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(track.title, style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp))
+                        Text(track.subtitle, style = SiteSub, color = SITE_MUTED)
                     }
                 }
                 entry.second.forEach { video ->
@@ -140,10 +141,7 @@ fun VideosScreen() {
 
 @Composable
 private fun VideoCard(video: Video, onOpen: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen), padding = 0.dp) {
         Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.width(120.dp).height(68.dp).clip(RoundedCornerShape(8.dp))) {
                 AsyncImage(
@@ -155,11 +153,11 @@ private fun VideoCard(video: Video, onOpen: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(video.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Text(video.title, style = SiteBody, fontWeight = FontWeight.SemiBold, maxLines = 2)
                 Text(
                     "${video.channel} · ${video.duration}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = SiteTiny,
+                    color = SITE_MUTED,
                     maxLines = 1,
                 )
             }

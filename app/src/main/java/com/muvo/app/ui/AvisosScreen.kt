@@ -55,34 +55,34 @@ fun AvisosScreen(api: MuvoApi, onClose: () -> Unit) {
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Avisos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Avisos", style = SiteHeading, modifier = Modifier.weight(1f))
                 TextButton(onClick = onClose) { Text("Fechar") }
             }
         }
 
         error?.let { message ->
-            item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item { Text(message, color = MaterialTheme.colorScheme.error, style = SiteSub) }
         }
 
         if (loading) {
             item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 12.dp)) }
         } else if (lista.isEmpty() && error == null) {
             item {
-                Text("Nenhum aviso agora. Tudo certo com a sua carteira.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Nenhum aviso agora. Tudo certo com a sua carteira.", color = SITE_MUTED)
             }
         }
 
         items(lista, key = { it.id }) { a ->
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         if (a.alta) "PRIORIDADE ALTA" else "ATENÇÃO",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = SiteTiny,
                         fontWeight = FontWeight.Bold,
                         color = if (a.alta) MaterialTheme.colorScheme.error else Color(0xFFFB923C),
                     )
-                    Text(a.titulo, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                    Text(a.detalhe, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(a.titulo, style = SiteBody, fontWeight = FontWeight.Bold)
+                    Text(a.detalhe, style = SiteSub, color = SITE_MUTED)
                 }
             }
         }
