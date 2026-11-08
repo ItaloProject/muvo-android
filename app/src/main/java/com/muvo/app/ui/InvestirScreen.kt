@@ -45,6 +45,9 @@ import com.muvo.app.data.PatrimonyView
 import com.muvo.app.data.STOCK_CATALOG
 import com.muvo.app.data.STOCK_GROUPS
 import com.muvo.app.data.accountBalance
+import com.muvo.app.data.addInvestment
+import com.muvo.app.data.addStockTrade
+import com.muvo.app.data.createInvestmentAccount
 import com.muvo.app.data.detectAssetType
 import com.muvo.app.data.investmentAccounts
 import com.muvo.app.data.investments
