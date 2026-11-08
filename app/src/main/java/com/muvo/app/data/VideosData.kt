@@ -11,7 +11,7 @@ import androidx.compose.material.icons.filled.Receipt
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Vídeo público do YouTube da curadoria do site. */
@@ -144,7 +144,7 @@ val TRACKS: List<Track> = listOf(
         Video("Impostos na renda fixa: IOF e imposto de renda", "Aula completa sobre como cada imposto é calculado e cobrado.", "LZp0FjamLRo", "14:17", "Primo Pobre", "https://www.youtube.com/@PrimoPobre"),
         Video("Imposto de renda para investidores", "O que é tributado, o que é isento e como cada investimento entra na declaração.", "OyMsizSuH_E", "18:02", "Jovens na Bolsa | Caroline Francisco", "https://www.youtube.com/@jovensnabolsa"),
     )),
-    Track("renda-variavel", "Ações, fundos e ETFs", "Os primeiros passos na renda variável", Icons.Filled.TrendingUp, listOf(
+    Track("renda-variavel", "Ações, fundos e ETFs", "Os primeiros passos na renda variável", Icons.Filled.Star, listOf(
         Video("O que é renda variável", "Por que o retorno não é garantido e como lidar com o risco.", "O9_7uPt3NMI", "4:38", "Anbima", "https://www.youtube.com/@AnbimaBR"),
         Video("Como funciona a bolsa de valores", "O que é uma ação e por que o preço sobe e desce, de forma visual.", "zE3MhwFUpnA", "4:44", "Manual do Mundo", "https://www.youtube.com/@manualdomundo"),
         Video("Como funciona o mercado de ações em 5 minutos", "Empresas, investidores e a bolsa explicados de forma simples.", "QYNrr3Di-D0", "4:53", "EconoFácil", "https://www.youtube.com/@_EconoFacil"),

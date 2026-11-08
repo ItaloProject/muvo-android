@@ -1,17 +1,18 @@
 package com.muvo.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.NavigationBar
@@ -57,7 +58,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { botOpen = true }) {
-                Icon(Icons.Filled.Chat, contentDescription = "Assistente")
+                Icon(Icons.Filled.Send, contentDescription = "Assistente")
             }
         },
     ) { padding ->
@@ -96,7 +97,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
 private fun iconFor(tab: Tab) = when (tab) {
     Tab.Inicio -> Icons.Filled.Home
     Tab.Plano -> Icons.Filled.DateRange
-    Tab.Investir -> Icons.Filled.TrendingUp
+    Tab.Investir -> Icons.Filled.AccountBalance
     Tab.Metas -> Icons.Filled.Star
     Tab.Mais -> Icons.Filled.AccountCircle
     Tab.Videos -> Icons.Filled.AccountCircle
