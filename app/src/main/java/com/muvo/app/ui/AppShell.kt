@@ -54,7 +54,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
             when (tab) {
                 Tab.Inicio -> HomeScreen(api, name)
                 Tab.Plano -> PlanoScreen(api)
-                Tab.Investir -> PlaceholderScreen("Investir")
+                Tab.Investir -> InvestirScreen(api)
                 Tab.Metas -> PlaceholderScreen("Metas")
                 Tab.Videos -> VideosScreen()
                 Tab.Mais -> MoreScreen(name, onLogout, onOpenVideos = { tab = Tab.Videos })
