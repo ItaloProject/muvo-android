@@ -1,6 +1,11 @@
 package com.muvo.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.roundToInt
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -353,6 +358,99 @@ fun LinkVoltarCarteira(onClick: () -> Unit) {
         color = SITE_MUTED,
         modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
     )
+}
+
+/** Uma linha da tela Rebalancear: alocação atual, alvo e descrição. */
+data class RecomendacaoAlocacao(
+    val id: String,
+    val rotulo: String,
+    val atual: Double,
+    val ideal: Int,
+    val descricao: String,
+    /** Destino do botão "Investir em ...": "fiis", "acoes" ou "turbo". */
+    val acao: String,
+)
+
+/** Rebalancear da Live (alocação atual vs. referência), com a mesma regra de tolerância de 2 pontos do site. */
+@Composable
+fun LiveRebalancear(recs: List<RecomendacaoAlocacao>, foraReferencia: Double, onInvestir: (String) -> Unit) {
+    val tolerancia = 2.0
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            "ALOCAÇÃO ATUAL VS. REFERÊNCIA",
+            style = SiteLabel,
+            color = SITE_MUTED,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                recs.forEach { r ->
+                    val falta = r.ideal - r.atual
+                    val status = when {
+                        falta > tolerancia -> "falta"
+                        falta < -tolerancia -> "excede"
+                        else -> "ok"
+                    }
+                    val pontos = kotlin.math.abs(falta).roundToInt()
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.rotulo, style = SiteBodyStrong, maxLines = 1, modifier = Modifier.weight(1f))
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("${r.atual.roundToInt()}%", style = SiteNumberMd)
+                                Text("alvo ${r.ideal}%", style = SiteMicro, color = SITE_MUTED)
+                            }
+                        }
+                        Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+                            val altura = 8.dp.toPx()
+                            val topo = (size.height - altura) / 2
+                            drawRoundRect(
+                                color = Color(0xFF1F1F1F),
+                                topLeft = Offset(0f, topo),
+                                size = Size(size.width, altura),
+                                cornerRadius = CornerRadius(altura / 2),
+                            )
+                            val larguraAtual = size.width * (r.atual.coerceIn(0.0, 100.0) / 100).toFloat()
+                            drawRoundRect(
+                                color = SITE_FOREGROUND.copy(alpha = 0.8f),
+                                topLeft = Offset(0f, topo),
+                                size = Size(larguraAtual, altura),
+                                cornerRadius = CornerRadius(altura / 2),
+                            )
+                            val x = size.width * (r.ideal.coerceIn(0, 100) / 100f)
+                            drawRoundRect(
+                                color = SITE_FOREGROUND,
+                                topLeft = Offset(x - 1.dp.toPx(), 0f),
+                                size = Size(2.dp.toPx(), size.height),
+                                cornerRadius = CornerRadius(1.dp.toPx()),
+                            )
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.descricao, style = SiteMicro, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                            when (status) {
+                                "ok" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Icon(Lucide.Check, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(14.dp))
+                                    Text("No alvo", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFF34D399))
+                                }
+                                "falta" -> Text("Faltam $pontos pontos", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_FOREGROUND.copy(alpha = 0.8f))
+                                else -> Text("$pontos pontos acima", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFFFBBF24))
+                            }
+                        }
+                        if (status == "falta") {
+                            SitePillButton("Investir em ${r.rotulo}", onClick = { onInvestir(r.acao) }, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+        val texto = buildString {
+            append("Referência: fundos imobiliários 40% · Turbo e renda fixa 30% · ações 30% do patrimônio.")
+            if (foraReferencia >= 1) {
+                append(" Saldo em conta e Emergência somam ${foraReferencia.roundToInt()}% e ficam fora da referência.")
+            }
+        }
+        Text(texto, style = SiteMicro, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 /** Cabeçalho de uma caixinha: volta para "Caixinhas", título, subtítulo e total (SubPageHeader do site). */

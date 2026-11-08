@@ -201,8 +201,41 @@ fun InvestirScreen(api: MuvoApi) {
 
             if (secao == null) {
                 item { LiveMenu { secao = it } }
+            } else if (secao == "rebalancear") {
+                if (view != null) {
+                    item {
+                        val ativosReb = netQuantity(trades).filterValues { it > 0.0001 }.size
+                        val cxReb = calcularCaixinhas(view, accounts, investments, ativosReb)
+                        val fiiValor = netQuantity(trades).filterValues { it > 0.0001 }.entries
+                            .filter { detectAssetType(it.key) == "FII" }
+                            .sumOf { (t, q) -> q * (prices[t]?.price ?: 0.0) }
+                        val totalReb = cxReb.patrimonio
+                        fun pctReb(v: Double): Double = if (totalReb > 0) v / totalReb * 100 else 0.0
+                        val recs = listOf(
+                            RecomendacaoAlocacao("fii", "Fundos imobiliários", pctReb(fiiValor), 40, "Renda mensal sem Imposto de Renda", "fiis"),
+                            RecomendacaoAlocacao("turbo", "Turbo e renda fixa", pctReb(cxReb.turbo + cxReb.rendaFixa), 30, "Segurança e rendimento do CDI", "turbo"),
+                            RecomendacaoAlocacao("acoes", "Ações", pctReb(cxReb.acoes - fiiValor), 30, "Crescimento e dividendos", "acoes"),
+                        )
+                        LiveRebalancear(recs, (100 - recs.sumOf { it.atual }).coerceAtLeast(0.0)) { acao ->
+                            caixinha = null
+                            subCaixinha = null
+                            secao = "investimentos"
+                            if (acao == "turbo") {
+                                lancarConta = null
+                                lancarTipo = "deposito"
+                                dialog = "lancar"
+                            } else {
+                                kind = if (acao == "fiis") "fii" else "acao"
+                                filter = MOST_TRADED
+                                tab = 2
+                            }
+                        }
+                    }
+                } else {
+                    item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+                }
             } else if (secao != "investimentos") {
-                item { LiveEmBreve(if (secao == "rebalancear") "Rebalancear" else "Simulador") }
+                item { LiveEmBreve("Simulador") }
             } else if (view == null) {
                 item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
             } else if (caixinha != null) {
