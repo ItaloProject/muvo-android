@@ -8,11 +8,11 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.NavigationBar
@@ -58,7 +58,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { botOpen = true }) {
-                Icon(Icons.Filled.Send, contentDescription = "Assistente")
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Assistente")
             }
         },
     ) { padding ->
@@ -97,7 +97,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
 private fun iconFor(tab: Tab) = when (tab) {
     Tab.Inicio -> Icons.Filled.Home
     Tab.Plano -> Icons.Filled.DateRange
-    Tab.Investir -> Icons.Filled.AccountBalance
+    Tab.Investir -> Icons.Filled.Home
     Tab.Metas -> Icons.Filled.Star
     Tab.Mais -> Icons.Filled.AccountCircle
     Tab.Videos -> Icons.Filled.AccountCircle

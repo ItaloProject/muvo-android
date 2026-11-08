@@ -1,16 +1,16 @@
 package com.muvo.app.data
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Percent
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Receipt
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -28,7 +28,7 @@ fun durationSeconds(duration: String): Int = duration.split(":").fold(0) { total
 
 /** Catálogo gerado a partir de src/app/videos/catalog.ts do site. Mantenha os dois em sincronia. */
 val TRACKS: List<Track> = listOf(
-    Track("comece", "Comece por aqui", "O básico para dar o primeiro passo", Icons.Filled.School, listOf(
+    Track("comece", "Comece por aqui", "O básico para dar o primeiro passo", Icons.Filled.Info, listOf(
         Video("O que saber antes de começar a investir", "Os conceitos que evitam os erros mais comuns de quem está começando.", "NMTmXh4855c", "8:10", "O Primo Rico", "https://www.youtube.com/@primorico"),
         Video("Renda fixa e renda variável: qual a diferença?", "Os dois grandes grupos de investimento em pouco mais de 2 minutos.", "_2ofTSJX13Y", "2:16", "B3", "https://www.youtube.com/@bolsadobrasil"),
         Video("Como funcionam os juros compostos", "Por que o tempo é o maior aliado de quem investe.", "SpyWH9U15Ek", "7:32", "Investidor Sardinha l Raul Sena", "https://www.youtube.com/@investidorsardinha"),
@@ -45,7 +45,7 @@ val TRACKS: List<Track> = listOf(
         Video("Guia básico para começar a investir com pouco dinheiro", "O caminho para sair da poupança mesmo com valores pequenos.", "JtDrb2BPBf4", "10:08", "Me Poupe!", "https://www.youtube.com/@MePoupe"),
         Video("Como montar uma carteira de investimentos para iniciantes", "Diversificação na prática: quanto colocar em cada tipo de investimento.", "eMDgWLWOX84", "24:08", "O Primo Rico", "https://www.youtube.com/@primorico"),
     )),
-    Track("organize", "Organize seu dinheiro", "Orçamento, economia e reserva antes de investir", Icons.Filled.AccountBalanceWallet, listOf(
+    Track("organize", "Organize seu dinheiro", "Orçamento, economia e reserva antes de investir", Icons.Filled.HomeWallet, listOf(
         Video("Educação financeira para iniciantes: o que é e como começar", "Pilares básicos: receitas, despesas, reserva e uso consciente do crédito.", "7NNsg7N6__Q", "3:51", "Alfa | Safra Financeira", "https://www.youtube.com/@AlfaConsignado"),
         Video("O que é educação financeira", "Uma introdução ilustrada sobre como usar melhor o dinheiro.", "CB5zuxQl5ro", "9:13", "Manual da Evolução", "https://www.youtube.com/@manualdaevolucao"),
         Video("Como construir um orçamento inteligente", "Os passos para saber quanto entra, quanto sai e quanto sobra.", "UxKLoTbskyM", "4:46", "Gustavo Cerbasi", "https://www.youtube.com/@GustavocerbasiBr"),
@@ -64,7 +64,7 @@ val TRACKS: List<Track> = listOf(
         Video("Onde investir a reserva de emergência", "Tesouro Selic, CDB de liquidez diária ou fundo DI: qual rende mais.", "HgubixK-zbI", "19:54", "Bruno Perini - Você MAIS Rico", "https://www.youtube.com/@brunoperini"),
         Video("Como formar a reserva de emergência em 3 fases", "Do primeiro valor guardado até a reserva completa, com exemplos ilustrados.", "Dnl6Y4jghbo", "12:26", "Manual da Evolução", "https://www.youtube.com/@manualdaevolucao"),
     )),
-    Track("dividas", "Dívidas e crédito", "Cartão, cheque especial, financiamento e como sair do vermelho", Icons.Filled.CreditCard, listOf(
+    Track("dividas", "Dívidas e crédito", "Cartão, cheque especial, financiamento e como sair do vermelho", Icons.Filled.Warning, listOf(
         Video("Crédito rotativo: o que é e como funciona", "O que acontece quando a fatura do cartão não é paga inteira.", "MKNq57ERk1k", "4:59", "Brayan Souza", "https://www.youtube.com/@brayansouza6209"),
         Video("Juros do cartão de crédito: como calcular", "Quanto a dívida do cartão cresce mês a mês.", "aMOb6GC5B1U", "3:12", "Inter", "https://www.youtube.com/@interbr"),
         Video("Cheque especial: como funciona e quanto custa", "Os juros do limite da conta e quando ele vira armadilha.", "ByiNh1qmM14", "5:30", "Serasa Ensina", "https://www.youtube.com/@serasa"),
@@ -81,7 +81,7 @@ val TRACKS: List<Track> = listOf(
         Video("Como sair das dívidas com um plano realista", "Cortes, renegociação e a ordem certa para pagar o que deve.", "8zj0GJKTWwE", "13:07", "O Primo Rico", "https://www.youtube.com/@primorico"),
         Video("Aula sobre cartão de crédito", "Fatura, limite, rotativo e como usar o cartão sem cair em dívida.", "SFVMh69Roas", "17:13", "Primo Pobre", "https://www.youtube.com/@PrimoPobre"),
     )),
-    Track("juros", "Selic, CDI e inflação", "As taxas e índices que movem todos os investimentos", Icons.Filled.Percent, listOf(
+    Track("juros", "Selic, CDI e inflação", "As taxas e índices que movem todos os investimentos", Icons.Filled.Build, listOf(
         Video("O que é a taxa Selic", "A explicação oficial do Banco Central sobre a taxa básica de juros.", "00DbSCX96wU", "4:22", "Banco Central do Brasil", "https://www.youtube.com/@BancoCentralBR"),
         Video("O que é a taxa Selic e como ela funciona", "Como a Selic afeta o crédito, a inflação e o seu bolso.", "WBNkhIaY7gc", "4:32", "Nexo Jornal", "https://www.youtube.com/@NexojornalBr"),
         Video("Como a Selic afeta a economia", "Por que a taxa sobe ou desce e o efeito nos investimentos.", "pOLfcwCX30k", "7:19", "InfoMoney", "https://www.youtube.com/@infomoney"),
@@ -102,7 +102,7 @@ val TRACKS: List<Track> = listOf(
         Video("Quanto rendem CDI, Selic e IPCA em dinheiro", "Como transformar as porcentagens dos investimentos em reais, passo a passo.", "dss4yx6HVl0", "16:54", "Primo Pobre", "https://www.youtube.com/@PrimoPobre"),
         Video("Como funciona a economia", "Juros, inflação, crédito e crescimento ligados em uma explicação só.", "EA2aFfOXPA8", "14:39", "O Primo Rico", "https://www.youtube.com/@primorico"),
     )),
-    Track("renda-fixa", "Renda fixa", "CDB, LCI, LCA, Tesouro Direto, debêntures e FGC", Icons.Filled.AccountBalance, listOf(
+    Track("renda-fixa", "Renda fixa", "CDB, LCI, LCA, Tesouro Direto, debêntures e FGC", Icons.Filled.Home, listOf(
         Video("O que é renda fixa", "Como funciona emprestar dinheiro em troca de juros.", "NER6scqNqAc", "5:52", "Anbima", "https://www.youtube.com/@AnbimaBR"),
         Video("CDB explicado de forma simples", "O que é, quanto rende e por que tem a garantia do FGC.", "qskeCTIsias", "3:08", "O Primo Primata", "https://www.youtube.com/@OPrimoPrimata"),
         Video("Diferença entre CDB e CDI", "Um é investimento, o outro é taxa: entenda de uma vez.", "pQg47rASBD4", "6:10", "Luciana Fiaux | dominesuasfinancas", "https://www.youtube.com/@lucianafiauxdomine"),
@@ -131,7 +131,7 @@ val TRACKS: List<Track> = listOf(
         Video("Tesouro Selic e Tesouro IPCA+ para iniciantes", "Para que serve cada título e qual escolher para cada objetivo.", "Dugg9Eb_mhw", "15:54", "Manual da Evolução", "https://www.youtube.com/@manualdaevolucao"),
         Video("Tesouro Selic: passo a passo para investir", "Ideal para reserva de emergência, com liquidez e baixo risco.", "9q8fWrCR2ZI", "10:07", "Luciana Fiaux | dominesuasfinancas", "https://www.youtube.com/@lucianafiauxdomine"),
     )),
-    Track("taxas", "Taxas e impostos", "O que é descontado do seu rendimento", Icons.Filled.Receipt, listOf(
+    Track("taxas", "Taxas e impostos", "O que é descontado do seu rendimento", Icons.Filled.Create, listOf(
         Video("Imposto de renda e IOF nos investimentos", "A tabela regressiva, o IOF nos primeiros 30 dias e o que é isento.", "U2xOmP9w9t8", "6:03", "Douglas Gambim", "https://www.youtube.com/@DouglasGambim"),
         Video("O que é o IOF", "O imposto sobre operações financeiras e quando ele é cobrado.", "5r7kM6ZkYb8", "3:27", "Cooperativas Ailos", "https://www.youtube.com/@SistemaAilos"),
         Video("Come-cotas: o que é e como funciona", "O imposto antecipado que os fundos cobram em maio e novembro.", "e0cIV-BKK8g", "6:36", "T2 Educação", "https://www.youtube.com/@T2educacao"),
@@ -171,7 +171,7 @@ val TRACKS: List<Track> = listOf(
         Video("Como investir em ações: aula para iniciantes", "O que é uma ação, como comprar e o que analisar antes de escolher.", "qQ1f8o_zF-o", "11:28", "Jovens na Bolsa | Caroline Francisco", "https://www.youtube.com/@jovensnabolsa"),
         Video("Aula sobre fundos imobiliários (FIIs)", "Tijolo, papel e o essencial para começar.", "xQOWiQMzq3M", "1:05:34", "POP SHOW TV", "https://www.youtube.com/@pobreshow"),
     )),
-    Track("previdencia", "Aposentadoria e previdência", "Planejar o futuro e entender a previdência privada", Icons.Filled.Savings, listOf(
+    Track("previdencia", "Aposentadoria e previdência", "Planejar o futuro e entender a previdência privada", Icons.Filled.Favorite, listOf(
         Video("Planeje sua aposentadoria", "Quanto juntar e por que começar cedo faz tanta diferença.", "1qYAd3i2W6M", "4:46", "Gustavo Cerbasi", "https://www.youtube.com/@GustavocerbasiBr"),
         Video("Como construir um plano seguro para a aposentadoria", "Os passos para não depender só do INSS.", "RbPUxJJMVIY", "6:14", "Gustavo Cerbasi", "https://www.youtube.com/@GustavocerbasiBr"),
         Video("Previdência privada explicada de forma simples", "PGBL ou VGBL: qual combina com a sua declaração de imposto.", "fdcBQkyeBi4", "3:14", "O Primo Primata", "https://www.youtube.com/@OPrimoPrimata"),
@@ -181,7 +181,7 @@ val TRACKS: List<Track> = listOf(
         Video("VGBL e PGBL: aula sobre previdência privada", "Como cada plano é tributado, as tabelas de imposto e para quem cada um serve.", "hgT2QZBXTKM", "11:59", "T2 Educação", "https://www.youtube.com/@T2educacao"),
         Video("Como se aposentar em 15 anos", "Quanto investir por mês e quanto juntar para viver de renda.", "GuunpX6hIVg", "11:37", "Investidor Sardinha l Raul Sena", "https://www.youtube.com/@investidorsardinha"),
     )),
-    Track("exterior", "Exterior e criptomoedas", "Dólar, investimentos fora do Brasil e os riscos das criptomoedas", Icons.Filled.Public, listOf(
+    Track("exterior", "Exterior e criptomoedas", "Dólar, investimentos fora do Brasil e os riscos das criptomoedas", Icons.Filled.LocationOn, listOf(
         Video("Como investir nos Estados Unidos de forma simples", "Os caminhos para ter investimentos em dólar.", "nMfkXIYzdME", "6:15", "Os Economistas Podcast", "https://www.youtube.com/@oseconomistas"),
         Video("Renda fixa no exterior, em dólar e euro", "Como proteger parte do patrimônio em outras moedas.", "_-Bv_bGkf_g", "9:55", "Primo Pobre", "https://www.youtube.com/@PrimoPobre"),
         Video("Bitcoin e blockchain: como funcionam", "Por que não dá para copiar e colar um bitcoin.", "0Mt16eeCv78", "8:41", "Manual do Mundo", "https://www.youtube.com/@manualdomundo"),
@@ -190,7 +190,7 @@ val TRACKS: List<Track> = listOf(
         Video("Taxa de câmbio: como funciona", "Por que o dólar sobe e desce e como isso afeta preços e investimentos.", "ygjjcwZLm_4", "11:52", "Gabriela Mosmann", "https://www.youtube.com/@gabimosmann"),
         Video("Bitcoin para leigos", "O básico sobre o que é o bitcoin, como funciona e quais são os riscos.", "HpfCXch-pno", "16:27", "Breno Perrucho - Jovens de Negócios", "https://www.youtube.com/@jovensdenegocios"),
     )),
-    Track("protecao", "Proteja seu dinheiro", "Como reconhecer golpes, pirâmides e promessas falsas", Icons.Filled.Shield, listOf(
+    Track("protecao", "Proteja seu dinheiro", "Como reconhecer golpes, pirâmides e promessas falsas", Icons.Filled.Lock, listOf(
         Video("Como reconhecer fraudes em investimentos", "Os sinais de pirâmide e de promessas de ganho fácil.", "HQ6OnZZOvhE", "7:22", "Anbima", "https://www.youtube.com/@AnbimaBR"),
         Video("Pirâmide financeira explicada de forma simples", "Como o esquema funciona e por que sempre quebra.", "_sck44AlejY", "3:18", "O Primo Primata", "https://www.youtube.com/@OPrimoPrimata"),
         Video("Como reconhecer pirâmides financeiras", "As características que entregam um esquema fraudulento.", "x1WTG89qUp8", "8:04", "Suno Notícias", "https://www.youtube.com/@SunoNot%C3%ADcias"),

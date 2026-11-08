@@ -24,15 +24,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -208,7 +207,7 @@ fun PlanoScreen(api: MuvoApi) {
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Novo grupo")
                     }
@@ -223,7 +222,7 @@ fun PlanoScreen(api: MuvoApi) {
                         },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Copiar mês")
                     }
@@ -570,11 +569,7 @@ private fun GroupCard(
                     onClick = onToggleDone,
                     label = { Text(if (done) "Feito neste mês" else "Marcar como feito") },
                     leadingIcon = {
-                        Icon(
-                            if (done) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        CheckMark(checked = done, size = 16.dp)
                     },
                 )
             }
@@ -624,11 +619,7 @@ private fun ItemRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onTogglePaid) {
-            Icon(
-                if (item.paid) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
-                contentDescription = if (item.paid) "Pago" else "Marcar como pago",
-                tint = if (item.paid) COLOR_SOBRA else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            CheckMark(checked = item.paid)
         }
         Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(typeColor))
         Spacer(Modifier.width(8.dp))
@@ -826,7 +817,7 @@ private fun IncomesDialog(
                     }
                 }
                 TextButton(onClick = onCopyPrevious) {
-                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Copiar do mês anterior")
                 }
