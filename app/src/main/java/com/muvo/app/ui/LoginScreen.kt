@@ -1,41 +1,65 @@
 package com.muvo.app.ui
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muvo.app.R
 import com.muvo.app.data.LoginResult
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.ui.icons.Lucide
+import com.muvo.app.ui.theme.DmSans
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Login com o visual do site (src/components/login-screen.tsx). */
 @Composable
 fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var mostrarSenha by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     /** Conta já conectada em outro aparelho: pergunta antes de desconectar o outro. */
@@ -59,61 +83,129 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
+        modifier = Modifier.fillMaxSize().siteBackground().padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("MUVO", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Text(
-            "Entre com a sua conta",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp, bottom = 28.dp),
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.muvo_lockup_dark),
+                contentDescription = "MUVO",
+                modifier = Modifier.height(64.dp),
+            )
+            Text(
+                "GESTÃO FINANCEIRA INTELIGENTE",
+                style = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp),
+                color = SITE_MUTED,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
 
-        Column(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { Text("Usuário") },
-                singleLine = true,
-                enabled = !busy,
+        val cartao = RoundedCornerShape(16.dp)
+        Column(
+            modifier = Modifier
+                .widthIn(max = 384.dp)
+                .fillMaxWidth()
+                .background(Color(0x99141414), cartao)
+                .border(1.dp, Color(0x26F5F5F5), cartao)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                "ACESSE SUA CONTA",
+                style = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.9.sp),
+                color = SITE_MUTED.copy(alpha = 0.5f),
+                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { Text("Senha") },
-                singleLine = true,
-                enabled = !busy,
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("USUÁRIO", style = SiteRotulo, color = SITE_MUTED.copy(alpha = 0.7f))
+                CampoSite(
+                    value = username,
+                    onValueChange = { username = it },
+                    placeholder = "seu usuário",
+                    enabled = !busy,
+                    keyboardType = KeyboardType.Text,
+                )
             }
 
-            Button(
-                onClick = { attempt(force = false) },
-                enabled = !busy && username.isNotBlank() && password.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("SENHA", style = SiteRotulo, color = SITE_MUTED.copy(alpha = 0.7f))
+                CampoSite(
+                    value = password,
+                    onValueChange = { password = it },
+                    placeholder = "••••••••",
+                    enabled = !busy,
+                    keyboardType = KeyboardType.Password,
+                    visual = if (mostrarSenha) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailing = {
+                        Icon(
+                            if (mostrarSenha) Lucide.EyeOff else Lucide.Eye,
+                            contentDescription = if (mostrarSenha) "Ocultar senha" else "Mostrar senha",
+                            tint = SITE_MUTED.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp).clickable { mostrarSenha = !mostrarSenha },
+                        )
+                    },
+                )
+            }
+
+            error?.let {
+                Text(
+                    it,
+                    style = SiteBody,
+                    color = SITE_DESTRUCTIVE,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0x1AC32D22), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(top = 4.dp)
+                    .background(
+                        if (busy || username.isBlank() || password.isBlank()) Color(0x99F5F5F5) else SITE_FOREGROUND,
+                        RoundedCornerShape(12.dp),
+                    )
+                    .clickable(enabled = !busy && username.isNotBlank() && password.isNotBlank()) { attempt(force = false) },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.padding(2.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color(0xFF0D0D0D))
                 } else {
-                    Text("Entrar", fontWeight = FontWeight.Bold)
+                    Icon(Lucide.LogIn, contentDescription = null, tint = Color(0xFF0D0D0D), modifier = Modifier.size(16.dp))
+                    Text(
+                        "  Entrar",
+                        style = SiteBodyStrong.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFF0D0D0D),
+                    )
                 }
             }
         }
+
+        Text(
+            "Seus dados são privados e armazenados com segurança.",
+            style = SiteSub,
+            color = SITE_MUTED.copy(alpha = 0.3f),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+        )
     }
 
     conflictDevice?.let { device ->
         AlertDialog(
             onDismissRequest = { conflictDevice = null },
-            title = { Text("Conta conectada em outro aparelho") },
-            text = { Text("Esta conta está conectada em $device. Desconectar de lá e entrar aqui?") },
+            title = { Text("Conta conectada em outro aparelho", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
+            text = { Text("Esta conta está conectada em $device. Desconectar de lá e entrar aqui?", style = SiteBody) },
             confirmButton = {
                 TextButton(onClick = {
                     conflictDevice = null
@@ -125,4 +217,52 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
             },
         )
     }
+}
+
+private val SiteRotulo = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+
+/** Campo do site: `rounded-xl border bg-muted/60 px-4 py-3 text-sm`. */
+@Composable
+private fun CampoSite(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    enabled: Boolean,
+    keyboardType: KeyboardType,
+    visual: VisualTransformation = VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val forma = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = true,
+        textStyle = SiteBody.copy(color = SITE_FOREGROUND),
+        cursorBrush = SolidColor(SITE_FOREGROUND),
+        visualTransformation = visual,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Done),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(Color(0x991F1F1F), forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = SiteBody, color = SITE_MUTED.copy(alpha = 0.4f))
+                    }
+                    inner()
+                }
+                if (trailing != null) {
+                    Box(modifier = Modifier.padding(start = 8.dp)) { trailing() }
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
