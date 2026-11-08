@@ -23,6 +23,19 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.muvo.app.R
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -60,8 +73,22 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
             }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { botOpen = true }) {
-                Icon(Lucide.Send, contentDescription = "Assistente")
+            // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .shadow(8.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                    .clickable { botOpen = true },
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.muvo_bot),
+                    contentDescription = "Assistente",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         },
     ) { padding ->
