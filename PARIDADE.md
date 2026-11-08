@@ -29,6 +29,37 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 - Cabeçalho dos grupos do Plano: conferir o alinhamento dos ícones à direita.
 - Verificar o login na tela (sair da conta e entrar de novo, com a senha digitada por você).
 
+## Plano: Investimentos (visão Live) e Assistente
+
+### Diagnóstico
+
+- **Investimentos:** no celular, o site abre a visão "Live" (`src/components/investimentos/investor-live-view.tsx`, 1770 linhas), com `live-holdings-panel.tsx` (362), `live-money-sheets.tsx` (949), `live-actions.ts` (418), `live-ui.tsx` (124) e `live-icons-3d.tsx` + `.css` (183). O app não tem essa tela: a aba Investir mostra só as sub-abas (Carteira, Contas, Catálogo, Lançamentos), que correspondem às seções secundárias do site.
+- **Assistente:** o site usa `src/components/investor-bot.tsx` (1617 linhas), com texto em `text-white/xx`, cartões de análise com barras (`h-1.5 bg-white/[0.08]`), rankings em listas com `divide-y`, avatar com `ring-1 ring-white/15` e títulos em Funnel Display. O app (`ui/BotScreen.kt`, 222 linhas) é um chat simples com bolhas em cores do Material e chips de sugestão.
+
+### Decisão necessária
+
+A aba Investir deve virar a visão Live (como no site) e manter as sub-abas dentro dela, ou continuar como está com a Live como tela separada? Recomendo a primeira opção, para ficar igual ao PWA.
+
+### Fase A: Investimentos (Live)
+
+1. Ler `investor-live-view.tsx` e mapear seções, props e cálculos. Reaproveitar os dados que o app já carrega (contas, lançamentos, trades, cotações, CDI).
+2. Cabeçalho e resumo: patrimônio com contagem animada, cards de totais, caixinha.
+3. Lista de posições (`HoldingList`, `RealAccountList`): ícones 3D portados como `ImageVector` ou `Canvas`, com os mesmos cantos e bordas.
+4. Ações e folhas de dinheiro (`live-money-sheets.tsx`, `live-actions.ts`): aplicar, resgatar, comprar e vender como `ModalBottomSheet`.
+5. Verificação: build, instalação, captura de tela de cada seção, comparação com o site, commit e push.
+
+### Fase B: Assistente
+
+1. Casca do chat: cabeçalho com avatar de 36dp e anel fino, título em Funnel Display, subtítulo cinza, fundo e separadores com as cores do site.
+2. Bolhas: usuário e assistente com `bg-white/[0.04]` e `text-white/80`, mesmas bordas e espaçamentos.
+3. Cartões de análise: barras de 6dp (`bg-white/[0.08]`, preenchimento `bg-white/85`), listas com `divide-y` e números em Funnel Display.
+4. Chips de sugestão e botões de ação no mesmo estilo de pílula dos filtros (`SiteControls.kt`).
+5. Verificação: conversa de teste no celular, captura de tela, comparação com o site, commit e push.
+
+### Fora desta rodada
+
+- Histórico do assistente (persistência) e o restante das funcionalidades listadas acima.
+
 ## Fora desta rodada (funcionalidades, não visual)
 
 - Configuração do WhatsApp no app (hoje só mostra status).
