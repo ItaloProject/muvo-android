@@ -41,6 +41,7 @@ enum class Tab(val label: String) {
 fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
+    var parcelamentosOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
@@ -68,7 +69,18 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 Tab.Investir -> InvestirScreen(api)
                 Tab.Metas -> MetasScreen(api)
                 Tab.Videos -> VideosScreen()
-                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos })
+                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos }, onOpenParcelamentos = { parcelamentosOpen = true })
+            }
+        }
+    }
+
+    if (parcelamentosOpen) {
+        Dialog(
+            onDismissRequest = { parcelamentosOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                ParcelamentosScreen(api = api, onClose = { parcelamentosOpen = false })
             }
         }
     }
