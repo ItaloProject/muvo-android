@@ -443,8 +443,12 @@ fun InvestirScreen(api: MuvoApi) {
                 onDismiss = { dialog = null },
             )
         }
-        "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) { PlanoScreen(api) }
-        "parcelamentos" -> PainelTelaCheia(onFechar = { dialog = null }) { ParcelamentosScreen(api, onClose = { dialog = null }) }
+        "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) {
+            PainelPlanejamentoLive(api, onVoltar = { dialog = null })
+        }
+        "parcelamentos" -> PainelTelaCheia(onFechar = { dialog = null }) {
+            PainelParcelamentosLive(api, onVoltar = { dialog = null })
+        }
         else -> Unit
     }
 

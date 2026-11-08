@@ -224,22 +224,11 @@ fun LiveCaixinhas(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
     }
 }
 
-/** Painel de tela cheia com um X no topo, para abrir telas do app a partir da Carteira. */
+/** Painel de tela cheia da Live: o próprio painel traz o link "← Início" para voltar. */
 @Composable
 fun PainelTelaCheia(onFechar: () -> Unit, conteudo: @Composable () -> Unit) {
     Dialog(onDismissRequest = onFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(modifier = Modifier.fillMaxSize().background(SITE_BACKGROUND)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                Box(modifier = Modifier.size(44.dp).clickable(onClick = onFechar), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
-                }
-            }
-            Box(modifier = Modifier.fillMaxSize()) { conteudo() }
-        }
+        Box(modifier = Modifier.fillMaxSize().background(SITE_BACKGROUND).padding(top = 24.dp)) { conteudo() }
     }
 }
 
