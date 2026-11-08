@@ -110,7 +110,7 @@ class MuvoApi(context: Context) {
         JSONArray(request("GET", "/api/plan-items?month=$month")).toItems()
 
     /** Chamada autenticada genérica. Erros da API viram exceções com a mensagem do servidor. */
-    fun request(method: String, path: String, body: JSONObject? = null): String {
+    fun request(method: String, path: String, body: JSONObject? = null, readTimeoutSeconds: Long? = null): String {
         val token = session ?: throw IllegalStateException("Não autenticado")
         val needsBody = method == "POST" || method == "PUT" || method == "PATCH"
         val requestBody = body?.toString()?.toRequestBody(jsonType)
@@ -120,7 +120,8 @@ class MuvoApi(context: Context) {
             .header("Cookie", "$SESSION_COOKIE=$token")
             .method(method, requestBody)
             .build()
-        http.newCall(request).execute().use { response ->
+        val client = if (readTimeoutSeconds == null) http else http.newBuilder().readTimeout(readTimeoutSeconds, TimeUnit.SECONDS).build()
+        client.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (response.code == 401) {
                 session = null

@@ -8,7 +8,12 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -35,6 +40,7 @@ enum class Tab(val label: String) {
 @Composable
 fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
+    var botOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
@@ -49,6 +55,11 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 }
             }
         },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { botOpen = true }) {
+                Icon(Icons.Filled.Chat, contentDescription = "Assistente")
+            }
+        },
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
             when (tab) {
@@ -58,6 +69,25 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 Tab.Metas -> MetasScreen(api)
                 Tab.Videos -> VideosScreen()
                 Tab.Mais -> MoreScreen(name, onLogout, onOpenVideos = { tab = Tab.Videos })
+            }
+        }
+    }
+
+    if (botOpen) {
+        Dialog(
+            onDismissRequest = { botOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                BotScreen(
+                    api = api,
+                    tela = tab.label,
+                    onClose = { botOpen = false },
+                    onOpenInvestir = {
+                        botOpen = false
+                        tab = Tab.Investir
+                    },
+                )
             }
         }
     }
