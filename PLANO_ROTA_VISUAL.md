@@ -116,7 +116,7 @@ Legenda: ✅ verificado no celular · 🟡 aplicado e compilado, sem verificaç�
 
 ### Fase 6: Mais (`src/components/configuracoes`, `perfil`, nav em `src/lib/nav.ts`)
 - ✅ Conta, perfil de investidor, WhatsApp (status), linhas de menu com ícones.
-- ⬜ Dialog de trocar senha com `SiteSheet` e `SiteCampo`.
+- ✅ Trocar senha em `SiteSheet`, com campos de senha no estilo do site (olho para mostrar, placeholders do site) e botão Alterar Senha. Login não testado: exige sair da conta.
 - ⬜ Lista de navegação do site (`nav.ts`): Relatórios, Proventos, Imposto de Renda, Simular, Configurações
   (telas que o app ainda não tem; registrar como pendência de funcionalidade, não criar agora).
 

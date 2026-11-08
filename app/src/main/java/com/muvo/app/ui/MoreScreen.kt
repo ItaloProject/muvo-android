@@ -10,19 +10,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -190,44 +202,71 @@ private fun PasswordDialog(onSave: (String, String) -> Unit, onDismiss: () -> Un
     var atual by remember { mutableStateOf("") }
     var nova by remember { mutableStateOf("") }
     var confirmacao by remember { mutableStateOf("") }
+    var mostrarAtual by remember { mutableStateOf(false) }
+    var mostrarNova by remember { mutableStateOf(false) }
     val valido = atual.isNotBlank() && nova.length >= 6 && nova == confirmacao
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Trocar senha") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = atual,
-                    onValueChange = { atual = it },
-                    label = { Text("Senha atual") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = nova,
-                    onValueChange = { nova = it },
-                    label = { Text("Nova senha (mínimo 6)") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = confirmacao,
-                    onValueChange = { confirmacao = it },
-                    label = { Text("Repita a nova senha") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    SiteSheet(titulo = "Alterar Senha", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            CampoSenha(atual, { atual = it }, "Senha atual", mostrarAtual) { mostrarAtual = !mostrarAtual }
+            CampoSenha(nova, { nova = it }, "Nova senha (mín. 6 caracteres)", mostrarNova) { mostrarNova = !mostrarNova }
+            CampoSenha(confirmacao, { confirmacao = it }, "Confirmar nova senha", mostrar = false, onAlternar = null)
+            Button(
+                onClick = { onSave(atual, nova) },
+                enabled = valido,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Alterar Senha") }
+        }
+    }
+}
+
+/** Campo de senha no estilo do site: caixa com borda fina, placeholder e botão de mostrar/ocultar. */
+@Composable
+private fun CampoSenha(
+    valor: String,
+    onValor: (String) -> Unit,
+    placeholder: String,
+    mostrar: Boolean,
+    onAlternar: (() -> Unit)?,
+) {
+    val forma = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = valor,
+        onValueChange = onValor,
+        singleLine = true,
+        textStyle = SiteBodyStrong.copy(color = SITE_FOREGROUND),
+        cursorBrush = SolidColor(SITE_FOREGROUND),
+        visualTransformation = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(Color(0x991F1F1F), forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (valor.isEmpty()) Text(placeholder, style = SiteBody, color = SITE_MUTED)
+                    inner()
+                }
+                if (onAlternar != null) {
+                    Box(
+                        modifier = Modifier.size(40.dp).clickable(onClick = onAlternar),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            if (mostrar) Lucide.EyeOff else Lucide.Eye,
+                            contentDescription = if (mostrar) "Ocultar senha" else "Mostrar senha",
+                            tint = SITE_MUTED,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         },
-        confirmButton = { Button(onClick = { onSave(atual, nova) }, enabled = valido) { Text("Salvar") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
