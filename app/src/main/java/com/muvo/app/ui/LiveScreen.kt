@@ -208,6 +208,44 @@ private fun LinhaDivisor() {
 }
 
 /** Linha de caixinha, como CaixinhaRow do site: ícone em círculo, nome, subtítulo e valor. */
+/** Linha "Últimas movimentações" da Carteira: ícone de recibo, título, contagem e chevron (ROW do site). */
+@Composable
+fun LinhaMovimentacoes(total: Int, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(Lucide.Receipt, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Últimas movimentações", style = SiteBody, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (total == 0) "Nenhuma ainda · toque para ver" else "$total lançamento${if (total != 1) "s" else ""} · toque para ver",
+                style = SiteMicro,
+                color = SITE_MUTED,
+            )
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+    }
+}
+
+/** Link "← Carteira" para sair de uma subpágina da Carteira (Catálogo ou Lançamentos). */
+@Composable
+fun LinkVoltarCarteira(onClick: () -> Unit) {
+    Text(
+        "← Carteira",
+        style = SiteSub,
+        color = SITE_MUTED,
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
+    )
+}
+
 /** Cabeçalho de uma caixinha: volta para "Caixinhas", título, subtítulo e total (SubPageHeader do site). */
 @Composable
 fun LiveCabecalhoCaixinha(voltarLabel: String, titulo: String, subtitulo: String, total: Double, onVoltar: () -> Unit) {

@@ -167,7 +167,13 @@ fun InvestirScreen(api: MuvoApi) {
                     Spacer(Modifier.width(8.dp))
                     Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
                     if (caixinha == null && secao != null) {
-                        TextButton(onClick = { secao = null }) { Text("Voltar") }
+                        // Como no site: o X fecha a Live e volta ao menu.
+                        Box(
+                            modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Lucide.X, contentDescription = "Fechar MUVO Live", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
@@ -267,13 +273,6 @@ fun InvestirScreen(api: MuvoApi) {
                 }
             } else {
             item {
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { dialog = "lancar" }) { Text("Aplicar / resgatar") }
-                    OutlinedButton(onClick = { dialog = "trade" }) { Text("Comprar / vender") }
-                    OutlinedButton(onClick = { dialog = "conta" }) { Text("Nova conta") }
-                }
-            }
-            item {
                 val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
                 LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) {
                     caixinha = it
@@ -281,25 +280,21 @@ fun InvestirScreen(api: MuvoApi) {
                 }
             }
 
-            item {
-                SiteTabs(listOf("Carteira", "Contas", "Catálogo", "Lançamentos"), tab) { tab = it }
+            // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
+            if (tab == 0) {
+                item {
+                    Button(onClick = { tab = 2 }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Investir", modifier = Modifier.weight(1f))
+                        Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                }
+                item { LinhaMovimentacoes(total = investments.size + trades.size) { tab = 3 } }
+            } else {
+                item { LinkVoltarCarteira { tab = 0 } }
             }
 
             when (tab) {
-                0 -> {
-                    val positions = netQuantity(trades).filterValues { it > 0.0001 }.entries
-                        .map { (ticker, qty) ->
-                            val price = prices[ticker]?.price
-                            Triple(ticker, qty, price)
-                        }
-                        .sortedByDescending { (_, qty, price) -> qty * (price ?: 0.0) }
-                    if (positions.isEmpty()) {
-                        item { Text("Nenhuma ação ou FII na carteira ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    items(positions, key = { it.first }) { (ticker, qty, price) ->
-                        PositionRow(ticker, qty, price) { fichaTicker = ticker }
-                    }
-                }
+                0 -> {}
                 1 -> {
                     if (accounts.isEmpty()) {
                         item { Text("Nenhuma conta cadastrada. Crie contas no site para vê-las aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
