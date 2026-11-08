@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
@@ -77,17 +78,17 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text("Mais", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item { Text("Mais", style = SiteHeading) }
 
         message?.let { text ->
             item { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("CONTA", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                    Text((info?.name ?: name).ifBlank { "investidor" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("CONTA", style = SiteLabel, color = SITE_MUTED)
+                    Text((info?.name ?: name).ifBlank { "investidor" }, style = SiteStat)
                     if (loading) {
                         CircularProgressIndicator(modifier = Modifier.padding(vertical = 4.dp))
                     } else {
@@ -96,16 +97,16 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
                             info?.subscriptionActive == true -> "Assinatura ativa"
                             else -> "Assinatura inativa"
                         }
-                        Text(assinatura, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(assinatura, style = SiteSub, color = SITE_MUTED)
                     }
                 }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("PERFIL DE INVESTIDOR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text("PERFIL DE INVESTIDOR", style = SiteLabel, color = SITE_MUTED)
                     Text(
                         profile?.let { rotuloPerfil(it) } ?: "Ainda não definido",
                         style = MaterialTheme.typography.titleMedium,
@@ -135,9 +136,9 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("WHATSAPP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                    Text("WHATSAPP", style = SiteLabel, color = SITE_MUTED)
                     val w = whatsapp
                     Text(
                         when {
@@ -146,27 +147,27 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
                             w.configured -> "Não conectado. Conecte pelo site para receber o resumo."
                             else -> "Ainda não ativado."
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = SiteSub,
+                        color = SITE_MUTED,
                     )
                 }
             }
         }
 
         item {
-            OutlinedButton(onClick = { changingPassword = true }, modifier = Modifier.fillMaxWidth()) { Text("Trocar senha") }
+            SiteRow("Trocar senha", Lucide.Pencil) { changingPassword = true }
         }
         item {
-            OutlinedButton(onClick = onOpenVideos, modifier = Modifier.fillMaxWidth()) { Text("Vídeos") }
+            SiteRow("Vídeos", Lucide.PlayCircle, onClick = onOpenVideos)
         }
         item {
-            OutlinedButton(onClick = onOpenParcelamentos, modifier = Modifier.fillMaxWidth()) { Text("Parcelamentos") }
+            SiteRow("Parcelamentos", Lucide.Receipt, onClick = onOpenParcelamentos)
         }
         item {
-            OutlinedButton(onClick = onOpenAvisos, modifier = Modifier.fillMaxWidth()) { Text("Avisos") }
+            SiteRow("Avisos", Lucide.Bell, onClick = onOpenAvisos)
         }
         item {
-            Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Sair") }
+            SiteRow("Sair", Lucide.LogOut, color = SITE_DESTRUCTIVE, onClick = onLogout)
         }
     }
 

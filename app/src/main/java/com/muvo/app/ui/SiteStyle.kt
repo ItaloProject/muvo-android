@@ -15,8 +15,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
@@ -76,6 +80,22 @@ val SiteHeading = TextStyle(
     fontWeight = FontWeight.Bold,
     letterSpacing = (-0.6).sp,
 )
+
+/** Linha de menu clicável: cartão de borda fina, ícone à esquerda e chevron à direita. */
+@Composable
+fun SiteRow(label: String, icon: ImageVector, color: Color = SITE_FOREGROUND, onClick: () -> Unit) {
+    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), padding = 0.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            Text(label, style = SiteBody, color = color, modifier = Modifier.weight(1f))
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+        }
+    }
+}
 
 /** Botão em pílula, como `rounded-full border px-3.5 text-[11px] font-bold` do site. */
 @Composable
