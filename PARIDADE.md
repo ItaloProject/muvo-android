@@ -24,8 +24,7 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 
 ## Pendências de visual (próxima rodada)
 
-- Botões do Material que ainda não seguem o site: "Novo parcelamento", "Pagar parcela" / "Desfazer parcela", botões de ação do Investir ("Aplicar / resgatar", "Comprar / vender", "Nova conta") e "Novo grupo" / "Copiar mês" do Plano.
-- Chips do Material (FilterChip) em filtros de Vídeos, Investir (Ações/FIIs) e Mais (perfil de investidor).
+- Botões e chips: já usam o estilo do site (`SiteControls.kt`, commit caa006e); conferido na tela só em Investir. Falta conferir Plano, Parcelamentos, Vídeos e Mais.
 - Abas Contas, Catálogo e Lançamentos do Investir: não conferidas na tela depois da troca de estilo.
 - Cabeçalho dos grupos do Plano: conferir o alinhamento dos ícones à direita.
 - Verificar o login na tela (sair da conta e entrar de novo, com a senha digitada por você).
