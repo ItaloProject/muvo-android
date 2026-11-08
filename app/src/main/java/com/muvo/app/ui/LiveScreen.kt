@@ -47,11 +47,25 @@ data class Caixinhas(
     val turbo: Double,
     val emergencia: Double,
     val investimentos: Double,
+    /** Renda fixa dentro da caixinha Investimentos (sem ações). */
+    val rendaFixa: Double,
+    /** Ações e FIIs dentro da caixinha Investimentos. */
+    val acoes: Double,
     val contasTurbo: Int,
     val contasEmergencia: Int,
     val contasInvestimentos: Int,
     val ativosInvestimentos: Int,
 )
+
+/** Contas de uma caixinha (sem a conta "Saldo em Conta"): "turbo", "emergencia" ou "investimentos". */
+fun contasDaCaixinha(grupo: String, accounts: List<InvestmentAccount>): List<InvestmentAccount> {
+    val demais = accounts.filter { !isCashAccountName(it.name) }
+    return when (grupo) {
+        "turbo" -> demais.filter { it.isTurbo }
+        "emergencia" -> demais.filter { !it.isTurbo && isEmergencyAccountName(it.name) }
+        else -> demais.filter { !it.isTurbo && !isEmergencyAccountName(it.name) }
+    }
+}
 
 fun calcularCaixinhas(
     view: PatrimonyView,
@@ -69,7 +83,8 @@ fun calcularCaixinhas(
 
     // Ações e FIIs: o que sobra do patrimônio total depois das contas.
     val valorAcoes = view.totalInvested - accounts.sumOf { saldo(it) }
-    val valorInvestimentos = investimentos.sumOf { saldo(it) } + valorAcoes
+    val rendaFixa = investimentos.sumOf { saldo(it) }
+    val valorInvestimentos = rendaFixa + valorAcoes
 
     return Caixinhas(
         patrimonio = view.totalInvested,
@@ -77,6 +92,8 @@ fun calcularCaixinhas(
         turbo = turbo.sumOf { saldo(it) },
         emergencia = emergencia.sumOf { saldo(it) },
         investimentos = valorInvestimentos,
+        rendaFixa = rendaFixa,
+        acoes = valorAcoes,
         contasTurbo = turbo.size,
         contasEmergencia = emergencia.size,
         contasInvestimentos = investimentos.size,
@@ -191,8 +208,24 @@ private fun LinhaDivisor() {
 }
 
 /** Linha de caixinha, como CaixinhaRow do site: ícone em círculo, nome, subtítulo e valor. */
+/** Cabeçalho de uma caixinha: volta para "Caixinhas", título, subtítulo e total (SubPageHeader do site). */
 @Composable
-private fun CaixinhaLinha(titulo: String, subtitulo: String, valor: Double, icone: ImageVector, onClick: () -> Unit) {
+fun LiveCabecalhoCaixinha(voltarLabel: String, titulo: String, subtitulo: String, total: Double, onVoltar: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "← $voltarLabel",
+            style = SiteSub,
+            color = SITE_MUTED,
+            modifier = Modifier.clickable(onClick = onVoltar).padding(vertical = 4.dp),
+        )
+        Text(titulo, style = SiteHeading)
+        Text(subtitulo, style = SiteSub, color = SITE_MUTED)
+        Text(moeda(total), style = SiteNumberXl.copy(fontSize = 28.sp, lineHeight = 32.sp))
+    }
+}
+
+@Composable
+fun CaixinhaLinha(titulo: String, subtitulo: String, valor: Double, icone: ImageVector, onClick: () -> Unit) {
     val forma = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier

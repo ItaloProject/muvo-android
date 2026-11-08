@@ -91,6 +91,9 @@ fun InvestirScreen(api: MuvoApi) {
     var tab by remember { mutableIntStateOf(0) }
     // Visão Live (como no site): menu com as seções; null mostra o menu.
     var secao by remember { mutableStateOf<String?>(null) }
+    // Caixinha aberta ("turbo", "emergencia", "investimentos") e, dentro dela, a subpágina ("tesouro" ou "acoes").
+    var caixinha by remember { mutableStateOf<String?>(null) }
+    var subCaixinha by remember { mutableStateOf<String?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var fichaTicker by remember { mutableStateOf<String?>(null) }
@@ -163,7 +166,7 @@ fun InvestirScreen(api: MuvoApi) {
                     Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
                     Spacer(Modifier.width(8.dp))
                     Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                    if (secao != null) {
+                    if (caixinha == null && secao != null) {
                         TextButton(onClick = { secao = null }) { Text("Voltar") }
                     }
                 }
@@ -179,6 +182,89 @@ fun InvestirScreen(api: MuvoApi) {
                 item { LiveEmBreve(if (secao == "rebalancear") "Rebalancear" else "Simulador") }
             } else if (view == null) {
                 item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+            } else if (caixinha != null) {
+                val grupo: String = caixinha ?: "investimentos"
+                val ativosCx = netQuantity(trades).filterValues { it > 0.0001 }.size
+                val cx = calcularCaixinhas(view, accounts, investments, ativosCx)
+                val contas = contasDaCaixinha(grupo, accounts)
+                val tituloCx = when (grupo) {
+                    "turbo" -> "Turbo"
+                    "emergencia" -> "Emergência"
+                    else -> "Bolsa e renda fixa"
+                }
+                val totalCx = when (grupo) {
+                    "turbo" -> cx.turbo
+                    "emergencia" -> cx.emergencia
+                    else -> cx.investimentos
+                }
+                item {
+                    LiveCabecalhoCaixinha(
+                        voltarLabel = "Caixinhas",
+                        titulo = tituloCx,
+                        subtitulo = if (grupo == "investimentos") "Renda fixa e ações" else "${contas.size} conta${if (contas.size != 1) "s" else ""}",
+                        total = totalCx,
+                    ) {
+                        caixinha = null
+                        subCaixinha = null
+                    }
+                }
+                if (grupo == "investimentos" && subCaixinha == null) {
+                    item {
+                        CaixinhaLinha(
+                            titulo = "Tesouro e renda fixa",
+                            subtitulo = "${contas.size} título${if (contas.size != 1) "s" else ""}",
+                            valor = cx.rendaFixa,
+                            icone = Lucide.Landmark,
+                            onClick = { subCaixinha = "tesouro" },
+                        )
+                    }
+                    item {
+                        CaixinhaLinha(
+                            titulo = "Ações e fundos imobiliários",
+                            subtitulo = "$ativosCx ativo${if (ativosCx != 1) "s" else ""}",
+                            valor = cx.acoes,
+                            icone = Lucide.TrendingUp,
+                            onClick = { subCaixinha = "acoes" },
+                        )
+                    }
+                    item {
+                        OutlinedButton(onClick = { dialog = "lancar" }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Investir")
+                        }
+                    }
+                } else if (grupo == "investimentos" && subCaixinha == "tesouro") {
+                    if (contas.isEmpty()) {
+                        item { Text("Nenhum título de renda fixa ainda.", color = SITE_MUTED, style = SiteSub) }
+                    }
+                    items(contas, key = { it.id }) { conta ->
+                        AccountRow(conta, accountBalance(investments, conta.id))
+                    }
+                } else if (grupo == "investimentos") {
+                    val posicoes = netQuantity(trades).filterValues { it > 0.0001 }.entries
+                        .map { (ticker, qty) -> Triple(ticker, qty, prices[ticker]?.price) }
+                        .sortedByDescending { (_, qty, price) -> qty * (price ?: 0.0) }
+                    if (posicoes.isEmpty()) {
+                        item { Text("Nenhuma ação ou FII na carteira ainda.", color = SITE_MUTED, style = SiteSub) }
+                    }
+                    items(posicoes, key = { it.first }) { (ticker, qty, price) ->
+                        PositionRow(ticker, qty, price) { fichaTicker = ticker }
+                    }
+                } else {
+                    if (contas.isEmpty()) {
+                        item { Text("Nenhuma conta nesta caixinha ainda.", color = SITE_MUTED, style = SiteSub) }
+                    }
+                    items(contas, key = { it.id }) { conta ->
+                        val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
+                        AccountRow(conta, saldo)
+                    }
+                    item {
+                        OutlinedButton(onClick = { dialog = "conta" }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (grupo == "turbo") "Nova caixinha Turbo" else "Nova reserva de emergência")
+                        }
+                    }
+                }
             } else {
             item {
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,7 +275,10 @@ fun InvestirScreen(api: MuvoApi) {
             }
             item {
                 val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
-                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { tab = 1 }
+                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) {
+                    caixinha = it
+                    subCaixinha = null
+                }
             }
 
             item {
