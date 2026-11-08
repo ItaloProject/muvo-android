@@ -175,11 +175,7 @@ fun InvestirScreen(api: MuvoApi) {
             item { SummaryCard(view, accounts, investments, prices, trades) }
 
             item {
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Carteira", "Contas", "Catálogo", "Lançamentos").forEachIndexed { index, label ->
-                        FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(label) })
-                    }
-                }
+                SiteTabs(listOf("Carteira", "Contas", "Catálogo", "Lançamentos"), tab) { tab = it }
             }
 
             when (tab) {

@@ -2,10 +2,21 @@ package com.muvo.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -50,6 +61,37 @@ val SITE_BACKGROUND = Color(0xFF0D0D0D)   // bg-background
 val SITE_GREEN_400 = Color(0xFF4ADE80)    // text-green-500 dark:text-green-400
 val SITE_BLUE = Color(0xFF3B82F6)         // blue-500 (item fixo)
 val SITE_ORANGE = Color(0xFFFB923C)       // orange-400 (item variável)
+
+/**
+ * Abas com sublinhado, como `investimentos-sub-nav.tsx`: texto `font-medium`, borda inferior de 2px
+ * em emerald-500 na aba ativa (texto emerald-400) e uma linha de 1px embaixo da barra.
+ */
+@Composable
+fun SiteTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            labels.forEachIndexed { index, label ->
+                val active = index == selected
+                Column(
+                    modifier = Modifier
+                        .clickable { onSelect(index) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .drawBehind {
+                            if (active) {
+                                val h = 2.dp.toPx()
+                                drawRect(Color(0xFF10B981), topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
+                            }
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, style = SiteBody, color = if (active) Color(0xFF34D399) else SITE_MUTED)
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+    }
+}
 
 /**
  * Cartão igual ao `Card` do site (`src/components/ui/card.tsx`): fundo `bg-card`, borda de 1px,
