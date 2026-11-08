@@ -134,19 +134,21 @@ fun LiveMenu(onSelect: (String) -> Unit) {
 @Composable
 private fun LiveMenuTile(label: String, icone: ImageVector, onClick: () -> Unit) {
     val forma = RoundedCornerShape(24.dp)
+    // Medidas do `.l3d` no celular (até 640px): cartão de 108dp, ícone de 44px, borda foreground 14% sobre border,
+    // espaço de 0.65rem entre cartão e rótulo e padding de 0.5rem em cima e 0.25rem embaixo.
     Column(
-        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+        modifier = Modifier.clickable(onClick = onClick).padding(top = 8.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.4.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(108.dp)
                 .background(SITE_CARD_BG, forma)
-                .border(1.dp, Color(0x24F5F5F5), forma),
+                .border(1.dp, Color(0xFF434343), forma),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.9f), modifier = Modifier.size(40.dp))
+            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.9f), modifier = Modifier.size(44.dp))
         }
         Text(label, style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = SITE_MUTED, textAlign = TextAlign.Center)
     }
