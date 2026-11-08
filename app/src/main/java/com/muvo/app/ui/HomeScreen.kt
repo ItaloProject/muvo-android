@@ -3,7 +3,6 @@ package com.muvo.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,8 +29,6 @@ import com.muvo.app.data.PatrimonyView
 import com.muvo.app.data.PlanItem
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
-import com.muvo.app.data.planItems
-import com.muvo.app.data.planSalary
 import com.muvo.app.data.investmentAccounts
 import com.muvo.app.data.investments
 import com.muvo.app.data.marketCdi
@@ -39,7 +36,6 @@ import com.muvo.app.data.marketPrices
 import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 import java.time.YearMonth
 
 private val GREEN = Color(0xFF34D399)
