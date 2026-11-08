@@ -59,26 +59,26 @@ private val MuvoColors = darkColorScheme(
     error = Color(0xFFF87171),
 )
 
-/** Aplica a fonte em todos os estilos de texto (a versão atual do Material 3 não tem defaultFontFamily). */
-private fun Typography.withFont(family: FontFamily) = Typography(
-    displayLarge = displayLarge.copy(fontFamily = family),
-    displayMedium = displayMedium.copy(fontFamily = family),
-    displaySmall = displaySmall.copy(fontFamily = family),
-    headlineLarge = headlineLarge.copy(fontFamily = family),
-    headlineMedium = headlineMedium.copy(fontFamily = family),
-    headlineSmall = headlineSmall.copy(fontFamily = family),
-    titleLarge = titleLarge.copy(fontFamily = family),
-    titleMedium = titleMedium.copy(fontFamily = family),
-    titleSmall = titleSmall.copy(fontFamily = family),
-    bodyLarge = bodyLarge.copy(fontFamily = family),
-    bodyMedium = bodyMedium.copy(fontFamily = family),
-    bodySmall = bodySmall.copy(fontFamily = family),
-    labelLarge = labelLarge.copy(fontFamily = family),
-    labelMedium = labelMedium.copy(fontFamily = family),
-    labelSmall = labelSmall.copy(fontFamily = family),
+/** Títulos e números grandes usam Funnel Display (como font-display no site); o resto usa DM Sans. */
+private fun Typography.withFonts(text: FontFamily, display: FontFamily) = Typography(
+    displayLarge = displayLarge.copy(fontFamily = display),
+    displayMedium = displayMedium.copy(fontFamily = display),
+    displaySmall = displaySmall.copy(fontFamily = display),
+    headlineLarge = headlineLarge.copy(fontFamily = display),
+    headlineMedium = headlineMedium.copy(fontFamily = display),
+    headlineSmall = headlineSmall.copy(fontFamily = display),
+    titleLarge = titleLarge.copy(fontFamily = text),
+    titleMedium = titleMedium.copy(fontFamily = text),
+    titleSmall = titleSmall.copy(fontFamily = text),
+    bodyLarge = bodyLarge.copy(fontFamily = text),
+    bodyMedium = bodyMedium.copy(fontFamily = text),
+    bodySmall = bodySmall.copy(fontFamily = text),
+    labelLarge = labelLarge.copy(fontFamily = text),
+    labelMedium = labelMedium.copy(fontFamily = text),
+    labelSmall = labelSmall.copy(fontFamily = text),
 )
 
-private val MuvoTypography = Typography().withFont(DmSans)
+private val MuvoTypography = Typography().withFonts(text = DmSans, display = FunnelDisplay)
 
 @Composable
 fun MuvoTheme(content: @Composable () -> Unit) {
