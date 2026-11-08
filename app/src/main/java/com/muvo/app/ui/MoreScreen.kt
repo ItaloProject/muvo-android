@@ -48,7 +48,7 @@ private fun rotuloPerfil(p: String): String = p.replaceFirstChar { it.titlecase(
 
 /** Aba Mais: conta, assinatura, perfil de investidor, senha, WhatsApp e sair. */
 @Composable
-fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: () -> Unit, onOpenParcelamentos: () -> Unit) {
+fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: () -> Unit, onOpenParcelamentos: () -> Unit, onOpenAvisos: () -> Unit) {
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<AccountInfo?>(null) }
     var profile by remember { mutableStateOf<String?>(null) }
@@ -161,6 +161,9 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
         }
         item {
             OutlinedButton(onClick = onOpenParcelamentos, modifier = Modifier.fillMaxWidth()) { Text("Parcelamentos") }
+        }
+        item {
+            OutlinedButton(onClick = onOpenAvisos, modifier = Modifier.fillMaxWidth()) { Text("Avisos") }
         }
         item {
             Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Sair") }

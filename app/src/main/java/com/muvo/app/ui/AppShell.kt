@@ -42,6 +42,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
     var parcelamentosOpen by remember { mutableStateOf(false) }
+    var avisosOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         bottomBar = {
@@ -69,7 +70,18 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 Tab.Investir -> InvestirScreen(api)
                 Tab.Metas -> MetasScreen(api)
                 Tab.Videos -> VideosScreen()
-                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos }, onOpenParcelamentos = { parcelamentosOpen = true })
+                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos }, onOpenParcelamentos = { parcelamentosOpen = true }, onOpenAvisos = { avisosOpen = true })
+            }
+        }
+    }
+
+    if (avisosOpen) {
+        Dialog(
+            onDismissRequest = { avisosOpen = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                AvisosScreen(api = api, onClose = { avisosOpen = false })
             }
         }
     }
