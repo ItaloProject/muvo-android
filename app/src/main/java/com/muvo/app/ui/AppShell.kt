@@ -28,6 +28,8 @@ enum class Tab(val label: String) {
     Investir("Investir"),
     Metas("Metas"),
     Mais("Mais"),
+    /** Fora da barra inferior: aberta pela aba Mais. */
+    Videos("Vídeos"),
 }
 
 @Composable
@@ -37,7 +39,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
-                Tab.entries.forEach { item ->
+                Tab.entries.filter { it != Tab.Videos }.forEach { item ->
                     NavigationBarItem(
                         selected = tab == item,
                         onClick = { tab = item },
@@ -54,7 +56,8 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 Tab.Plano -> PlanoScreen(api)
                 Tab.Investir -> PlaceholderScreen("Investir")
                 Tab.Metas -> PlaceholderScreen("Metas")
-                Tab.Mais -> MoreScreen(name, onLogout)
+                Tab.Videos -> VideosScreen()
+                Tab.Mais -> MoreScreen(name, onLogout, onOpenVideos = { tab = Tab.Videos })
             }
         }
     }
@@ -66,4 +69,5 @@ private fun iconFor(tab: Tab) = when (tab) {
     Tab.Investir -> Icons.Filled.TrendingUp
     Tab.Metas -> Icons.Filled.Star
     Tab.Mais -> Icons.Filled.AccountCircle
+    Tab.Videos -> Icons.Filled.AccountCircle
 }

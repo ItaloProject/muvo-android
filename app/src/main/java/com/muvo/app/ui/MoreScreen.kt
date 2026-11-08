@@ -15,13 +15,14 @@ import androidx.compose.ui.unit.dp
 
 /** Aba Mais: conta e sair. Vídeos, Bot e demais configurações entram aqui depois. */
 @Composable
-fun MoreScreen(name: String, onLogout: () -> Unit) {
+fun MoreScreen(name: String, onLogout: () -> Unit, onOpenVideos: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Conta", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
         Text(name.ifBlank { "investidor" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Button(onClick = onOpenVideos, modifier = Modifier.fillMaxWidth()) { Text("Vídeos") }
         Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Sair") }
     }
 }
