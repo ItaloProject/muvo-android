@@ -41,6 +41,7 @@ val SiteLabel = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14
 val SiteGroupTitle = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.98.sp)
 val SiteTiny = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
 val SiteMicro = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
+val SiteStat = TextStyle(fontFamily = DmSans, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
 val SiteNumberXl = TextStyle(fontFamily = FunnelDisplay, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
 val SiteNumberLg = TextStyle(fontFamily = FunnelDisplay, fontSize = 20.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
 val SiteNumberMd = TextStyle(fontFamily = FunnelDisplay, fontSize = 16.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")

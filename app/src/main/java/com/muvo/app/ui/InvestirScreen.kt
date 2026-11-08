@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.muvo.app.data.CatalogEntry
 import com.muvo.app.data.FII_CATALOG
 import com.muvo.app.data.FII_GROUPS
@@ -349,16 +350,13 @@ private data class PendingDelete(val investment: Boolean, val id: String, val la
 
 @Composable
 private fun MovementRow(title: String, subtitle: String, value: String, onDelete: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                Text(title, style = SiteBody, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(subtitle, style = SiteSub, color = SITE_MUTED, maxLines = 2)
             }
-            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            Text(value, style = SiteBodyStrong)
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = "Excluir lançamento")
             }
@@ -382,18 +380,14 @@ private fun SummaryCard(
     prices: Map<String, MarketPrice>,
     trades: List<com.muvo.app.data.StockTrade>,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 "PATRIMÔNIO INVESTIDO",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
+                style = SiteLabel,
+                color = SITE_MUTED,
             )
-            Text(moeda(view.totalInvested), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Text(moeda(view.totalInvested), style = SiteNumberXl)
 
             val rendaFixa = accounts.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investments, it.id) }
             val acoes = view.totalInvested - rendaFixa
@@ -413,32 +407,29 @@ private fun SummaryCard(
 @Composable
 private fun MiniStat(label: String, value: String, modifier: Modifier) {
     Column(modifier = modifier) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        Text(label, style = SiteSub, color = SITE_MUTED)
+        Text(value, style = SiteStat.copy(fontSize = 16.sp, lineHeight = 24.sp), maxLines = 1)
     }
 }
 
 @Composable
 private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen), padding = 0.dp) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(ticker, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(ticker, style = SiteBody, fontWeight = FontWeight.Bold)
                 Text(
                     "${detectAssetType(ticker)} · ${quantityText(quantity)} ${if (quantity == 1.0) "cota" else "cotas"}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = SiteSub,
+                    color = SITE_MUTED,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 if (price == null) {
-                    Text("sem cotação", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("sem cotação", style = SiteSub, color = SITE_MUTED)
                 } else {
-                    Text(moeda(quantity * price), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                    Text("${moeda(price)} por cota", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(moeda(quantity * price), style = SiteBodyStrong)
+                    Text("${moeda(price)} por cota", style = SiteSub, color = SITE_MUTED)
                 }
             }
         }
@@ -447,41 +438,35 @@ private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen
 
 @Composable
 private fun AccountRow(account: InvestmentAccount, balance: Double) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(account.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(account.name, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(
                     if (account.isTurbo) "TURBO · ${(account.cdiPercent ?: 115.0).toInt()}% do CDI"
                     else account.institution.ifBlank { "Conta" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (account.isTurbo) GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = SiteSub,
+                    color = if (account.isTurbo) SITE_GREEN else SITE_MUTED,
                 )
             }
-            Text(moeda(balance), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Black)
+            Text(moeda(balance), style = SiteBodyStrong)
         }
     }
 }
 
 @Composable
 private fun CatalogRow(entry: CatalogEntry, price: Double?) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(entry.ticker, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                Text(entry.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold)
+                Text(entry.name, style = SiteSub, color = SITE_MUTED, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
             if (price == null) {
-                Text("—", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("—", style = SiteBody, color = SITE_MUTED)
             } else {
-                Text(moeda(price), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(moeda(price), style = SiteBodyStrong)
             }
         }
     }
