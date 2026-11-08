@@ -164,13 +164,6 @@ fun HomeScreen(api: MuvoApi, name: String) {
     }
 }
 
-private val SiteHeading = TextStyle(
-    fontFamily = com.muvo.app.ui.theme.FunnelDisplay,
-    fontSize = 24.sp,
-    lineHeight = 32.sp,
-    fontWeight = FontWeight.Bold,
-    letterSpacing = (-0.6).sp,
-)
 
 /** Cabeçalho do cartão do site: título à esquerda e ícone de 16dp à direita. */
 @Composable

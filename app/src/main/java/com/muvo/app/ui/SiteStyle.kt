@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +65,71 @@ val SITE_BACKGROUND = Color(0xFF0D0D0D)   // bg-background
 val SITE_GREEN_400 = Color(0xFF4ADE80)    // text-green-500 dark:text-green-400
 val SITE_BLUE = Color(0xFF3B82F6)         // blue-500 (item fixo)
 val SITE_ORANGE = Color(0xFFFB923C)       // orange-400 (item variável)
+val SITE_TRACK = Color(0x99262626)        // bg-border/60: trilha das barras de progresso
+val SITE_FOREGROUND = Color(0xFFF5F5F5)   // text-foreground (tema escuro)
+
+// Título de página do site: `PageHeader`, em Funnel Display bold.
+val SiteHeading = TextStyle(
+    fontFamily = FunnelDisplay,
+    fontSize = 24.sp,
+    lineHeight = 32.sp,
+    fontWeight = FontWeight.Bold,
+    letterSpacing = (-0.6).sp,
+)
+
+/** Botão em pílula, como `rounded-full border px-3.5 text-[11px] font-bold` do site. */
+@Composable
+fun SitePillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .border(1.dp, SITE_CARD_BORDER, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .heightIn(min = 32.dp)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold),
+            color = if (enabled) SITE_FOREGROUND else SITE_MUTED,
+        )
+    }
+}
+
+/** Seletor segmentado (Hoje / Nominal), como o `inline-flex rounded-full border p-0.5` do site. */
+@Composable
+fun SiteSegmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, enabled: List<Boolean> = labels.map { true }) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .border(1.dp, SITE_CARD_BORDER, CircleShape)
+            .padding(2.dp),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val ativo = i == selected
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (ativo) SITE_FOREGROUND else Color.Transparent)
+                    .clickable(enabled = enabled[i]) { onSelect(i) }
+                    .heightIn(min = 28.dp)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold),
+                    color = when {
+                        ativo -> Color(0xFF0D0D0D)
+                        enabled[i] -> SITE_MUTED
+                        else -> SITE_MUTED.copy(alpha = 0.4f)
+                    },
+                )
+            }
+        }
+    }
+}
 
 /**
  * Abas com sublinhado, como `investimentos-sub-nav.tsx`: texto `font-medium`, borda inferior de 2px

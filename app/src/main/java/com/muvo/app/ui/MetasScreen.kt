@@ -1,8 +1,7 @@
 package com.muvo.app.ui
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -10,56 +9,54 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.sp
 import com.muvo.app.data.GoalAnalysis
 import com.muvo.app.data.GoalProjection
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.SavedGoal
 import com.muvo.app.data.conservativeGoal
+import com.muvo.app.data.goalAnalysis
 import com.muvo.app.data.investmentAccounts
 import com.muvo.app.data.investments
 import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
-import com.muvo.app.data.stockTrades
-import com.muvo.app.data.goalAnalysis
 import com.muvo.app.data.projectGoal
 import com.muvo.app.data.savedGoal
 import com.muvo.app.data.saveGoal
+import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val GREEN = Color(0xFF34D399)
 private val PT_BR = Locale("pt", "BR")
 
-/** Aba Metas: a meta de renda, quanto falta e o cenário conservador. Mesma conta do site. */
+/** Aba Metas: a meta de renda, quanto falta e o cenário conservador. Mesma conta e mesmo CSS do site. */
 @Composable
 fun MetasScreen(api: MuvoApi) {
     val scope = rememberCoroutineScope()
@@ -110,14 +107,16 @@ fun MetasScreen(api: MuvoApi) {
     val conservador: GoalProjection? = if (goal != null && a != null) conservativeGoal(goal, a.cdi) else null
 
     LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().siteBackground(),
+        contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        item { Text("Metas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+        item {
+            Text("Metas", style = SiteHeading)
+        }
 
         error?.let { message ->
-            item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
         }
 
         if (loading) {
@@ -126,21 +125,21 @@ fun MetasScreen(api: MuvoApi) {
             item {
                 Text(
                     "As metas ficam disponíveis para contas com acesso ao assistente.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = SiteBody,
+                    color = SITE_MUTED,
                 )
             }
         } else if (incomeGoal <= 0 || goal == null) {
             item {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Defina sua meta", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Quanto você quer receber de renda por mês, em valores de hoje?",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Button(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) { Text("Definir meta") }
-                    }
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+                    Text("Defina sua meta", style = SiteCardTitle)
+                    Text(
+                        "Quanto você quer receber de renda por mês, em valores de hoje?",
+                        style = SiteSub,
+                        color = SITE_MUTED,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    SitePillButton("Definir meta", onClick = { editing = true }, modifier = Modifier.padding(top = 16.dp))
                 }
             }
         } else {
@@ -148,7 +147,7 @@ fun MetasScreen(api: MuvoApi) {
                 HeroCard(goal, showNominal, totalInvestido ?: goal.patrimonio) { showNominal = it }
             }
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     InfoCard(
                         title = "Rendimento real",
                         value = "${pctText(goal.rendimentoRealAnualPct)}% a.a.",
@@ -166,20 +165,17 @@ fun MetasScreen(api: MuvoApi) {
                 }
             }
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showNominal, onClick = { showNominal = false }, label = { Text("Hoje") })
-                    FilterChip(
-                        selected = showNominal,
-                        onClick = { showNominal = true },
-                        label = { Text("Nominal") },
-                        enabled = goal.capitalNominal != null,
-                    )
-                }
+                SiteSegmented(
+                    labels = listOf("Hoje", "Nominal"),
+                    selected = if (showNominal) 1 else 0,
+                    enabled = listOf(true, goal.capitalNominal != null),
+                    onSelect = { showNominal = it == 1 },
+                )
             }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { explaining = true }, modifier = Modifier.weight(1f)) { Text("Explique a conta") }
-                    OutlinedButton(onClick = { editing = true }, modifier = Modifier.weight(1f)) { Text("Editar meta") }
+                    SitePillButton("Explique a conta", onClick = { explaining = true }, modifier = Modifier.weight(1f))
+                    SitePillButton("Editar meta", onClick = { editing = true }, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -209,11 +205,11 @@ fun MetasScreen(api: MuvoApi) {
     if (explaining && goal != null) {
         AlertDialog(
             onDismissRequest = { explaining = false },
-            title = { Text("Como a meta é calculada") },
+            title = { Text("Como a meta é calculada", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     explainLines(goal, conservador, a?.cdi ?: 13.65, totalInvestido ?: goal.patrimonio).forEach { line ->
-                        Text(line, style = MaterialTheme.typography.bodyMedium)
+                        Text(line, style = SiteBody)
                     }
                 }
             },
@@ -227,50 +223,47 @@ private fun HeroCard(goal: GoalProjection, showNominal: Boolean, patrimonioAtual
     val capital = if (showNominal && goal.capitalNominal != null) goal.capitalNominal else goal.capitalNecessario
     val progress = if (goal.capitalNecessario > 0) (patrimonioAtual / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
 
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("RENDA DE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-            Text("${moeda(goal.metaRendaMensal)}/mês", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-            Text(
-                "em valores de hoje, corrigido pelo IPCA de ${pctText(goal.ipcaAnualPct)}% e líquido de IR",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+        Text("RENDA DE", style = SiteLabel, color = SITE_MUTED)
+        Text("${moeda(goal.metaRendaMensal)}/mês", style = SiteNumberXl.copy(fontSize = 30.sp, lineHeight = 32.sp), modifier = Modifier.padding(top = 8.dp))
+        Text(
+            "em valores de hoje, corrigido pelo IPCA de ${pctText(goal.ipcaAnualPct)}% e líquido de IR",
+            style = SiteSub,
+            color = SITE_MUTED,
+            modifier = Modifier.padding(top = 4.dp),
+        )
 
-            if (goal.meses == 0) {
-                Text("Seu patrimônio já cobre a renda da meta.", fontWeight = FontWeight.SemiBold, color = GREEN)
-            } else {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Falta acumular", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("${Math.round(progress * 100)}% já", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                }
-                LinearProgressIndicator(
-                    progress = { progress.toFloat() },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-                Text(moeda(capital), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                Text(
-                    if (showNominal) "valor nominal, sem descontar a inflação" else "em valores de hoje",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        if (goal.meses == 0) {
+            Text("Seu patrimônio já cobre a renda da meta.", style = SiteBodyStrong, color = SITE_GREEN, modifier = Modifier.padding(top = 16.dp))
+        } else {
+            Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Falta acumular", style = SiteSub, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                Text("${Math.round(progress * 100)}% já", style = SiteSub, fontWeight = FontWeight.Bold)
             }
-
-            Text(paceText(goal), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LinearProgressIndicator(
+                progress = { progress.toFloat() },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                trackColor = SITE_TRACK,
+            )
+            Text(moeda(capital), style = SiteNumberLg, modifier = Modifier.padding(top = 12.dp))
+            Text(
+                if (showNominal) "valor nominal, sem descontar a inflação" else "em valores de hoje",
+                style = SiteTiny,
+                color = SITE_MUTED,
+            )
         }
+
+        Text(paceText(goal), style = SiteSub, color = SITE_MUTED, modifier = Modifier.padding(top = 12.dp))
     }
 }
 
 @Composable
 private fun InfoCard(title: String, value: String, hint: String, modifier: Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    SiteCard(modifier = modifier, padding = 12.dp) {
+        Text(title, style = SiteMicro, color = SITE_MUTED)
+        Text(value, style = SiteNumberMd, modifier = Modifier.padding(top = 4.dp))
+        Text(hint, style = SiteTiny, color = SITE_MUTED, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -293,7 +286,7 @@ private fun GoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Meta de renda") },
+        title = { Text("Meta de renda", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
