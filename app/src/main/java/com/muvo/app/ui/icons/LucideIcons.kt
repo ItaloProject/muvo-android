@@ -691,4 +691,35 @@ object Lucide {
             traco("M16 18h.01")
         }
     }
+
+    val SlidersHorizontal: ImageVector by lazy {
+        lucide("SlidersHorizontal") {
+            traco("M21 4L14 4")
+            traco("M10 4L3 4")
+            traco("M21 12L12 12")
+            traco("M8 12L3 12")
+            traco("M21 20L16 20")
+            traco("M12 20L3 20")
+            traco("M14 2L14 6")
+            traco("M8 10L8 14")
+            traco("M16 18L16 22")
+        }
+    }
+
+    val Gauge: ImageVector by lazy {
+        lucide("Gauge") {
+            traco("m12 14 4-4")
+            traco("M3.34 19a10 10 0 1 1 17.32 0")
+        }
+    }
+
+    val Scale: ImageVector by lazy {
+        lucide("Scale") {
+            traco("m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z")
+            traco("m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z")
+            traco("M7 21h10")
+            traco("M12 3v18")
+            traco("M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2")
+        }
+    }
 }

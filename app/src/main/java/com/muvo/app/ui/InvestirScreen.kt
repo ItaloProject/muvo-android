@@ -5,8 +5,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -85,6 +89,8 @@ fun InvestirScreen(api: MuvoApi) {
     var cdi by remember { mutableDoubleStateOf(13.65) }
     var prices by remember { mutableStateOf<Map<String, MarketPrice>>(emptyMap()) }
     var tab by remember { mutableIntStateOf(0) }
+    // Visão Live (como no site): menu com as seções; null mostra o menu.
+    var secao by remember { mutableStateOf<String?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var fichaTicker by remember { mutableStateOf<String?>(null) }
@@ -153,14 +159,25 @@ fun InvestirScreen(api: MuvoApi) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Investir", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
+                    Spacer(Modifier.width(8.dp))
+                    Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                    if (secao != null) {
+                        TextButton(onClick = { secao = null }) { Text("Voltar") }
+                    }
+                }
             }
 
             error?.let { message ->
                 item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
 
-            if (view == null) {
+            if (secao == null) {
+                item { LiveMenu { secao = it } }
+            } else if (secao != "investimentos") {
+                item { LiveEmBreve(if (secao == "rebalancear") "Rebalancear" else "Simulador") }
+            } else if (view == null) {
                 item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
             } else {
             item {
@@ -170,7 +187,10 @@ fun InvestirScreen(api: MuvoApi) {
                     OutlinedButton(onClick = { dialog = "conta" }) { Text("Nova conta") }
                 }
             }
-            item { SummaryCard(view, accounts, investments, prices, trades) }
+            item {
+                val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
+                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { tab = 1 }
+            }
 
             item {
                 SiteTabs(listOf("Carteira", "Contas", "Catálogo", "Lançamentos"), tab) { tab = it }

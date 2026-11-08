@@ -1,0 +1,220 @@
+package com.muvo.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muvo.app.data.Investment
+import com.muvo.app.data.InvestmentAccount
+import com.muvo.app.data.PatrimonyView
+import com.muvo.app.data.accountBalance
+import com.muvo.app.ui.icons.Lucide
+
+/** Mesma regra de src/lib/account-groups.ts: nome que indica reserva ou emergência. */
+fun isEmergencyAccountName(name: String): Boolean {
+    val n = name.lowercase()
+    return n.contains("eme") || n.contains("emergên") || n.contains("emergencia") ||
+        n.contains("reserva") || n.contains("caixinha")
+}
+
+/** Conta "Saldo em Conta", que o site mostra como "Em conta" no topo da Live. */
+private fun isCashAccountName(name: String) = name.trim().equals("Saldo em Conta", ignoreCase = true)
+
+/** Totais das caixinhas, com as mesmas contas de investor-live-view.tsx (turboTotal, emergenciaTotal, caixinhaInvestimentos). */
+data class Caixinhas(
+    val patrimonio: Double,
+    val emConta: Double,
+    val turbo: Double,
+    val emergencia: Double,
+    val investimentos: Double,
+    val contasTurbo: Int,
+    val contasEmergencia: Int,
+    val contasInvestimentos: Int,
+    val ativosInvestimentos: Int,
+)
+
+fun calcularCaixinhas(
+    view: PatrimonyView,
+    accounts: List<InvestmentAccount>,
+    investments: List<Investment>,
+    ativos: Int,
+): Caixinhas {
+    fun saldo(a: InvestmentAccount) = if (a.isTurbo) a.currentBalance else accountBalance(investments, a.id)
+
+    val caixa = accounts.firstOrNull { isCashAccountName(it.name) }
+    val demais = accounts.filter { it != caixa }
+    val turbo = demais.filter { it.isTurbo }
+    val emergencia = demais.filter { !it.isTurbo && isEmergencyAccountName(it.name) }
+    val investimentos = demais.filter { !it.isTurbo && !isEmergencyAccountName(it.name) }
+
+    // Ações e FIIs: o que sobra do patrimônio total depois das contas.
+    val valorAcoes = view.totalInvested - accounts.sumOf { saldo(it) }
+    val valorInvestimentos = investimentos.sumOf { saldo(it) } + valorAcoes
+
+    return Caixinhas(
+        patrimonio = view.totalInvested,
+        emConta = caixa?.let { saldo(it) } ?: 0.0,
+        turbo = turbo.sumOf { saldo(it) },
+        emergencia = emergencia.sumOf { saldo(it) },
+        investimentos = valorInvestimentos,
+        contasTurbo = turbo.size,
+        contasEmergencia = emergencia.size,
+        contasInvestimentos = investimentos.size,
+        ativosInvestimentos = investimentos.size + ativos,
+    )
+}
+
+/** Menu da Live: três tiles centralizados, como o menu do site no celular. */
+@Composable
+fun LiveMenu(onSelect: (String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        LiveMenuTile("Carteira", Lucide.Wallet) { onSelect("investimentos") }
+        LiveMenuTile("Rebalancear", Lucide.SlidersHorizontal) { onSelect("rebalancear") }
+        LiveMenuTile("Simulador", Lucide.Gauge) { onSelect("simular") }
+    }
+}
+
+@Composable
+private fun LiveMenuTile(label: String, icone: ImageVector, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(108.dp)
+                .background(SITE_CARD_BG, forma)
+                .border(1.dp, Color(0x24F5F5F5), forma),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.9f), modifier = Modifier.size(40.dp))
+        }
+        Text(label, style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = SITE_MUTED, textAlign = TextAlign.Center)
+    }
+}
+
+/** Aviso enquanto uma seção da Live ainda não tem a versão do app. */
+@Composable
+fun LiveEmBreve(titulo: String) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+        Text(titulo, style = SiteCardTitle)
+        Text(
+            "Esta seção ainda não está no app. Use o site para essa parte.",
+            style = SiteSub,
+            color = SITE_MUTED,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/** Resumo da Live: patrimônio, investido, em conta e as três caixinhas. */
+@Composable
+fun LiveResumo(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
+    val investido = (caixinhas.patrimonio - caixinhas.emConta).coerceAtLeast(0.0)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("PATRIMÔNIO", style = SiteLabel, color = SITE_MUTED)
+            Text(moeda(caixinhas.patrimonio), style = SiteNumberXl.copy(fontSize = 28.sp, lineHeight = 32.sp))
+        }
+
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+            LinhaValor("Investido", moeda(investido))
+            LinhaDivisor()
+            LinhaValor("Em conta", moeda(caixinhas.emConta))
+        }
+
+        Text("CAIXINHAS", style = SiteLabel, color = SITE_MUTED)
+        CaixinhaLinha(
+            titulo = "Turbo",
+            subtitulo = "${caixinhas.contasTurbo} conta${if (caixinhas.contasTurbo != 1) "s" else ""}",
+            valor = caixinhas.turbo,
+            icone = Lucide.Zap,
+            onClick = { onSelecionar("turbo") },
+        )
+        CaixinhaLinha(
+            titulo = "Emergência",
+            subtitulo = "${caixinhas.contasEmergencia} conta${if (caixinhas.contasEmergencia != 1) "s" else ""}",
+            valor = caixinhas.emergencia,
+            icone = Lucide.Shield,
+            onClick = { onSelecionar("emergencia") },
+        )
+        CaixinhaLinha(
+            titulo = "Bolsa e renda fixa",
+            subtitulo = "${caixinhas.ativosInvestimentos} ativo${if (caixinhas.ativosInvestimentos != 1) "s" else ""}",
+            valor = caixinhas.investimentos,
+            icone = Lucide.Landmark,
+            onClick = { onSelecionar("investimentos") },
+        )
+    }
+}
+
+@Composable
+private fun LinhaValor(rotulo: String, valor: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(rotulo, style = SiteBody, color = SITE_MUTED, modifier = Modifier.weight(1f))
+        Text(valor, style = SiteBodyStrong)
+    }
+}
+
+@Composable
+private fun LinhaDivisor() {
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+}
+
+/** Linha de caixinha, como CaixinhaRow do site: ícone em círculo, nome, subtítulo e valor. */
+@Composable
+private fun CaixinhaLinha(titulo: String, subtitulo: String, valor: Double, icone: ImageVector, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(36.dp).background(Color(0xFF1F1F1F), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(titulo, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+        }
+        Text(moeda(valor), style = SiteNumberMd)
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+    }
+}
