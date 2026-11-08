@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.muvo.app.data.Income
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PlanGroup
@@ -413,18 +414,29 @@ private fun BudgetCard(
             }
 
             if (incomes.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    incomes.take(3).forEach { income ->
-                        AssistChip(
-                            onClick = onOpenIncomes,
-                            label = { Text("${income.description} ${moeda(income.amount)}", maxLines = 1) },
-                        )
-                    }
-                    if (incomes.size > 3) {
-                        AssistChip(onClick = onOpenIncomes, label = { Text("+${incomes.size - 3}") })
+                // Grade de 2 colunas, como `grid grid-cols-2 gap-1.5` do site: cada receita em cartão de borda fina.
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    incomes.chunked(2).forEach { par ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            par.forEach { income ->
+                                val forma = RoundedCornerShape(8.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(forma)
+                                        .background(SITE_BACKGROUND)
+                                        .border(1.dp, SITE_CARD_BORDER, forma)
+                                        .clickable(onClick = onOpenIncomes)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(income.description, style = SiteMicro, color = SITE_MUTED, maxLines = 1, modifier = Modifier.weight(1f))
+                                    Text(moeda(income.amount), style = SiteNumberMd.copy(fontSize = 11.sp, lineHeight = 14.sp))
+                                }
+                            }
+                            if (par.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
