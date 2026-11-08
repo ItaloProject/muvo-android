@@ -290,7 +290,7 @@ object Lucide {
     val Clock: ImageVector by lazy {
         lucide("Clock") {
             traco("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0")
-            traco("M12L6L12L12L16L14")
+            traco("M12 6L12 12L16 14")
         }
     }
 
@@ -319,7 +319,7 @@ object Lucide {
     val Download: ImageVector by lazy {
         lucide("Download") {
             traco("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4")
-            traco("M7L10L12L15L17L10")
+            traco("M7 10L12 15L17 10")
             traco("M12 15L12 3")
         }
     }
@@ -389,7 +389,7 @@ object Lucide {
             traco("M10 18L10 11")
             traco("M14 18L14 11")
             traco("M18 18L18 11")
-            traco("M12L2L20L7L4L7Z")
+            traco("M12 2L20 7L4 7Z")
         }
     }
 
@@ -426,7 +426,7 @@ object Lucide {
     val LogIn: ImageVector by lazy {
         lucide("LogIn") {
             traco("M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4")
-            traco("M10L17L15L12L10L7")
+            traco("M10 17L15 12L10 7")
             traco("M15 12L3 12")
         }
     }
@@ -434,7 +434,7 @@ object Lucide {
     val LogOut: ImageVector by lazy {
         lucide("LogOut") {
             traco("M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4")
-            traco("M16L17L21L12L16L7")
+            traco("M16 17L21 12L16 7")
             traco("M21 12L9 12")
         }
     }
@@ -491,7 +491,7 @@ object Lucide {
     val PlayCircle: ImageVector by lazy {
         lucide("PlayCircle") {
             traco("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0")
-            traco("M10L8L16L12L10L16L10L8Z")
+            traco("M10 8L16 12L10 16L10 8Z")
         }
     }
 
@@ -622,15 +622,15 @@ object Lucide {
 
     val TrendingUp: ImageVector by lazy {
         lucide("TrendingUp") {
-            traco("M22L7L13.5L15.5L8.5L10.5L2L17")
-            traco("M16L7L22L7L22L13")
+            traco("M22 7L13.5 15.5L8.5 10.5L2 17")
+            traco("M16 7L22 7L22 13")
         }
     }
 
     val Tv: ImageVector by lazy {
         lucide("Tv") {
             traco("M4 7H20A2 2 0 0 1 22 9V20A2 2 0 0 1 20 22H4A2 2 0 0 1 2 20V9A2 2 0 0 1 4 7Z")
-            traco("M17L2L12L7L7L2")
+            traco("M17 2L12 7L7 2")
         }
     }
 
@@ -667,6 +667,28 @@ object Lucide {
     val Zap: ImageVector by lazy {
         lucide("Zap") {
             traco("M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z")
+        }
+    }
+
+    val Home: ImageVector by lazy {
+        lucide("Home") {
+            traco("M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8")
+            traco("M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z")
+        }
+    }
+
+    val CalendarDays: ImageVector by lazy {
+        lucide("CalendarDays") {
+            traco("M8 2v4")
+            traco("M16 2v4")
+            traco("M5 4H19A2 2 0 0 1 21 6V20A2 2 0 0 1 19 22H5A2 2 0 0 1 3 20V6A2 2 0 0 1 5 4Z")
+            traco("M3 10h18")
+            traco("M8 14h.01")
+            traco("M12 14h.01")
+            traco("M16 14h.01")
+            traco("M8 18h.01")
+            traco("M12 18h.01")
+            traco("M16 18h.01")
         }
     }
 }

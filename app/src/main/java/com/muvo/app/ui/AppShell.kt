@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
@@ -60,7 +61,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { botOpen = true }) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Assistente")
+                Icon(Lucide.Send, contentDescription = "Assistente")
             }
         },
     ) { padding ->
@@ -119,10 +120,10 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
 }
 
 private fun iconFor(tab: Tab) = when (tab) {
-    Tab.Inicio -> Icons.Filled.Home
-    Tab.Plano -> Icons.Filled.DateRange
-    Tab.Investir -> Icons.Filled.ShoppingCart
-    Tab.Metas -> Icons.Filled.Star
-    Tab.Mais -> Icons.Filled.AccountCircle
-    Tab.Videos -> Icons.Filled.AccountCircle
+    Tab.Inicio -> Lucide.Home
+    Tab.Plano -> Lucide.CalendarDays
+    Tab.Investir -> Lucide.TrendingUp
+    Tab.Metas -> Lucide.Target
+    Tab.Mais -> Lucide.Menu
+    Tab.Videos -> Lucide.Menu
 }

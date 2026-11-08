@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -121,7 +122,7 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { excluir = p }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir parcelamento") }
+                        IconButton(onClick = { excluir = p }) { Icon(Lucide.Trash2, contentDescription = "Excluir parcelamento") }
                     }
                     LinearProgressIndicator(
                         progress = { if (p.installments > 0) (p.paidInstallments.toFloat() / p.installments).coerceIn(0f, 1f) else 0f },

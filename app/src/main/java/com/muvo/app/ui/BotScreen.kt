@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -98,7 +99,7 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                 Text("Muvo · Assistente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Carteira, metas e investimentos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Fechar assistente") }
+            IconButton(onClick = onClose) { Icon(Lucide.X, contentDescription = "Fechar assistente") }
         }
 
         LazyColumn(
@@ -171,7 +172,7 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { send(input) }, enabled = !busy && input.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Enviar")
+                Icon(Lucide.Send, contentDescription = "Enviar")
             }
         }
     }

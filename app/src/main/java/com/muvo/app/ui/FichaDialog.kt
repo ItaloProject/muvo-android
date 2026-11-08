@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -190,7 +191,7 @@ fun FichaDialog(
                             Text("${p.type} · dia ${p.paymentDay}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { submit { api.deleteProvento(p.id) } }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Excluir provento")
+                            Icon(Lucide.Trash2, contentDescription = "Excluir provento")
                         }
                     }
                 }

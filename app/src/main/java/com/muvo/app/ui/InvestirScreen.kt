@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
@@ -354,7 +355,7 @@ private fun MovementRow(title: String, subtitle: String, value: String, onDelete
             }
             Text(value, style = SiteBodyStrong)
             IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "Excluir lançamento")
+                Icon(Lucide.Trash2, contentDescription = "Excluir lançamento")
             }
         }
     }

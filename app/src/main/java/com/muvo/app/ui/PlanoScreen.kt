@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
@@ -206,7 +207,7 @@ fun PlanoScreen(api: MuvoApi) {
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Novo grupo")
                     }
@@ -221,7 +222,7 @@ fun PlanoScreen(api: MuvoApi) {
                         },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Copiar mês")
                     }
@@ -374,9 +375,9 @@ private fun MonthHeader(month: String, onPrevious: () -> Unit, onNext: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        IconButton(onClick = onPrevious) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior") }
+        IconButton(onClick = onPrevious) { Icon(Lucide.ChevronLeft, contentDescription = "Mês anterior") }
         Text(mesLabel(month), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        IconButton(onClick = onNext) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Próximo mês") }
+        IconButton(onClick = onNext) { Icon(Lucide.ChevronRight, contentDescription = "Próximo mês") }
     }
 }
 
@@ -404,7 +405,7 @@ private fun BudgetCard(
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onOpenIncomes) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("detalhar")
                 }
@@ -516,7 +517,7 @@ private fun GroupCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (collapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                    if (collapsed) Lucide.ChevronDown else Lucide.ChevronUp,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -544,9 +545,9 @@ private fun GroupCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onAddItem) { Icon(Icons.Filled.Add, contentDescription = "Adicionar item") }
-                IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar grupo") }
-                IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Excluir grupo") }
+                IconButton(onClick = onAddItem) { Icon(Lucide.Plus, contentDescription = "Adicionar item") }
+                IconButton(onClick = onEdit) { Icon(Lucide.Pencil, contentDescription = "Editar grupo") }
+                IconButton(onClick = onDelete) { Icon(Lucide.Trash2, contentDescription = "Excluir grupo") }
             }
 
             Row(
@@ -655,11 +656,11 @@ private fun ItemRow(
                 hadFocus = state.isFocused
             },
         )
-        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar ${item.name}", modifier = Modifier.size(18.dp)) }
+        IconButton(onClick = onEdit) { Icon(Lucide.Pencil, contentDescription = "Editar ${item.name}", modifier = Modifier.size(18.dp)) }
         if (item.installment) {
             Spacer(Modifier.width(48.dp))
         } else {
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Excluir ${item.name}", modifier = Modifier.size(18.dp)) }
+            IconButton(onClick = onDelete) { Icon(Lucide.Trash2, contentDescription = "Excluir ${item.name}", modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -815,12 +816,12 @@ private fun IncomesDialog(
                         Text(income.description, modifier = Modifier.weight(1f), maxLines = 1)
                         Text(moeda(income.amount), fontWeight = FontWeight.Bold)
                         IconButton(onClick = { onDelete(income) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Excluir ${income.description}", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Trash2, contentDescription = "Excluir ${income.description}", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
                 TextButton(onClick = onCopyPrevious) {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Copiar do mês anterior")
                 }
