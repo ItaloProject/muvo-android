@@ -34,11 +34,13 @@ private fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -
 @Composable
 fun InvestmentDialog(
     accounts: List<InvestmentAccount>,
+    contaInicial: String? = null,
+    tipoInicial: String = "deposito",
     onSave: (accountId: String, type: String, amount: Double, description: String, date: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var accountId by remember { mutableStateOf(accounts.firstOrNull()?.id ?: "") }
-    var type by remember { mutableStateOf("deposito") }
+    var accountId by remember { mutableStateOf(contaInicial ?: accounts.firstOrNull()?.id ?: "") }
+    var type by remember { mutableStateOf(tipoInicial) }
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }

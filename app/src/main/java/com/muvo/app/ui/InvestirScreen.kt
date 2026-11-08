@@ -107,6 +107,10 @@ fun InvestirScreen(api: MuvoApi) {
     var tradeTicker by remember { mutableStateOf("") }
     // Tipo pré-selecionado na folha Nova caixinha ("turbo", "emergencia" ou "investimentos").
     var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
+    // Conta tocada dentro da caixinha (abre as opções de aplicar ou resgatar) e o lançamento pré-preenchido.
+    var contaOpcoes by remember { mutableStateOf<InvestmentAccount?>(null) }
+    var lancarConta by remember { mutableStateOf<String?>(null) }
+    var lancarTipo by remember { mutableStateOf("deposito") }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var fichaTicker by remember { mutableStateOf<String?>(null) }
@@ -247,7 +251,14 @@ fun InvestirScreen(api: MuvoApi) {
                         )
                     }
                     item {
-                        OutlinedButton(onClick = { dialog = "lancar" }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                lancarConta = null
+                                lancarTipo = "deposito"
+                                dialog = "lancar"
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Investir")
@@ -258,7 +269,9 @@ fun InvestirScreen(api: MuvoApi) {
                         item { Text("Nenhum título de renda fixa ainda.", color = SITE_MUTED, style = SiteSub) }
                     }
                     items(contas, key = { it.id }) { conta ->
-                        AccountRow(conta, accountBalance(investments, conta.id))
+                        Box(modifier = Modifier.clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
+                            AccountRow(conta, accountBalance(investments, conta.id))
+                        }
                     }
                 } else if (grupo == "investimentos") {
                     val posicoes = netQuantity(trades).filterValues { it > 0.0001 }.entries
@@ -276,7 +289,9 @@ fun InvestirScreen(api: MuvoApi) {
                     }
                     items(contas, key = { it.id }) { conta ->
                         val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
-                        AccountRow(conta, saldo)
+                        Box(modifier = Modifier.clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
+                            AccountRow(conta, saldo)
+                        }
                     }
                     item {
                         OutlinedButton(
@@ -463,6 +478,8 @@ fun InvestirScreen(api: MuvoApi) {
     when (dialog) {
         "lancar" -> InvestmentDialog(
             accounts = accounts,
+            contaInicial = lancarConta,
+            tipoInicial = lancarTipo,
             onSave = { id, type, amount, description, date ->
                 dialog = null
                 submit { api.addInvestment(id, type, amount, description, date) }
@@ -509,8 +526,31 @@ fun InvestirScreen(api: MuvoApi) {
             },
             onDismiss = { dialog = null },
         )
+        "opcoes_conta" -> contaOpcoes?.let { conta ->
+            val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
+            SiteSheet(
+                titulo = conta.name,
+                descricao = "Hoje: ${moeda(saldo)}",
+                onDismiss = { dialog = null },
+            ) {
+                SiteRow("Aplicar nesta conta", Lucide.ArrowDownLeft) {
+                    lancarConta = conta.id
+                    lancarTipo = "deposito"
+                    dialog = "lancar"
+                }
+                SiteRow("Resgatar desta conta", Lucide.ArrowUpRight) {
+                    lancarConta = conta.id
+                    lancarTipo = "retirada"
+                    dialog = "lancar"
+                }
+            }
+        }
         "hub" -> HubInvestir(
-            onAplicar = { dialog = "lancar" },
+            onAplicar = {
+                lancarConta = null
+                lancarTipo = "deposito"
+                dialog = "lancar"
+            },
             onNegociar = { dialog = "trade" },
             onCatalogo = {
                 dialog = null
