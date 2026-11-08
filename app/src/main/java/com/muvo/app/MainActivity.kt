@@ -1,5 +1,7 @@
 package com.muvo.app
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent

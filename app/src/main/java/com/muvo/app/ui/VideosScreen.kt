@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
