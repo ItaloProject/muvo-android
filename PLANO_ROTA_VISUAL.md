@@ -111,8 +111,8 @@ Legenda: ✅ verificado no celular · 🟡 aplicado e compilado, sem verificaç�
 
 ### Fase 5: Metas (`investimentos` seção metas, `investor-mode-view.tsx`)
 - ✅ Herói, cards de rendimento e CDI, seletor Hoje/Nominal, botões em pílula.
-- ⬜ Diálogo de editar meta com `SiteSheet` e `SiteCampo` (hoje ainda `AlertDialog`).
-- ⬜ Explicação da conta (`AlertDialog`) com `SiteSheet`.
+- ✅ Diálogo de editar meta com `SiteSheet` e `SiteCampo` (rótulos e placeholders do site; botão Salvar meta com ícone e botão de fechar quadrado).
+- ✅ Explicação da conta com `SiteSheet` e botão Entendi.
 
 ### Fase 6: Mais (`src/components/configuracoes`, `perfil`, nav em `src/lib/nav.ts`)
 - ✅ Conta, perfil de investidor, WhatsApp (status), linhas de menu com ícones.

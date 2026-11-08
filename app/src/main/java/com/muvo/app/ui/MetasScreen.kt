@@ -8,14 +8,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muvo.app.data.GoalAnalysis
@@ -201,18 +200,14 @@ fun MetasScreen(api: MuvoApi) {
     }
 
     if (explaining && goal != null) {
-        AlertDialog(
-            onDismissRequest = { explaining = false },
-            title = { Text("Como a meta é calculada", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    explainLines(goal, conservador, a?.cdi ?: 13.65, totalInvestido ?: goal.patrimonio).forEach { line ->
-                        Text(line, style = SiteBody)
-                    }
+        SiteSheet(titulo = "Como a meta é calculada", onDismiss = { explaining = false }) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                explainLines(goal, conservador, a?.cdi ?: 13.65, totalInvestido ?: goal.patrimonio).forEach { line ->
+                    Text(line, style = SiteBody)
                 }
-            },
-            confirmButton = { TextButton(onClick = { explaining = false }) { Text("Entendi") } },
-        )
+                Button(onClick = { explaining = false }, modifier = Modifier.fillMaxWidth()) { Text("Entendi") }
+            }
+        }
     }
 }
 
@@ -281,43 +276,50 @@ private fun GoalDialog(
     val prazoValue = prazo.trim().toIntOrNull()
     val valid = rendaValue != null && rendaValue > 0 && aporteValue != null && aporteValue >= 0 &&
         (prazo.isBlank() || (prazoValue != null && prazoValue > 2000))
+    val anoSugerido = java.time.Year.now().value + 10
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Meta de renda", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = renda,
-                    onValueChange = { renda = it },
-                    label = { Text("Renda por mês (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+    SiteSheet(titulo = "Meta de renda", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SiteCampo(
+                rotulo = "Meta mensal",
+                valor = renda,
+                onValor = { renda = it },
+                placeholder = "Ex.: 5.000",
+                tecladoNumerico = true,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SiteCampo(
+                    rotulo = "Ano da meta",
+                    valor = prazo,
+                    onValor = { prazo = it.filter { c -> c.isDigit() }.take(4) },
+                    modifier = Modifier.weight(1f),
+                    placeholder = anoSugerido.toString(),
+                    tecladoNumerico = true,
                 )
-                OutlinedTextField(
-                    value = prazo,
-                    onValueChange = { prazo = it.filter { c -> c.isDigit() }.take(4) },
-                    label = { Text("Ano para atingir (opcional)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = aporte,
-                    onValueChange = { aporte = it },
-                    label = { Text("Aporte por mês (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                SiteCampo(
+                    rotulo = "Aporte / mês",
+                    valor = aporte,
+                    onValor = { aporte = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = "Ex.: 1.000",
+                    tecladoNumerico = true,
                 )
             }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(rendaValue ?: 0.0, prazoValue, aporteValue ?: 0.0) }, enabled = valid) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onSave(rendaValue ?: 0.0, prazoValue, aporteValue ?: 0.0) },
+                    enabled = valid,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Lucide.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text("Salvar meta")
+                }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.size(44.dp)) {
+                    Icon(Lucide.X, contentDescription = "Cancelar", modifier = Modifier.size(16.dp))
+                }
+            }
+        }
+    }
 }
 
 /** Texto curto do ritmo atual e do prazo desejado. */
