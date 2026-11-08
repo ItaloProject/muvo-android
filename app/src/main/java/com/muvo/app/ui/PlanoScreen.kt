@@ -1,0 +1,883 @@
+package com.muvo.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muvo.app.data.Income
+import com.muvo.app.data.MuvoApi
+import com.muvo.app.data.PlanGroup
+import com.muvo.app.data.PlanItem
+import com.muvo.app.data.addPlanIncome
+import com.muvo.app.data.copyPlanIncomes
+import com.muvo.app.data.createPlanGroup
+import com.muvo.app.data.createPlanItem
+import com.muvo.app.data.deletePlanGroup
+import com.muvo.app.data.deletePlanIncome
+import com.muvo.app.data.deletePlanItem
+import com.muvo.app.data.planGroups
+import com.muvo.app.data.planIncomes
+import com.muvo.app.data.planItems
+import com.muvo.app.data.setPlanGroupDone
+import com.muvo.app.data.setPlanItemPaid
+import com.muvo.app.data.updatePlanGroup
+import com.muvo.app.data.updatePlanItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.YearMonth
+
+private val COLOR_FIXO = Color(0xFF3B82F6)
+private val COLOR_VARIAVEL = Color(0xFFFB923C)
+private val COLOR_SOBRA = Color(0xFF34D399)
+private val GROUP_COLORS = listOf("#8B5CF6", "#10B981", "#F97316", "#3B82F6", "#EC4899", "#EAB308", "#14B8A6", "#EF4444")
+
+/** Diálogos da tela Plano. */
+private sealed class PlanDialog {
+    data object NewGroup : PlanDialog()
+    data class EditGroup(val group: PlanGroup) : PlanDialog()
+    data class ConfirmDeleteGroup(val group: PlanGroup) : PlanDialog()
+    data class NewItem(val groupId: String) : PlanDialog()
+    data class EditItem(val item: PlanItem) : PlanDialog()
+    data class ConfirmDeleteItem(val item: PlanItem) : PlanDialog()
+    data object Incomes : PlanDialog()
+}
+
+/** Aba Plano: mesma lógica da página do site (renda, grupos, itens, feito e pago). */
+@Composable
+fun PlanoScreen(api: MuvoApi) {
+    val scope = rememberCoroutineScope()
+    var month by remember { mutableStateOf(YearMonth.now().toString()) }
+    var groups by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
+    var itens by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
+    var incomes by remember { mutableStateOf<List<Income>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var collapsed by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var dialog by remember { mutableStateOf<PlanDialog?>(null) }
+
+    fun reload(target: String) {
+        scope.launch {
+            try {
+                val data = withContext(Dispatchers.IO) {
+                    Triple(api.planGroups(), api.planItems(target), api.planIncomes(target))
+                }
+                groups = data.first
+                itens = data.second
+                incomes = data.third
+                error = null
+            } catch (e: Exception) {
+                error = e.message ?: "Não foi possível carregar o planejamento."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    /** Ação que altera dados: roda no fundo, mostra o erro se falhar e recarrega a lista. */
+    fun mutate(action: () -> Unit) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { action() }
+                error = null
+            } catch (e: Exception) {
+                error = e.message ?: "Erro ao salvar. Tente novamente."
+            }
+            reload(month)
+        }
+    }
+
+    LaunchedEffect(month) {
+        loading = true
+        reload(month)
+    }
+
+    val renda = incomes.sumOf { it.amount }
+    val gasto = itens.sumOf { it.actual }
+    val planejado = itens.sumOf { it.planned }
+    val fixo = itens.filter { it.type == "fixo" }.sumOf { it.actual }
+    val variavel = itens.filter { it.type != "fixo" }.sumOf { it.actual }
+    val fixoPlanejado = itens.filter { it.type == "fixo" }.sumOf { it.planned }
+    val variavelPlanejado = itens.filter { it.type != "fixo" }.sumOf { it.planned }
+    val sobra = renda - gasto
+    val sobraPlanejada = renda - planejado
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        MonthHeader(
+            month = month,
+            onPrevious = { month = YearMonth.parse(month).minusMonths(1).toString() },
+            onNext = { month = YearMonth.parse(month).plusMonths(1).toString() },
+        )
+
+        if (loading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            return@Column
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            error?.let { message ->
+                item {
+                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            item {
+                BudgetCard(
+                    renda = renda,
+                    gasto = gasto,
+                    fixo = fixo,
+                    variavel = variavel,
+                    planejado = planejado,
+                    fixoPlanejado = fixoPlanejado,
+                    variavelPlanejado = variavelPlanejado,
+                    sobra = sobra,
+                    sobraPlanejada = sobraPlanejada,
+                    incomes = incomes,
+                    onOpenIncomes = { dialog = PlanDialog.Incomes },
+                )
+            }
+
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Filled.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Novo grupo")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            mutate {
+                                val previous = YearMonth.parse(month).minusMonths(1).toString()
+                                val copies = api.planItems(previous).filter { !it.installment }
+                                if (copies.isEmpty()) throw IllegalStateException("Nenhum item encontrado no mês anterior.")
+                                copies.forEach { api.createPlanItem(month, it.groupId, it.name, it.type, it.planned, 0.0) }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Copiar mês")
+                    }
+                }
+            }
+
+            item {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "${groups.size} ${if (groups.size == 1) "GRUPO" else "GRUPOS"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (groups.isNotEmpty()) {
+                        TextButton(onClick = {
+                            collapsed = if (collapsed.size == groups.size) emptySet() else groups.map { it.id }.toSet()
+                        }) {
+                            Text(if (collapsed.size == groups.size) "Expandir todos" else "Recolher todos")
+                        }
+                    }
+                }
+            }
+
+            if (groups.isEmpty()) {
+                item {
+                    Text(
+                        "Crie um grupo, como Casa ou Viagem, e adicione os itens do mês.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+
+            items(groups, key = { it.id }) { group ->
+                val groupItems = itens.filter { it.groupId == group.id }
+                GroupCard(
+                    group = group,
+                    month = month,
+                    groupItems = groupItems,
+                    collapsed = group.id in collapsed,
+                    onToggleCollapsed = {
+                        collapsed = if (group.id in collapsed) collapsed - group.id else collapsed + group.id
+                    },
+                    onToggleDone = {
+                        val done = month in group.doneMonths
+                        mutate { api.setPlanGroupDone(group.id, month, !done) }
+                    },
+                    onAddItem = { dialog = PlanDialog.NewItem(group.id) },
+                    onEdit = { dialog = PlanDialog.EditGroup(group) },
+                    onDelete = { dialog = PlanDialog.ConfirmDeleteGroup(group) },
+                    onTogglePaid = { item -> mutate { api.setPlanItemPaid(item.id, !item.paid) } },
+                    onSaveActual = { item, value ->
+                        mutate {
+                            api.updatePlanItem(item.id, item.groupId, item.name, item.type, item.planned, value)
+                        }
+                    },
+                    onEditItem = { item -> dialog = PlanDialog.EditItem(item) },
+                    onDeleteItem = { item -> dialog = PlanDialog.ConfirmDeleteItem(item) },
+                )
+            }
+        }
+    }
+
+    // Diálogos
+    when (val d = dialog) {
+        null -> Unit
+        PlanDialog.NewGroup -> GroupDialog(
+            title = "Novo grupo",
+            initialName = "",
+            initialColor = GROUP_COLORS.first(),
+            onSave = { name, color ->
+                dialog = null
+                mutate { api.createPlanGroup(name, color) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.EditGroup -> GroupDialog(
+            title = "Editar grupo",
+            initialName = d.group.name,
+            initialColor = d.group.color,
+            onSave = { name, color ->
+                dialog = null
+                mutate { api.updatePlanGroup(d.group.id, name, color) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.ConfirmDeleteGroup -> ConfirmDialog(
+            title = "Excluir grupo?",
+            text = "O grupo ${d.group.name} e os itens dele serão apagados.",
+            confirmLabel = "Excluir",
+            onConfirm = {
+                dialog = null
+                mutate { api.deletePlanGroup(d.group.id) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.NewItem -> ItemDialog(
+            title = "Novo item",
+            groups = groups,
+            initial = null,
+            defaultGroupId = d.groupId,
+            onSave = { groupId, name, type, planned, actual ->
+                dialog = null
+                mutate { api.createPlanItem(month, groupId, name, type, planned, actual) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.EditItem -> ItemDialog(
+            title = "Editar item",
+            groups = groups,
+            initial = d.item,
+            defaultGroupId = d.item.groupId,
+            onSave = { groupId, name, type, planned, actual ->
+                dialog = null
+                mutate { api.updatePlanItem(d.item.id, groupId, name, type, planned, actual) }
+            },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.ConfirmDeleteItem -> ConfirmDialog(
+            title = "Excluir item?",
+            text = "O item ${d.item.name} será apagado deste mês.",
+            confirmLabel = "Excluir",
+            onConfirm = {
+                dialog = null
+                mutate { api.deletePlanItem(d.item.id) }
+            },
+            onDismiss = { dialog = null },
+        )
+        PlanDialog.Incomes -> IncomesDialog(
+            month = month,
+            incomes = incomes,
+            onAdd = { description, amount ->
+                mutate { api.addPlanIncome(month, description, amount) }
+            },
+            onDelete = { income -> mutate { api.deletePlanIncome(income.id) } },
+            onCopyPrevious = {
+                mutate { api.copyPlanIncomes(month, YearMonth.parse(month).minusMonths(1).toString()) }
+            },
+            onDismiss = { dialog = null },
+        )
+    }
+}
+
+@Composable
+private fun MonthHeader(month: String, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        IconButton(onClick = onPrevious) { Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Mês anterior") }
+        Text(mesLabel(month), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        IconButton(onClick = onNext) { Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Próximo mês") }
+    }
+}
+
+@Composable
+private fun BudgetCard(
+    renda: Double,
+    gasto: Double,
+    fixo: Double,
+    variavel: Double,
+    planejado: Double,
+    fixoPlanejado: Double,
+    variavelPlanejado: Double,
+    sobra: Double,
+    sobraPlanejada: Double,
+    incomes: List<Income>,
+    onOpenIncomes: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "RENDA DO MÊS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpenIncomes) {
+                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("detalhar")
+                }
+            }
+
+            if (renda > 0) {
+                Text(moeda(renda), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            } else {
+                Text(
+                    "— informar",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            if (incomes.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    incomes.take(3).forEach { income ->
+                        AssistChip(
+                            onClick = onOpenIncomes,
+                            label = { Text("${income.description} ${moeda(income.amount)}", maxLines = 1) },
+                        )
+                    }
+                    if (incomes.size > 3) {
+                        AssistChip(onClick = onOpenIncomes, label = { Text("+${incomes.size - 3}") })
+                    }
+                }
+            }
+
+            if (renda > 0) {
+                val fraction = (gasto / renda).coerceIn(0.0, 1.0).toFloat()
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = if (gasto > renda) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Gasto ${moeda(gasto)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        if (sobra >= 0) "Sobra ${moeda(sobra)}" else "Excedeu ${moeda(-sobra)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (sobra >= 0) COLOR_SOBRA else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Fixos", moeda(fixo), "de ${moeda(fixoPlanejado)}", COLOR_FIXO, Modifier.weight(1f))
+                StatTile("Variáveis", moeda(variavel), "de ${moeda(variavelPlanejado)}", COLOR_VARIAVEL, Modifier.weight(1f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Gasto total", moeda(gasto), "de ${moeda(planejado)}", null, Modifier.weight(1f))
+                StatTile(
+                    "Sobra",
+                    if (renda > 0) moeda(sobra) else "—",
+                    if (renda > 0) "de ${moeda(sobraPlanejada)}" else "",
+                    COLOR_SOBRA,
+                    Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, hint: String, accent: Color?, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.background)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = accent ?: MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+        if (hint.isNotEmpty()) {
+            Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(
+    group: PlanGroup,
+    month: String,
+    groupItems: List<PlanItem>,
+    collapsed: Boolean,
+    onToggleCollapsed: () -> Unit,
+    onToggleDone: () -> Unit,
+    onAddItem: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onTogglePaid: (PlanItem) -> Unit,
+    onSaveActual: (PlanItem, Double) -> Unit,
+    onEditItem: (PlanItem) -> Unit,
+    onDeleteItem: (PlanItem) -> Unit,
+) {
+    val actual = groupItems.sumOf { it.actual }
+    val planned = groupItems.sumOf { it.planned }
+    val done = month in group.doneMonths
+    val color = remember(group.color) { parseGroupColor(group.color) }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleCollapsed).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (collapsed) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            group.name.uppercase(),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black,
+                            color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Text(
+                        moeda(actual),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                    Text(
+                        "gasto${if (planned > 0) " de ${moeda(planned)} planejado" else ""} · ${groupItems.size} ${if (groupItems.size == 1) "item" else "itens"}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onAddItem) { Icon(Icons.Filled.Add, contentDescription = "Adicionar item") }
+                IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar grupo") }
+                IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Excluir grupo") }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                FilterChip(
+                    selected = done,
+                    onClick = onToggleDone,
+                    label = { Text(if (done) "Feito neste mês" else "Marcar como feito") },
+                    leadingIcon = {
+                        Icon(
+                            if (done) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
+
+            if (!collapsed) {
+                if (groupItems.isEmpty()) {
+                    TextButton(onClick = onAddItem, modifier = Modifier.fillMaxWidth()) {
+                        Text("Adicionar o primeiro item")
+                    }
+                } else {
+                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
+                        groupItems.forEach { item ->
+                            ItemRow(
+                                item = item,
+                                onTogglePaid = { onTogglePaid(item) },
+                                onSaveActual = { value -> onSaveActual(item, value) },
+                                onEdit = { onEditItem(item) },
+                                onDelete = { onDeleteItem(item) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemRow(
+    item: PlanItem,
+    onTogglePaid: () -> Unit,
+    onSaveActual: (Double) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    // O campo do gasto real só salva quando sai do foco ou ao confirmar no teclado.
+    var text by remember(item.id, item.actual) { mutableStateOf(numeroEditavel(item.actual)) }
+    var hadFocus by remember { mutableStateOf(false) }
+    val commit = {
+        val value = parseMoeda(text) ?: 0.0
+        if (value != item.actual) onSaveActual(value)
+    }
+    val typeColor = if (item.type == "fixo") COLOR_FIXO else COLOR_VARIAVEL
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onTogglePaid) {
+            Icon(
+                if (item.paid) Icons.Filled.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                contentDescription = if (item.paid) "Pago" else "Marcar como pago",
+                tint = if (item.paid) COLOR_SOBRA else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(typeColor))
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = if (item.paid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(
+                if (item.installment) "Parcelamento · lançado automaticamente"
+                else if (item.planned > 0) "Planejado ${moeda(item.planned)}"
+                else "Sem valor planejado",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            label = { Text("Real", style = MaterialTheme.typography.labelSmall) },
+            textStyle = TextStyle(textAlign = TextAlign.End, fontWeight = FontWeight.Bold),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            modifier = Modifier.width(112.dp).onFocusChanged { state ->
+                if (hadFocus && !state.isFocused) commit()
+                hadFocus = state.isFocused
+            },
+        )
+        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Editar ${item.name}", modifier = Modifier.size(18.dp)) }
+        if (item.installment) {
+            Spacer(Modifier.width(48.dp))
+        } else {
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Excluir ${item.name}", modifier = Modifier.size(18.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun GroupDialog(
+    title: String,
+    initialName: String,
+    initialColor: String,
+    onSave: (String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var color by remember { mutableStateOf(initialColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(60) },
+                    label = { Text("Nome") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Cor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GROUP_COLORS.forEach { hex ->
+                        val selected = hex == color
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(parseGroupColor(hex))
+                                .then(if (selected) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                .clickable { color = hex },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(name.trim(), color) }, enabled = name.isNotBlank()) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun ItemDialog(
+    title: String,
+    groups: List<PlanGroup>,
+    initial: PlanItem?,
+    defaultGroupId: String,
+    onSave: (groupId: String, name: String, type: String, planned: Double, actual: Double) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var groupId by remember { mutableStateOf(defaultGroupId) }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var type by remember { mutableStateOf(initial?.type ?: "fixo") }
+    var planned by remember { mutableStateOf(numeroEditavel(initial?.planned ?: 0.0)) }
+    var actual by remember { mutableStateOf(numeroEditavel(initial?.actual ?: 0.0)) }
+    val plannedValue = parseMoeda(planned)
+    val actualValue = parseMoeda(actual)
+    val valid = name.isNotBlank() && groupId.isNotBlank() && (plannedValue ?: 0.0) >= 0 && (actualValue ?: 0.0) >= 0 &&
+        (plannedValue != null || planned.isBlank()) && (actualValue != null || actual.isBlank())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Grupo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    groups.forEach { g ->
+                        FilterChip(
+                            selected = groupId == g.id,
+                            onClick = { groupId = g.id },
+                            label = { Text(g.name, maxLines = 1) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(80) },
+                    label = { Text("Descrição") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("Tipo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = type == "fixo", onClick = { type = "fixo" }, label = { Text("Fixo") })
+                    FilterChip(selected = type == "variavel", onClick = { type = "variavel" }, label = { Text("Variável") })
+                }
+                OutlinedTextField(
+                    value = planned,
+                    onValueChange = { planned = it },
+                    label = { Text("Valor planejado (R$)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = actual,
+                    onValueChange = { actual = it },
+                    label = { Text("Valor real (R$)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(groupId, name.trim(), type, plannedValue ?: 0.0, actualValue ?: 0.0) },
+                enabled = valid,
+            ) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun IncomesDialog(
+    month: String,
+    incomes: List<Income>,
+    onAdd: (description: String, amount: Double) -> Unit,
+    onDelete: (Income) -> Unit,
+    onCopyPrevious: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var description by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    val value = parseMoeda(amount)
+    val total = incomes.sumOf { it.amount }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Renda de ${mesLabel(month)}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Total ${moeda(total)}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                )
+                if (incomes.isEmpty()) {
+                    Text("Nenhuma receita neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+                incomes.forEach { income ->
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(income.description, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(moeda(income.amount), fontWeight = FontWeight.Bold)
+                        IconButton(onClick = { onDelete(income) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Excluir ${income.description}", modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                TextButton(onClick = onCopyPrevious) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Copiar do mês anterior")
+                }
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(60) },
+                    label = { Text("Referência (ex.: Salário)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text("Valor (R$)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onAdd(description.trim(), value ?: 0.0)
+                    description = ""
+                    amount = ""
+                },
+                enabled = description.isNotBlank() && value != null && value > 0,
+            ) { Text("Adicionar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    text: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(text) },
+        confirmButton = { Button(onClick = onConfirm) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+private fun parseGroupColor(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrDefault(Color(0xFF8B5CF6))

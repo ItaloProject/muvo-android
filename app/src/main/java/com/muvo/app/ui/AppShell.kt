@@ -51,7 +51,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         Box(modifier = Modifier.padding(padding)) {
             when (tab) {
                 Tab.Inicio -> HomeScreen(api, name)
-                Tab.Plano -> PlaceholderScreen("Plano")
+                Tab.Plano -> PlanoScreen(api)
                 Tab.Investir -> PlaceholderScreen("Investir")
                 Tab.Metas -> PlaceholderScreen("Metas")
                 Tab.Mais -> MoreScreen(name, onLogout)

@@ -14,8 +14,17 @@ const val BASE_URL = "https://ibank-rho.vercel.app"
 
 private const val SESSION_COOKIE = "ibank_session"
 
-/** Item do planejamento de um mês. */
-data class PlanItem(val name: String, val type: String, val planned: Double, val actual: Double)
+/** Item do planejamento de um mês. `installment` marca os lançados automaticamente por parcelamentos. */
+data class PlanItem(
+    val id: String,
+    val groupId: String,
+    val name: String,
+    val type: String,
+    val planned: Double,
+    val actual: Double,
+    val paid: Boolean,
+    val installment: Boolean,
+)
 
 sealed class LoginResult {
     data class Ok(val name: String) : LoginResult()
@@ -97,37 +106,51 @@ class MuvoApi(context: Context) {
         .let { JSONObject(it).optDouble("salary", 0.0) }
 
     /** Itens do planejamento do mês, com o valor planejado e o gasto real. */
-    fun planItems(month: String): List<PlanItem> {
-        val array = JSONArray(getJson("/api/plan-items?month=$month"))
-        return (0 until array.length()).map { i ->
-            val item = array.getJSONObject(i)
-            PlanItem(
-                name = item.optString("name"),
-                type = item.optString("type"),
-                planned = item.optDouble("planned", 0.0),
-                actual = item.optDouble("actual", 0.0),
-            )
-        }
-    }
+    fun planItems(month: String): List<PlanItem> =
+        JSONArray(request("GET", "/api/plan-items?month=$month")).toItems()
 
-    /** GET autenticado; sessão inválida limpa o login salvo. */
-    private fun getJson(path: String): String {
+    /** Chamada autenticada genérica. Erros da API viram exceções com a mensagem do servidor. */
+    fun request(method: String, path: String, body: JSONObject? = null): String {
         val token = session ?: throw IllegalStateException("Não autenticado")
+        val needsBody = method == "POST" || method == "PUT" || method == "PATCH"
+        val requestBody = body?.toString()?.toRequestBody(jsonType)
+            ?: if (needsBody) "{}".toRequestBody(jsonType) else null
         val request = Request.Builder()
             .url("$BASE_URL$path")
             .header("Cookie", "$SESSION_COOKIE=$token")
+            .method(method, requestBody)
             .build()
         http.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
             if (response.code == 401) {
                 session = null
-                throw IllegalStateException("Sessão expirada")
+                throw IllegalStateException("Sessão expirada. Entre novamente.")
             }
-            if (!response.isSuccessful) throw IllegalStateException("Erro ${response.code} em $path")
-            return response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = runCatching { JSONObject(text).optString("error") }.getOrNull().orEmpty()
+                throw IllegalStateException(message.ifBlank { "Erro ${response.code} em $path" })
+            }
+            return text
         }
     }
+
+    private fun getJson(path: String): String = request("GET", path)
 
     fun logout() {
         session = null
     }
 }
+
+/** Converte a lista de itens do servidor (campos em snake_case). */
+fun JSONArray.toItems(): List<PlanItem> = (0 until length()).map { i -> getJSONObject(i).toPlanItem() }
+
+fun JSONObject.toPlanItem(): PlanItem = PlanItem(
+    id = optString("id"),
+    groupId = optString("group_id"),
+    name = optString("name"),
+    type = optString("type"),
+    planned = optDouble("planned", 0.0),
+    actual = optDouble("actual", 0.0),
+    paid = optBoolean("paid", false),
+    installment = !isNull("installment_id") && optString("installment_id").isNotBlank(),
+)
