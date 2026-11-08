@@ -124,7 +124,7 @@ Legenda: ✅ verificado no celular · 🟡 aplicado e compilado, sem verificaç�
 - ✅ Vídeos (cartões e títulos), Avisos (cartões e textos), Parcelamentos (cartões e textos).
 - ✅ Parcelamentos: pagar e desfazer parcela viraram os passos + e − com barra no meio (como o cartão do site); "Novo parcelamento" em `Button` com ícone.
 - ✅ Dialog de novo parcelamento (Adicionar) e de excluir em `SiteSheet`.
-- ⬜ Vídeos: barra de busca (`Buscar vídeo, tema ou canal`) e chips no estilo do site (`videos/page.tsx`).
+- ✅ Vídeos: barra de busca no estilo do site (`Pesquisar por assunto ou canal…`, com botão para limpar). Os chips de aba continuam como FilterChip do site.
 
 ### Fase 8: Login (`src/components/login-screen.tsx`)
 - 🟡 Logo do site (`muvo-lockup-dark.png`), cartão, campos e botão em pílula. Compilado.

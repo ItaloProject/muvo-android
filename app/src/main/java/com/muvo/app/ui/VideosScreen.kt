@@ -5,6 +5,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +16,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,13 +32,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -81,14 +88,7 @@ fun VideosScreen() {
         }
 
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Buscar vídeo, tema ou canal") },
-                leadingIcon = { Icon(Lucide.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            BuscaVideos(query = query, onQuery = { query = it })
         }
 
         item {
@@ -159,6 +159,49 @@ private fun VideoCard(video: Video, onOpen: () -> Unit) {
                     color = SITE_MUTED,
                     maxLines = 1,
                 )
+            }
+        }
+    }
+}
+
+/** Campo de busca no estilo do site: caixa `rounded-xl` com borda fina, ícone de lupa e botão para limpar. */
+@Composable
+private fun BuscaVideos(query: String, onQuery: (String) -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(SITE_CARD_BG)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Lucide.Search, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQuery,
+            singleLine = true,
+            textStyle = SiteBody.copy(color = SITE_FOREGROUND),
+            cursorBrush = SolidColor(SITE_FOREGROUND),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            decorationBox = { inner ->
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text("Pesquisar por assunto ou canal: Selic, cartão, Me Poupe…", style = SiteSub, color = SITE_MUTED)
+                    }
+                    inner()
+                }
+            },
+            modifier = Modifier.weight(1f),
+        )
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable { onQuery("") },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.X, contentDescription = "Limpar pesquisa", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
             }
         }
     }
