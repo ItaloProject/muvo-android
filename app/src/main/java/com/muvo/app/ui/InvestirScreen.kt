@@ -2,6 +2,7 @@ package com.muvo.app.ui
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +88,7 @@ fun InvestirScreen(api: MuvoApi) {
     var tab by remember { mutableIntStateOf(0) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
+    var fichaTicker by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -191,7 +193,7 @@ fun InvestirScreen(api: MuvoApi) {
                         item { Text("Nenhuma ação ou FII na carteira ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     items(positions, key = { it.first }) { (ticker, qty, price) ->
-                        PositionRow(ticker, qty, price)
+                        PositionRow(ticker, qty, price) { fichaTicker = ticker }
                     }
                 }
                 1 -> {
@@ -314,6 +316,17 @@ fun InvestirScreen(api: MuvoApi) {
         else -> Unit
     }
 
+    fichaTicker?.let { alvo ->
+        val posicao = netQuantity(trades)[alvo] ?: 0.0
+        FichaDialog(
+            api = api,
+            ticker = alvo,
+            quantidade = posicao,
+            preco = prices[alvo]?.price,
+            onDismiss = { fichaTicker = null },
+        )
+    }
+
     pendingDelete?.let { alvo ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -406,9 +419,9 @@ private fun MiniStat(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun PositionRow(ticker: String, quantity: Double, price: Double?) {
+private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
