@@ -81,11 +81,12 @@ fun InvestmentDialog(
 /** Compra ou venda de ação ou FII. */
 @Composable
 fun TradeDialog(
+    tickerInicial: String = "",
     onSave: (ticker: String, type: String, quantity: Double, price: Double, date: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var type by remember { mutableStateOf("compra") }
-    var ticker by remember { mutableStateOf("") }
+    var ticker by remember { mutableStateOf(tickerInicial) }
     var quantity by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }

@@ -6,6 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,6 +102,8 @@ fun InvestirScreen(api: MuvoApi) {
     // Caixinha aberta ("turbo", "emergencia", "investimentos") e, dentro dela, a subpágina ("tesouro" ou "acoes").
     var caixinha by remember { mutableStateOf<String?>(null) }
     var subCaixinha by remember { mutableStateOf<String?>(null) }
+    // Código pré-preenchido na compra, quando a compra vem de uma linha do catálogo.
+    var tradeTicker by remember { mutableStateOf("") }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var fichaTicker by remember { mutableStateOf<String?>(null) }
@@ -316,34 +326,52 @@ fun InvestirScreen(api: MuvoApi) {
                     }
                 }
                 3 -> {
-                    val recentes = investments.sortedByDescending { it.date }.take(30)
-                    val recentesTrades = trades.sortedByDescending { it.date }.take(30)
-                    if (recentes.isEmpty() && recentesTrades.isEmpty()) {
-                        item { Text("Nenhum lançamento ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
-                    items(recentes, key = { "inv-" + it.id }) { inv ->
-                        val conta = accounts.firstOrNull { it.id == inv.accountId }?.name ?: "Conta"
-                        val rotulo = when (inv.type) {
-                            "retirada" -> "Resgate"
-                            "rendimento" -> "Rendimento"
-                            else -> "Aplicação"
+                    // Uma lista só, por data (como MovementsList do site): aplicações e compras misturadas.
+                    val linhas = (
+                        investments.map { inv ->
+                            val conta = accounts.firstOrNull { it.id == inv.accountId }?.name ?: "Conta"
+                            val rotulo = when (inv.type) {
+                                "retirada" -> "Resgate"
+                                "rendimento" -> "Rendimento"
+                                else -> "Aplicação"
+                            }
+                            LancamentoLinha(
+                                data = inv.date,
+                                titulo = rotulo,
+                                subtitulo = listOf(conta, inv.description).filter { it.isNotBlank() }.joinToString(" · ") + " · " + dataExibida(inv.date),
+                                valor = inv.amount,
+                                entrada = inv.type != "retirada",
+                                pendente = PendingDelete(investment = true, id = inv.id, label = rotulo),
+                            )
+                        } + trades.map { t ->
+                            val rotulo = if (t.type == "venda") "Venda" else "Compra"
+                            LancamentoLinha(
+                                data = t.date,
+                                titulo = "$rotulo ${t.ticker}",
+                                subtitulo = "${quantityText(t.quantity)} × ${moeda(t.pricePerShare)} · ${dataExibida(t.date)}",
+                                valor = t.totalAmount,
+                                entrada = t.type == "venda",
+                                pendente = PendingDelete(investment = false, id = t.id, label = "$rotulo ${t.ticker}"),
+                            )
                         }
-                        val valor = if (inv.type == "retirada") "− " + moeda(inv.amount) else moeda(inv.amount)
-                        MovementRow(
-                            title = rotulo,
-                            subtitle = listOf(conta, inv.description, inv.date).filter { it.isNotBlank() }.joinToString(" · "),
-                            value = valor,
-                            onDelete = { pendingDelete = PendingDelete(investment = true, id = inv.id, label = rotulo) },
-                        )
-                    }
-                    items(recentesTrades, key = { "trade-" + it.id }) { t ->
-                        val rotulo = if (t.type == "venda") "Venda" else "Compra"
-                        MovementRow(
-                            title = "$rotulo ${t.ticker}",
-                            subtitle = "${quantityText(t.quantity)} × ${moeda(t.pricePerShare)} · ${t.date}",
-                            value = moeda(t.totalAmount),
-                            onDelete = { pendingDelete = PendingDelete(investment = false, id = t.id, label = "$rotulo ${t.ticker}") },
-                        )
+                    ).sortedByDescending { it.data }.take(30)
+                    if (linhas.isEmpty()) {
+                        item { Text("Sem movimentações ainda.", style = SiteBody, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp)) }
+                    } else {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                linhas.forEachIndexed { i, l ->
+                                    if (i > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+                                    LinhaLancamento(
+                                        titulo = l.titulo,
+                                        subtitulo = l.subtitulo,
+                                        valor = l.valor,
+                                        entrada = l.entrada,
+                                        onDesfazer = { pendingDelete = l.pendente },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 else -> {
@@ -354,12 +382,10 @@ fun InvestirScreen(api: MuvoApi) {
                         }
                     }
                     item {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = { Text("Buscar por nome ou código") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                        CampoBusca(
+                            valor = query,
+                            onValor = { query = it },
+                            placeholder = if (kind == "acao") "Buscar ação por nome ou código" else "Buscar fundo por nome ou código",
                         )
                     }
                     item {
@@ -374,12 +400,31 @@ fun InvestirScreen(api: MuvoApi) {
                             }
                         }
                     }
-                    if (shown.isEmpty()) {
-                        item { Text("Nada encontrado.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item {
+                        val palavra = if (kind == "acao") (if (shown.size == 1) "ação" else "ações") else (if (shown.size == 1) "fundo" else "fundos")
+                        Text(
+                            if (shown.isEmpty()) "Nenhum resultado na lista." else "${shown.size} $palavra",
+                            style = SiteMicro,
+                            color = SITE_MUTED,
+                        )
                     }
                     items(shown, key = { it.ticker }) { entry ->
                         val price = prices[entry.ticker]?.price ?: catalogPrices[entry.ticker]
-                        CatalogRow(entry, price)
+                        CatalogRow(
+                            entry = entry,
+                            price = price,
+                            onComprar = {
+                                tradeTicker = entry.ticker
+                                dialog = "trade"
+                            },
+                            onInfo = { fichaTicker = entry.ticker },
+                        )
+                    }
+                    item {
+                        BotaoCodigoManual(fii = kind == "fii") {
+                            tradeTicker = ""
+                            dialog = "trade"
+                        }
                     }
                 }
             }
@@ -410,6 +455,7 @@ fun InvestirScreen(api: MuvoApi) {
             onDismiss = { dialog = null },
         )
         "trade" -> TradeDialog(
+            tickerInicial = tradeTicker,
             onSave = { ticker, type, quantity, price, date ->
                 dialog = null
                 submit { api.addStockTrade(ticker, type, quantity, price, date) }
@@ -482,6 +528,46 @@ fun InvestirScreen(api: MuvoApi) {
 }
 
 private data class PendingDelete(val investment: Boolean, val id: String, val label: String)
+
+private data class LancamentoLinha(
+    val data: String,
+    val titulo: String,
+    val subtitulo: String,
+    val valor: Double,
+    val entrada: Boolean,
+    val pendente: PendingDelete,
+)
+
+/** Botão "Não achou? Digitar o código" do catálogo, com o texto do site (`copy.manual` e `copy.manualHint`). */
+@Composable
+private fun BotaoCodigoManual(fii: Boolean, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(36.dp).background(Color(0xFF1F1F1F), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Plus, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Não achou? Digitar o código", style = SiteBody, fontWeight = FontWeight.Bold)
+            Text(
+                if (fii) "Qualquer fundo imobiliário, com quantidade e preço" else "Qualquer ação da bolsa, com quantidade e preço",
+                style = SiteMicro,
+                color = SITE_MUTED,
+            )
+        }
+    }
+}
 
 @Composable
 private fun MovementRow(title: String, subtitle: String, value: String, onDelete: () -> Unit) {
@@ -589,23 +675,122 @@ private fun AccountRow(account: InvestmentAccount, balance: Double) {
     }
 }
 
+/** Linha do catálogo (ROW do site): toque na linha para comprar e no ícone de info para a ficha. */
 @Composable
-private fun CatalogRow(entry: CatalogEntry, price: Double?) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun CatalogRow(entry: CatalogEntry, price: Double?, onComprar: () -> Unit, onInfo: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onComprar)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold)
-                Text(entry.name, style = SiteSub, color = SITE_MUTED, maxLines = 1)
+                Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(entry.name + if (entry.group.isNotBlank()) " · ${entry.group}" else "", style = SiteMicro, color = SITE_MUTED, maxLines = 1)
             }
-            Spacer(Modifier.width(8.dp))
             if (price == null) {
-                Text("—", style = SiteBody, color = SITE_MUTED)
+                Text("Sem cotação", style = SiteMicro, color = SITE_MUTED)
             } else {
-                Text(moeda(price), style = SiteBodyStrong)
+                Text(moeda(price), style = SiteNumberMd.copy(fontSize = 14.sp, lineHeight = 18.sp))
             }
+        }
+        Box(
+            modifier = Modifier
+                .width(44.dp)
+                .fillMaxHeight()
+                .background(SITE_CARD_BORDER.copy(alpha = 0.0f))
+                .clickable(onClick = onInfo),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(SITE_CARD_BORDER))
+            Icon(Lucide.Info, contentDescription = "Ver detalhes de ${entry.ticker}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
         }
     }
 }
+
+/** Campo de busca (INPUT_BOX do site): ícone de lupa, texto e placeholder. */
+@Composable
+private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: String) {
+    val forma = RoundedCornerShape(12.dp)
+    BasicTextField(
+        value = valor,
+        onValueChange = onValor,
+        singleLine = true,
+        textStyle = SiteBody.copy(color = SITE_FOREGROUND),
+        cursorBrush = SolidColor(SITE_FOREGROUND),
+        decorationBox = { inner ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(Color(0x661F1F1F), forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Lucide.Search, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    if (valor.isEmpty()) Text(placeholder, style = SiteBody, color = SITE_MUTED)
+                    inner()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Lançamento (`MovementsList` do site): ícone de entrada ou saída, título, subtítulo com data, valor e desfazer. */
+@Composable
+private fun LinhaLancamento(
+    titulo: String,
+    subtitulo: String,
+    valor: Double,
+    entrada: Boolean,
+    onDesfazer: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(32.dp).background(Color(0xFF1F1F1F), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (entrada) Lucide.ArrowDownLeft else Lucide.ArrowUpRight,
+                contentDescription = null,
+                tint = SITE_MUTED,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(titulo, style = SiteBody, maxLines = 1)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+        }
+        Text(moeda(valor), style = SiteBodyStrong)
+        Box(
+            modifier = Modifier.size(40.dp).clickable(onClick = onDesfazer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Undo2, contentDescription = "Desfazer $titulo", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+private fun dataExibida(iso: String): String = iso.take(10).split("-").reversed().joinToString("/")
 
 private fun quantityText(value: Double): String =
     if (value == value.toLong().toDouble()) value.toLong().toString() else String.format(java.util.Locale("pt", "BR"), "%.4f", value).trimEnd('0').trimEnd(',')
