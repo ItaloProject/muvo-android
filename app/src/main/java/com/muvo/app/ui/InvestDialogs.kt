@@ -1,29 +1,33 @@
 package com.muvo.app.ui
 
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.InvestmentAccount
 import java.time.LocalDate
 
 private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
 private val TICKER = Regex("""[A-Z0-9]{4,7}""")
+
+/** Rodapé das folhas: botão principal à esquerda e cancelar, como no Live. */
+@Composable
+private fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -> Unit, onCancelar: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = onSalvar, enabled = habilitado, modifier = Modifier.weight(1f)) { Text(textoSalvar) }
+        OutlinedButton(onClick = onCancelar, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+    }
+}
 
 /** Aplicar, resgatar ou lançar rendimento numa conta. */
 @Composable
@@ -40,55 +44,37 @@ fun InvestmentDialog(
     val value = parseMoeda(amount)
     val valid = accountId.isNotBlank() && value != null && value > 0 && DATA_ISO.matches(date)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Lançar na conta") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Conta", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    accounts.forEach { a ->
-                        FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
-                    }
-                }
-                Text("Tipo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
-                    FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
-                    FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
-                }
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text("Valor (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = date,
-                    onValueChange = { date = it.take(10) },
-                    label = { Text("Data (AAAA-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it.take(80) },
-                    label = { Text("Descrição (opcional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    SiteSheet(titulo = "Lançar na conta", onDismiss = onDismiss) {
+        SiteRotuloCampo("Conta")
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            accounts.forEach { a ->
+                FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
             }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(accountId, type, value ?: 0.0, description.trim(), date) }, enabled = valid) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+        }
+        SiteRotuloCampo("Tipo")
+        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
+            FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
+            FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
+        }
+        SiteCampo(
+            rotulo = "Valor",
+            valor = amount,
+            onValor = { amount = it },
+            prefixo = "R$",
+            placeholder = "0,00",
+            tecladoNumerico = true,
+            grande = true,
+        )
+        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
+        SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
+        RodapeFolha(
+            textoSalvar = "Salvar",
+            habilitado = valid,
+            onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), date) },
+            onCancelar = onDismiss,
+        )
+    }
 }
 
 /** Compra ou venda de ação ou FII. */
@@ -106,59 +92,35 @@ fun TradeDialog(
     val preco = parseMoeda(price)
     val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && DATA_ISO.matches(date)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Compra ou venda") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
-                    FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
-                }
-                OutlinedTextField(
-                    value = ticker,
-                    onValueChange = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
-                    label = { Text("Código (ex.: PETR4, HGLG11)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = quantity,
-                    onValueChange = { quantity = it },
-                    label = { Text("Quantidade") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = price,
-                    onValueChange = { price = it },
-                    label = { Text("Preço por cota (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = date,
-                    onValueChange = { date = it.take(10) },
-                    label = { Text("Data (AAAA-MM-DD)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (qty != null && preco != null) {
-                    Text(
-                        "Total: ${moeda(qty * preco)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(ticker, type, qty ?: 0.0, preco ?: 0.0, date) }, enabled = valid) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+    SiteSheet(titulo = "Compra ou venda", onDismiss = onDismiss) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
+            FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
+        }
+        SiteCampo(
+            rotulo = "Código (ex.: PETR4, HGLG11)",
+            valor = ticker,
+            onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
+        )
+        SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true)
+        SiteCampo(
+            rotulo = "Preço por cota",
+            valor = price,
+            onValor = { price = it },
+            prefixo = "R$",
+            tecladoNumerico = true,
+        )
+        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
+        if (qty != null && preco != null) {
+            Text("Total: ${moeda(qty * preco)}", style = SiteSub, color = SITE_MUTED)
+        }
+        RodapeFolha(
+            textoSalvar = "Salvar",
+            habilitado = valid,
+            onSalvar = { onSave(ticker, type, qty ?: 0.0, preco ?: 0.0, date) },
+            onCancelar = onDismiss,
+        )
+    }
 }
 
 /** Nova conta de investimento. */
@@ -167,30 +129,14 @@ fun AccountDialog(onSave: (name: String, institution: String) -> Unit, onDismiss
     var name by remember { mutableStateOf("") }
     var institution by remember { mutableStateOf("") }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Nova conta") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(60) },
-                    label = { Text("Nome da conta") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = institution,
-                    onValueChange = { institution = it.take(60) },
-                    label = { Text("Instituição (opcional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(name.trim(), institution.trim()) }, enabled = name.isNotBlank()) { Text("Criar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+    SiteSheet(titulo = "Nova conta", onDismiss = onDismiss) {
+        SiteCampo(rotulo = "Nome da conta", valor = name, onValor = { name = it.take(60) })
+        SiteCampo(rotulo = "Instituição (opcional)", valor = institution, onValor = { institution = it.take(60) })
+        RodapeFolha(
+            textoSalvar = "Criar",
+            habilitado = name.isNotBlank(),
+            onSalvar = { onSave(name.trim(), institution.trim()) },
+            onCancelar = onDismiss,
+        )
+    }
 }
