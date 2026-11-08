@@ -97,7 +97,7 @@ fun FichaDialog(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = SITE_BACKGROUND) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
@@ -106,9 +106,9 @@ fun FichaDialog(
             item {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(ticker, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(ticker, style = SiteHeading)
                         info?.name?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(it, style = SiteSub, color = SITE_MUTED)
                         }
                     }
                     TextButton(onClick = onDismiss) { Text("Fechar") }
@@ -116,14 +116,14 @@ fun FichaDialog(
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("SUA POSIÇÃO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                        Text("${numeroCurto(quantidade)} cotas", style = MaterialTheme.typography.bodyLarge)
+                        Text("SUA POSIÇÃO", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
+                        Text("${numeroCurto(quantidade)} cotas", style = SiteStat)
                         if (preco != null) {
-                            Text("Cotação ${moeda(preco)} · valor ${moeda(preco * quantidade)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Cotação ${moeda(preco)} · valor ${moeda(preco * quantidade)}", style = SiteSub, color = SITE_MUTED)
                         } else {
-                            Text("Sem cotação agora", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Sem cotação agora", style = SiteSub, color = SITE_MUTED)
                         }
                     }
                 }
@@ -134,22 +134,22 @@ fun FichaDialog(
             } else {
                 info?.let { i ->
                     item {
-                        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("DADOS DO PAPEL", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-                                i.segmento?.let { Text("Setor: $it", style = MaterialTheme.typography.bodySmall) }
-                                i.pl?.let { Text("P/L: ${numeroCurto(it)}", style = MaterialTheme.typography.bodySmall) }
-                                i.dividendYieldPct?.let { Text("Dividend yield 12 meses: ${numeroCurto(it)}%", style = MaterialTheme.typography.bodySmall) }
+                                Text("DADOS DO PAPEL", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
+                                i.segmento?.let { Text("Setor: $it", style = SiteSub) }
+                                i.pl?.let { Text("P/L: ${numeroCurto(it)}", style = SiteSub) }
+                                i.dividendYieldPct?.let { Text("Dividend yield 12 meses: ${numeroCurto(it)}%", style = SiteSub) }
                                 if (i.minimo52s != null && i.maximo52s != null) {
                                     Text(
                                         "Faixa de 52 semanas: ${moeda(i.minimo52s)} a ${moeda(i.maximo52s)}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = SiteSub,
                                     )
                                 }
                                 i.ultimoProvento?.let {
                                     Text(
                                         "Último provento: ${moeda(it)}${i.ultimoProventoTipo?.let { t -> " ($t)" } ?: ""}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = SiteSub,
                                     )
                                 }
                             }
@@ -162,8 +162,8 @@ fun FichaDialog(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "PROVENTOS REGISTRADOS",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = SiteLabel,
+                        color = SITE_MUTED,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f),
                     )
@@ -172,19 +172,19 @@ fun FichaDialog(
             }
 
             error?.let { message ->
-                item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
             }
 
             if (!loading && lista.isEmpty()) {
-                item { Text("Nenhum provento registrado para $ticker.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Nenhum provento registrado para $ticker.", color = SITE_MUTED) }
             }
 
             items(lista, key = { it.id }) { p ->
-                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                     Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(moeda(p.amount), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                            Text("${p.type} · dia ${p.paymentDay}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(moeda(p.amount), style = SiteStat)
+                            Text("${p.type} · dia ${p.paymentDay}", style = SiteLabel, color = SITE_MUTED)
                         }
                         IconButton(onClick = { submit { api.deleteProvento(p.id) } }) {
                             Icon(Lucide.Trash2, contentDescription = "Excluir provento")
@@ -215,42 +215,38 @@ private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss:
     val diaNum = dia.trim().toIntOrNull()
     val valido = valorNum != null && valorNum > 0 && diaNum != null && diaNum in 1..31
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Registrar provento") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = valor,
-                    onValueChange = { valor = it },
-                    label = { Text("Valor por cota (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = dia,
-                    onValueChange = { dia = it.filter { c -> c.isDigit() }.take(2) },
-                    label = { Text("Dia do pagamento (1 a 31)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    TIPOS_PROVENTO.forEach { t ->
-                        FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t) })
-                    }
-                }
+    SiteSheet(titulo = "Registrar provento", onDismiss = onDismiss) {
+        SiteCampo(
+            rotulo = "Valor por cota",
+            valor = valor,
+            onValor = { valor = it },
+            prefixo = "R$",
+            placeholder = "0,00",
+            tecladoNumerico = true,
+            grande = true,
+        )
+        SiteCampo(
+            rotulo = "Dia do pagamento (1 a 31)",
+            valor = dia,
+            onValor = { dia = it.filter { c -> c.isDigit() }.take(2) },
+            tecladoNumerico = true,
+        )
+        SiteRotuloCampo("Tipo")
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TIPOS_PROVENTO.forEach { t ->
+                FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t) })
             }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(valorNum ?: 0.0, diaNum ?: 1, tipo) }, enabled = valido) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onSave(valorNum ?: 0.0, diaNum ?: 1, tipo) }, enabled = valido, modifier = Modifier.weight(1f)) {
+                Text("Salvar")
+            }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+        }
+    }
 }
 
 private fun numeroCurto(v: Double): String = String.format(java.util.Locale("pt", "BR"), "%.2f", v).trimEnd('0').trimEnd(',')
