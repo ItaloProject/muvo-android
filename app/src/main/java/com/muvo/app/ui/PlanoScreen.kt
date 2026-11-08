@@ -80,7 +80,6 @@ import com.muvo.app.data.deletePlanIncome
 import com.muvo.app.data.deletePlanItem
 import com.muvo.app.data.planGroups
 import com.muvo.app.data.planIncomes
-import com.muvo.app.data.planItems
 import com.muvo.app.data.setPlanGroupDone
 import com.muvo.app.data.setPlanItemPaid
 import com.muvo.app.data.updatePlanGroup
