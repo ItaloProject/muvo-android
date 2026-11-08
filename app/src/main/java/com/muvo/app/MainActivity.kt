@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.muvo.app.data.MuvoApi
-import com.muvo.app.ui.HomeScreen
+import com.muvo.app.ui.AppShell
 import com.muvo.app.ui.LoginScreen
 import com.muvo.app.ui.theme.MuvoTheme
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ fun MuvoApp(api: MuvoApi) {
             CircularProgressIndicator()
         }
         Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
-        is Screen.Home -> HomeScreen(api, current.name) {
+        is Screen.Home -> AppShell(api, current.name) {
             api.logout()
             screen = Screen.Login
         }

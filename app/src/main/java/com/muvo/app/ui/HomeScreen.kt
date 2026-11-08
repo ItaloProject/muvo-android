@@ -13,7 +13,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,7 +42,7 @@ private data class PlanoDoMes(val salary: Double, val items: List<PlanItem>) {
 
 /** Tela inicial: começa pelo planejamento do mês, com as mesmas contas do site. */
 @Composable
-fun HomeScreen(api: MuvoApi, name: String, onLogout: () -> Unit) {
+fun HomeScreen(api: MuvoApi, name: String) {
     val month = remember { LocalDate.now().toString().take(7) }
     val plano by produceState<PlanoDoMes?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
@@ -66,7 +65,6 @@ fun HomeScreen(api: MuvoApi, name: String, onLogout: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            TextButton(onClick = onLogout) { Text("Sair") }
         }
 
         Card(
