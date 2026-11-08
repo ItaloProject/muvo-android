@@ -29,6 +29,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import com.muvo.app.data.deleteInvestment
+import com.muvo.app.data.deleteStockTrade
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +86,7 @@ fun InvestirScreen(api: MuvoApi) {
     var prices by remember { mutableStateOf<Map<String, MarketPrice>>(emptyMap()) }
     var tab by remember { mutableStateOf(0) }
     var reloadTick by remember { mutableStateOf(0) }
+    var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -164,7 +173,7 @@ fun InvestirScreen(api: MuvoApi) {
 
             item {
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Carteira", "Contas", "Catálogo").forEachIndexed { index, label ->
+                    listOf("Carteira", "Contas", "Catálogo", "Lançamentos").forEachIndexed { index, label ->
                         FilterChip(selected = tab == index, onClick = { tab = index }, label = { Text(label) })
                     }
                 }
@@ -192,6 +201,37 @@ fun InvestirScreen(api: MuvoApi) {
                     items(accounts, key = { it.id }) { account ->
                         val balance = if (account.isTurbo) account.currentBalance else accountBalance(investments, account.id)
                         AccountRow(account, balance)
+                    }
+                }
+                3 -> {
+                    val recentes = investments.sortedByDescending { it.date }.take(30)
+                    val recentesTrades = trades.sortedByDescending { it.date }.take(30)
+                    if (recentes.isEmpty() && recentesTrades.isEmpty()) {
+                        item { Text("Nenhum lançamento ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                    items(recentes, key = { "inv-" + it.id }) { inv ->
+                        val conta = accounts.firstOrNull { it.id == inv.accountId }?.name ?: "Conta"
+                        val rotulo = when (inv.type) {
+                            "retirada" -> "Resgate"
+                            "rendimento" -> "Rendimento"
+                            else -> "Aplicação"
+                        }
+                        val valor = if (inv.type == "retirada") "− " + moeda(inv.amount) else moeda(inv.amount)
+                        MovementRow(
+                            title = rotulo,
+                            subtitle = listOf(conta, inv.description, inv.date).filter { it.isNotBlank() }.joinToString(" · "),
+                            value = valor,
+                            onDelete = { pendingDelete = PendingDelete(investment = true, id = inv.id, label = rotulo) },
+                        )
+                    }
+                    items(recentesTrades, key = { "trade-" + it.id }) { t ->
+                        val rotulo = if (t.type == "venda") "Venda" else "Compra"
+                        MovementRow(
+                            title = "$rotulo ${t.ticker}",
+                            subtitle = "${quantityText(t.quantity)} × ${moeda(t.pricePerShare)} · ${t.date}",
+                            value = moeda(t.totalAmount),
+                            onDelete = { pendingDelete = PendingDelete(investment = false, id = t.id, label = "$rotulo ${t.ticker}") },
+                        )
                     }
                 }
                 else -> {
@@ -272,6 +312,45 @@ fun InvestirScreen(api: MuvoApi) {
             onDismiss = { dialog = null },
         )
         else -> Unit
+    }
+}
+
+    pendingDelete?.let { alvo ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Excluir lançamento?") },
+            text = { Text("${alvo.label} será apagado. Isso não pode ser desfeito.") },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = {
+                    pendingDelete = null
+                    submit {
+                        if (alvo.investment) api.deleteInvestment(alvo.id) else api.deleteStockTrade(alvo.id)
+                    }
+                }) { Text("Excluir") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } },
+        )
+    }
+}
+
+private data class PendingDelete(val investment: Boolean, val id: String, val label: String)
+
+@Composable
+private fun MovementRow(title: String, subtitle: String, value: String, onDelete: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            }
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Filled.Delete, contentDescription = "Excluir lançamento")
+            }
+        }
     }
 }
 
