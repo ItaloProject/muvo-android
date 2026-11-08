@@ -45,7 +45,7 @@ val TRACKS: List<Track> = listOf(
         Video("Guia básico para começar a investir com pouco dinheiro", "O caminho para sair da poupança mesmo com valores pequenos.", "JtDrb2BPBf4", "10:08", "Me Poupe!", "https://www.youtube.com/@MePoupe"),
         Video("Como montar uma carteira de investimentos para iniciantes", "Diversificação na prática: quanto colocar em cada tipo de investimento.", "eMDgWLWOX84", "24:08", "O Primo Rico", "https://www.youtube.com/@primorico"),
     )),
-    Track("organize", "Organize seu dinheiro", "Orçamento, economia e reserva antes de investir", Icons.Filled.HomeWallet, listOf(
+    Track("organize", "Organize seu dinheiro", "Orçamento, economia e reserva antes de investir", Icons.Filled.ShoppingCart, listOf(
         Video("Educação financeira para iniciantes: o que é e como começar", "Pilares básicos: receitas, despesas, reserva e uso consciente do crédito.", "7NNsg7N6__Q", "3:51", "Alfa | Safra Financeira", "https://www.youtube.com/@AlfaConsignado"),
         Video("O que é educação financeira", "Uma introdução ilustrada sobre como usar melhor o dinheiro.", "CB5zuxQl5ro", "9:13", "Manual da Evolução", "https://www.youtube.com/@manualdaevolucao"),
         Video("Como construir um orçamento inteligente", "Os passos para saber quanto entra, quanto sai e quanto sobra.", "UxKLoTbskyM", "4:46", "Gustavo Cerbasi", "https://www.youtube.com/@GustavocerbasiBr"),
