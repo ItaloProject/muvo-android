@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -197,7 +199,7 @@ fun LiveResumo(caixinhas: Caixinhas, onAjustar: () -> Unit) {
 
 /** Caixinhas da Carteira: Turbo, Emergência e Bolsa e renda fixa. */
 @Composable
-fun LiveCaixinhas(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
+fun LiveCaixinhas(caixinhas: Caixinhas, onNova: () -> Unit = {}, onSelecionar: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("CAIXINHAS", style = SiteLabel, color = SITE_MUTED)
         CaixinhaLinha(
@@ -221,6 +223,22 @@ fun LiveCaixinhas(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
             icone = Lucide.Landmark,
             onClick = { onSelecionar("investimentos") },
         )
+        // Nova caixinha: botão tracejado no fim da lista, como no site (botão dashed).
+        val forma = RoundedCornerShape(12.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .border(1.dp, SITE_CARD_BORDER, forma)
+                .clickable(onClick = onNova)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Lucide.Plus, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Nova caixinha", style = SiteSub.copy(fontWeight = FontWeight.Bold), color = SITE_MUTED)
+        }
     }
 }
 

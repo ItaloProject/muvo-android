@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import com.muvo.app.data.criarCaixinha
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
@@ -104,6 +105,8 @@ fun InvestirScreen(api: MuvoApi) {
     var subCaixinha by remember { mutableStateOf<String?>(null) }
     // Código pré-preenchido na compra, quando a compra vem de uma linha do catálogo.
     var tradeTicker by remember { mutableStateOf("") }
+    // Tipo pré-selecionado na folha Nova caixinha ("turbo", "emergencia" ou "investimentos").
+    var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
     var reloadTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<PendingDelete?>(null) }
     var fichaTicker by remember { mutableStateOf<String?>(null) }
@@ -276,7 +279,13 @@ fun InvestirScreen(api: MuvoApi) {
                         AccountRow(conta, saldo)
                     }
                     item {
-                        OutlinedButton(onClick = { dialog = "conta" }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                novaCaixinhaTipo = grupo
+                                dialog = "nova_caixinha"
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(if (grupo == "turbo") "Nova caixinha Turbo" else "Nova reserva de emergência")
                         }
                     }
@@ -298,7 +307,13 @@ fun InvestirScreen(api: MuvoApi) {
                     }
                 }
                 item {
-                    LiveCaixinhas(cxRaiz) { selecionada ->
+                    LiveCaixinhas(
+                        caixinhas = cxRaiz,
+                        onNova = {
+                            novaCaixinhaTipo = "investimentos"
+                            dialog = "nova_caixinha"
+                        },
+                    ) { selecionada ->
                         caixinha = selecionada
                         subCaixinha = null
                     }
@@ -466,6 +481,31 @@ fun InvestirScreen(api: MuvoApi) {
             onSave = { name, institution ->
                 dialog = null
                 submit { api.createInvestmentAccount(name, institution) }
+            },
+            onDismiss = { dialog = null },
+        )
+        "nova_caixinha" -> NovaCaixinhaDialog(
+            tipoInicial = novaCaixinhaTipo,
+            onSave = { nova ->
+                dialog = null
+                val nomeFinal = if (nova.tipo == "emergencia" && !isEmergencyAccountName(nova.nome)) {
+                    "${nova.nome} (Emergência)"
+                } else {
+                    nova.nome
+                }
+                submit {
+                    api.criarCaixinha(
+                        name = nomeFinal,
+                        institution = nova.instituicao,
+                        isTurbo = nova.tipo == "turbo",
+                        cdiPercent = nova.cdiPercent,
+                        maxRendimento = nova.teto,
+                        rateIndex = nova.indice,
+                        rateValue = nova.valor,
+                        maturity = nova.vencimento,
+                        taxExempt = nova.isento,
+                    )
+                }
             },
             onDismiss = { dialog = null },
         )

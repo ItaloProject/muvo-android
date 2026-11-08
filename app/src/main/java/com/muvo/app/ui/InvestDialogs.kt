@@ -140,7 +140,11 @@ fun HubInvestir(onAplicar: () -> Unit, onNegociar: () -> Unit, onCatalogo: () ->
 fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
     var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
     val valor = parseMoeda(texto)
-    SiteSheet(titulo = "Saldo em conta", onDismiss = onDismiss) {
+    SiteSheet(
+        titulo = "Ajustar saldo em conta",
+        descricao = "Informe quanto você tem hoje na conta. A diferença é registrada como um lançamento de ajuste.",
+        onDismiss = onDismiss,
+    ) {
         SiteCampo(
             rotulo = "Saldo em conta",
             valor = texto,
@@ -154,6 +158,107 @@ fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit)
             textoSalvar = "Salvar",
             habilitado = valor != null && valor >= 0,
             onSalvar = { onSave(valor ?: 0.0) },
+            onCancelar = onDismiss,
+        )
+    }
+}
+
+/** Dados de uma caixinha nova, na forma que o servidor espera. */
+data class CaixinhaNova(
+    val nome: String,
+    val instituicao: String,
+    val tipo: String,
+    val cdiPercent: Double?,
+    val teto: Double?,
+    val indice: String?,
+    val valor: Double,
+    val vencimento: String?,
+    val isento: Boolean,
+)
+
+private data class IndexadorOpcao(val id: String, val rotulo: String, val rotuloValor: String?, val placeholder: String)
+
+private val INDEXADORES = listOf(
+    IndexadorOpcao("cdi", "% do CDI", "Percentual do CDI", "100"),
+    IndexadorOpcao("selic", "Selic +", "Spread ao ano (%)", "0,05"),
+    IndexadorOpcao("ipca", "IPCA +", "Spread ao ano (%)", "6,5"),
+    IndexadorOpcao("pre", "Prefixado", "Taxa ao ano (%)", "13,5"),
+    IndexadorOpcao("poupanca", "Poupança", null, ""),
+)
+
+/** Nova caixinha (folha do site): tipo, nome, instituição, e taxa (Turbo: % do CDI e teto; outras: indexador). */
+@Composable
+fun NovaCaixinhaDialog(tipoInicial: String, onSave: (CaixinhaNova) -> Unit, onDismiss: () -> Unit) {
+    var tipo by remember { mutableStateOf(tipoInicial) }
+    var nome by remember { mutableStateOf("") }
+    var instituicao by remember { mutableStateOf("") }
+    var cdiTexto by remember { mutableStateOf("") }
+    var tetoTexto by remember { mutableStateOf("") }
+    var indice by remember { mutableStateOf("cdi") }
+    var valorTexto by remember { mutableStateOf("") }
+    var vencimento by remember { mutableStateOf("") }
+    var isento by remember { mutableStateOf(false) }
+
+    val opcao = INDEXADORES.first { it.id == indice }
+    val cdi = parseMoeda(cdiTexto)
+    val teto = parseMoeda(tetoTexto)
+    val valor = parseMoeda(valorTexto)
+    val valido = nome.isNotBlank() && when {
+        tipo == "turbo" -> cdiTexto.isBlank() || (cdi != null && cdi > 0 && cdi <= 300)
+        indice == "poupanca" -> true
+        else -> valor != null && valor > 0 && valor <= 300
+    }
+
+    SiteSheet(titulo = "Nova caixinha", descricao = "Crie uma conta de investimento para organizar seu dinheiro.", onDismiss = onDismiss) {
+        SiteCampo(rotulo = "Nome", valor = nome, onValor = { nome = it.take(80) }, placeholder = "Ex: CDB Banco Inter")
+        SiteCampo(rotulo = "Instituição", valor = instituicao, onValor = { instituicao = it.take(60) })
+        SiteRotuloCampo("Tipo de caixinha")
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = tipo == "turbo", onClick = { tipo = "turbo" }, label = { Text("Turbo") })
+            FilterChip(selected = tipo == "emergencia", onClick = { tipo = "emergencia" }, label = { Text("Emergência") })
+            FilterChip(selected = tipo == "investimentos", onClick = { tipo = "investimentos" }, label = { Text("Investimentos") })
+        }
+        if (tipo == "turbo") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteCampo(rotulo = "% do CDI", valor = cdiTexto, onValor = { cdiTexto = it }, placeholder = "100", tecladoNumerico = true, modifier = Modifier.weight(1f))
+                SiteCampo(rotulo = "Teto rendimento", valor = tetoTexto, onValor = { tetoTexto = it }, prefixo = "R$", placeholder = "0,00", tecladoNumerico = true, modifier = Modifier.weight(1f))
+            }
+        } else {
+            SiteRotuloCampo("Indexador")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                INDEXADORES.forEach { i ->
+                    FilterChip(selected = indice == i.id, onClick = { indice = i.id }, label = { Text(i.rotulo) })
+                }
+            }
+            if (opcao.rotuloValor != null) {
+                SiteCampo(rotulo = opcao.rotuloValor, valor = valorTexto, onValor = { valorTexto = it }, placeholder = opcao.placeholder, tecladoNumerico = true)
+            }
+            SiteCampo(rotulo = "Vencimento (AAAA-MM-DD, opcional)", valor = vencimento, onValor = { vencimento = it.take(10) })
+            Row(modifier = Modifier.fillMaxWidth()) {
+                FilterChip(selected = isento, onClick = { isento = !isento }, label = { Text("Isento de IR") })
+            }
+        }
+        RodapeFolha(
+            textoSalvar = "Criar caixinha",
+            habilitado = valido,
+            onSalvar = {
+                onSave(
+                    CaixinhaNova(
+                        nome = nome.trim(),
+                        instituicao = instituicao.trim().ifBlank { "—" },
+                        tipo = tipo,
+                        cdiPercent = if (tipo == "turbo" && cdi != null && cdi > 0) cdi else null,
+                        teto = if (tipo == "turbo" && teto != null && teto > 0) teto else null,
+                        indice = if (tipo == "turbo") null else indice,
+                        valor = valor ?: 0.0,
+                        vencimento = vencimento.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) },
+                        isento = indice == "poupanca" || isento,
+                    ),
+                )
+            },
             onCancelar = onDismiss,
         )
     }

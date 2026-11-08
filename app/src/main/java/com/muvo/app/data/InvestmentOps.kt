@@ -42,3 +42,34 @@ fun MuvoApi.createInvestmentAccount(name: String, institution: String) {
         .put("is_turbo", false)
     request("POST", "/api/investment-accounts", body)
 }
+
+/**
+ * Caixinha com tipo, taxa e teto, com o mesmo corpo de createInvestmentAccountWithTurbo do site.
+ * TURBO manda cdi_percent e max_rendimento; as outras mandam o indexador (rate_index, rate_value, maturity, tax_exempt).
+ */
+fun MuvoApi.criarCaixinha(
+    name: String,
+    institution: String,
+    isTurbo: Boolean,
+    cdiPercent: Double?,
+    maxRendimento: Double?,
+    rateIndex: String?,
+    rateValue: Double,
+    maturity: String?,
+    taxExempt: Boolean,
+) {
+    val body = JSONObject()
+        .put("name", name)
+        .put("institution", institution)
+        .put("is_turbo", isTurbo)
+    if (isTurbo) {
+        body.put("cdi_percent", cdiPercent ?: JSONObject.NULL)
+        body.put("max_rendimento", maxRendimento ?: JSONObject.NULL)
+    } else if (rateIndex != null) {
+        body.put("rate_index", rateIndex)
+        body.put("rate_value", rateValue)
+        body.put("maturity", maturity ?: JSONObject.NULL)
+        body.put("tax_exempt", taxExempt)
+    }
+    request("POST", "/api/investment-accounts", body)
+}
