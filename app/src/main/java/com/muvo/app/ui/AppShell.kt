@@ -68,7 +68,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 Tab.Investir -> InvestirScreen(api)
                 Tab.Metas -> MetasScreen(api)
                 Tab.Videos -> VideosScreen()
-                Tab.Mais -> MoreScreen(name, onLogout, onOpenVideos = { tab = Tab.Videos })
+                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos })
             }
         }
     }
