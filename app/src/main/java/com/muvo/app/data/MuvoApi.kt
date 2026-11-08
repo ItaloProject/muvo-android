@@ -5,6 +5,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -12,6 +13,9 @@ import java.util.concurrent.TimeUnit
 const val BASE_URL = "https://ibank-rho.vercel.app"
 
 private const val SESSION_COOKIE = "ibank_session"
+
+/** Item do planejamento de um mês. */
+data class PlanItem(val name: String, val type: String, val planned: Double, val actual: Double)
 
 sealed class LoginResult {
     data class Ok(val name: String) : LoginResult()
@@ -85,6 +89,41 @@ class MuvoApi(context: Context) {
             }
             val user = JSONObject(response.body?.string().orEmpty()).optJSONObject("user") ?: return null
             return user.optString("name")
+        }
+    }
+
+    /** Renda do mês informada no planejamento (0 se não houver). */
+    fun planSalary(month: String): Double = getJson("/api/plan-salary?month=$month")
+        .let { JSONObject(it).optDouble("salary", 0.0) }
+
+    /** Itens do planejamento do mês, com o valor planejado e o gasto real. */
+    fun planItems(month: String): List<PlanItem> {
+        val array = JSONArray(getJson("/api/plan-items?month=$month"))
+        return (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            PlanItem(
+                name = item.optString("name"),
+                type = item.optString("type"),
+                planned = item.optDouble("planned", 0.0),
+                actual = item.optDouble("actual", 0.0),
+            )
+        }
+    }
+
+    /** GET autenticado; sessão inválida limpa o login salvo. */
+    private fun getJson(path: String): String {
+        val token = session ?: throw IllegalStateException("Não autenticado")
+        val request = Request.Builder()
+            .url("$BASE_URL$path")
+            .header("Cookie", "$SESSION_COOKIE=$token")
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) {
+                session = null
+                throw IllegalStateException("Sessão expirada")
+            }
+            if (!response.isSuccessful) throw IllegalStateException("Erro ${response.code} em $path")
+            return response.body?.string().orEmpty()
         }
     }
 

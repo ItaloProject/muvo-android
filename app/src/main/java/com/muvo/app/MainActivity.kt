@@ -58,7 +58,7 @@ fun MuvoApp(api: MuvoApi) {
             CircularProgressIndicator()
         }
         Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
-        is Screen.Home -> HomeScreen(current.name) {
+        is Screen.Home -> HomeScreen(api, current.name) {
             api.logout()
             screen = Screen.Login
         }
