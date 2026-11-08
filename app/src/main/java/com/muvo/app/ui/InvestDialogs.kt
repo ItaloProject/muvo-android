@@ -55,7 +55,10 @@ fun InvestmentDialog(
                     }
                 }
                 Text("Tipo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
                     FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
                     FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })

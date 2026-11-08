@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -237,7 +239,10 @@ private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss:
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     TIPOS_PROVENTO.forEach { t ->
                         FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t) })
                     }

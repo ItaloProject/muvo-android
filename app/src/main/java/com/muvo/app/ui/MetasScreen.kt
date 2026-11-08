@@ -40,6 +40,13 @@ import com.muvo.app.data.GoalProjection
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.SavedGoal
 import com.muvo.app.data.conservativeGoal
+import com.muvo.app.data.investmentAccounts
+import com.muvo.app.data.investments
+import com.muvo.app.data.marketCdi
+import com.muvo.app.data.marketPrices
+import com.muvo.app.data.netQuantity
+import com.muvo.app.data.patrimony
+import com.muvo.app.data.stockTrades
 import com.muvo.app.data.goalAnalysis
 import com.muvo.app.data.projectGoal
 import com.muvo.app.data.savedGoal
@@ -64,6 +71,7 @@ fun MetasScreen(api: MuvoApi) {
     var editing by remember { mutableStateOf(false) }
     var explaining by remember { mutableStateOf(false) }
     var reloadTick by remember { mutableIntStateOf(0) }
+    var totalInvestido by remember { mutableStateOf<Double?>(null) }
 
     LaunchedEffect(reloadTick) {
         loading = true
@@ -71,6 +79,17 @@ fun MetasScreen(api: MuvoApi) {
             val data = withContext(Dispatchers.IO) { api.goalAnalysis() to api.savedGoal() }
             analysis = data.first
             saved = data.second
+            // Mesmo total do site (grandTotal): renda fixa mais ações, a valor de mercado.
+            totalInvestido = runCatching {
+                withContext(Dispatchers.IO) {
+                    val trades = api.stockTrades()
+                    val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
+                    patrimony(
+                        api.investmentAccounts(), api.investments(), trades,
+                        api.marketPrices(held), api.marketCdi(), "0000-00-00", "9999-99-99",
+                    ).totalInvested
+                }
+            }.getOrNull()
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar as metas agora."
@@ -126,7 +145,7 @@ fun MetasScreen(api: MuvoApi) {
             }
         } else {
             item {
-                HeroCard(goal, showNominal) { showNominal = it }
+                HeroCard(goal, showNominal, totalInvestido ?: goal.patrimonio) { showNominal = it }
             }
             item {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +212,7 @@ fun MetasScreen(api: MuvoApi) {
             title = { Text("Como a meta é calculada") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    explainLines(goal, conservador, a?.cdi ?: 13.65).forEach { line ->
+                    explainLines(goal, conservador, a?.cdi ?: 13.65, totalInvestido ?: goal.patrimonio).forEach { line ->
                         Text(line, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -204,9 +223,9 @@ fun MetasScreen(api: MuvoApi) {
 }
 
 @Composable
-private fun HeroCard(goal: GoalProjection, showNominal: Boolean, onToggle: (Boolean) -> Unit) {
+private fun HeroCard(goal: GoalProjection, showNominal: Boolean, patrimonioAtual: Double, onToggle: (Boolean) -> Unit) {
     val capital = if (showNominal && goal.capitalNominal != null) goal.capitalNominal else goal.capitalNecessario
-    val progress = if (goal.capitalNecessario > 0) (goal.patrimonio / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
+    val progress = if (goal.capitalNecessario > 0) (patrimonioAtual / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
 
     Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -223,7 +242,7 @@ private fun HeroCard(goal: GoalProjection, showNominal: Boolean, onToggle: (Bool
             } else {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Falta acumular", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("${(progress * 100).toInt()}% já", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                    Text("${Math.round(progress * 100)}% já", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                 }
                 LinearProgressIndicator(
                     progress = { progress.toFloat() },
@@ -327,12 +346,12 @@ private fun paceText(goal: GoalProjection): String {
 }
 
 /** Explicação direta da conta, com os números da própria meta. */
-private fun explainLines(goal: GoalProjection, conservador: GoalProjection?, cdi: Double): List<String> {
+private fun explainLines(goal: GoalProjection, conservador: GoalProjection?, cdi: Double, patrimonioAtual: Double): List<String> {
     val lines = mutableListOf<String>()
     lines += "Você quer ${moeda(goal.metaRendaMensal)} por mês de renda, em valores de hoje."
     lines += "A inflação reduz o poder de compra do dinheiro, então a conta desconta o IPCA de ${pctText(goal.ipcaAnualPct)}% ao ano. " +
         "O que sobra é um rendimento real de ${pctText(goal.rendimentoRealAnualPct)}% ao ano, já líquido de Imposto de Renda."
-    lines += "Capital necessário: ${moeda(goal.capitalNecessario)}. Você tem ${moeda(goal.patrimonio)}."
+    lines += "Capital necessário: ${moeda(goal.capitalNecessario)}. Você tem ${moeda(patrimonioAtual)}."
     lines += paceText(goal).trim().ifEmpty { "Seu patrimônio já cobre a meta." }
     goal.capitalNominal?.let {
         lines += "Sem descontar a inflação, o número seria ${moeda(it)}: é o valor que aparece na conta, mas cada real vale menos a cada ano."
