@@ -115,7 +115,8 @@ fun FichaDialog(
                 }
             }
 
-            item {
+            // Sem cotas (ficha aberta do catálogo), o bloco "Sua posição" não aparece.
+            if (quantidade > 0) item {
                 SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("SUA POSIÇÃO", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)

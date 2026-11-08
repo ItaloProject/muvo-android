@@ -504,7 +504,7 @@ fun InvestirScreen(api: MuvoApi) {
             api = api,
             ticker = alvo,
             quantidade = posicao,
-            preco = prices[alvo]?.price,
+            preco = prices[alvo]?.price ?: catalogPrices[alvo],
             onDismiss = { fichaTicker = null },
         )
     }
