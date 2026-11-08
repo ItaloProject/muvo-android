@@ -313,7 +313,6 @@ fun InvestirScreen(api: MuvoApi) {
         )
         else -> Unit
     }
-}
 
     pendingDelete?.let { alvo ->
         AlertDialog(
