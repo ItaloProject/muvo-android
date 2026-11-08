@@ -710,22 +710,6 @@ private fun BotaoCodigoManual(fii: Boolean, onClick: () -> Unit) {
     }
 }
 
-@Composable
-private fun MovementRow(title: String, subtitle: String, value: String, onDelete: () -> Unit) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = SiteBody, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                Text(subtitle, style = SiteSub, color = SITE_MUTED, maxLines = 2)
-            }
-            Text(value, style = SiteBodyStrong)
-            IconButton(onClick = onDelete) {
-                Icon(Lucide.Trash2, contentDescription = "Excluir lançamento")
-            }
-        }
-    }
-}
-
 private data class Loaded(
     val accounts: List<InvestmentAccount>,
     val investments: List<com.muvo.app.data.Investment>,
@@ -733,46 +717,6 @@ private data class Loaded(
     val cdi: Double,
     val prices: Map<String, MarketPrice>,
 )
-
-@Composable
-private fun SummaryCard(
-    view: PatrimonyView,
-    accounts: List<InvestmentAccount>,
-    investments: List<com.muvo.app.data.Investment>,
-    prices: Map<String, MarketPrice>,
-    trades: List<com.muvo.app.data.StockTrade>,
-) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "PATRIMÔNIO INVESTIDO",
-                style = SiteLabel,
-                color = SITE_MUTED,
-            )
-            Text(moeda(view.totalInvested), style = SiteNumberXl)
-
-            val rendaFixa = accounts.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investments, it.id) }
-            val acoes = view.totalInvested - rendaFixa
-            val fiis = netQuantity(trades).filterValues { it > 0.0001 }.entries
-                .filter { detectAssetType(it.key) == "FII" }
-                .sumOf { (ticker, qty) -> qty * (prices[ticker]?.price ?: 0.0) }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MiniStat("Renda fixa", moeda(rendaFixa), Modifier.weight(1f))
-                MiniStat("Ações", moeda(acoes - fiis), Modifier.weight(1f))
-                MiniStat("FIIs", moeda(fiis), Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniStat(label: String, value: String, modifier: Modifier) {
-    Column(modifier = modifier) {
-        Text(label, style = SiteSub, color = SITE_MUTED)
-        Text(value, style = SiteStat.copy(fontSize = 16.sp, lineHeight = 24.sp), maxLines = 1)
-    }
-}
 
 @Composable
 private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen: () -> Unit) {

@@ -139,7 +139,7 @@ Legenda: ✅ verificado no celular · 🟡 aplicado e compilado, sem verificaç�
 
 ### Fase 10: Revisão final
 - ⬜ Percorrer todas as telas no celular, uma a uma, comparando com o site (captura lado a lado com o código).
-- ⬜ Remover imports e funções que ficaram sem uso (ex.: `SummaryCard`, `CheckMark`).
+- ✅ Funções sem uso removidas: `SummaryCard`, `MovementRow` e `MiniStat` (InvestirScreen.kt). `CheckMark` e `LiveEmBreve` continuam em uso (Plano e fallback da Live).
 - ⬜ Atualizar `PARIDADE.md` com o estado final.
 
 ## 5. Verificação (critério de "feito")
