@@ -356,7 +356,7 @@ fun InvestirScreen(api: MuvoApi) {
                                 subtitulo = listOf(conta, inv.description).filter { it.isNotBlank() }.joinToString(" · ") + " · " + dataExibida(inv.date),
                                 valor = inv.amount,
                                 entrada = inv.type != "retirada",
-                                pendente = PendingDelete(investment = true, id = inv.id, label = rotulo),
+                                pendente = PendingDelete(investment = true, id = inv.id, label = rotulo, valor = inv.amount, data = inv.date),
                             )
                         } + trades.map { t ->
                             val rotulo = if (t.type == "venda") "Venda" else "Compra"
@@ -366,7 +366,7 @@ fun InvestirScreen(api: MuvoApi) {
                                 subtitulo = "${quantityText(t.quantity)} × ${moeda(t.pricePerShare)} · ${dataExibida(t.date)}",
                                 valor = t.totalAmount,
                                 entrada = t.type == "venda",
-                                pendente = PendingDelete(investment = false, id = t.id, label = "$rotulo ${t.ticker}"),
+                                pendente = PendingDelete(investment = false, id = t.id, label = "$rotulo ${t.ticker}", valor = t.totalAmount, data = t.date),
                             )
                         }
                     ).sortedByDescending { it.data }.take(30)
@@ -549,25 +549,47 @@ fun InvestirScreen(api: MuvoApi) {
         )
     }
 
+    // Folha "Desfazer" no estilo do site (UndoSheet): título com o lançamento, valor e data, e botão vermelho.
     pendingDelete?.let { alvo ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text("Excluir lançamento?") },
-            text = { Text("${alvo.label} será apagado. Isso não pode ser desfeito.") },
-            confirmButton = {
-                androidx.compose.material3.Button(onClick = {
-                    pendingDelete = null
-                    submit {
-                        if (alvo.investment) api.deleteInvestment(alvo.id) else api.deleteStockTrade(alvo.id)
-                    }
-                }) { Text("Excluir") }
-            },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } },
-        )
+        SiteSheet(
+            titulo = "Desfazer \"${alvo.label}\"?",
+            descricao = "${moeda(alvo.valor)} · ${dataExibida(alvo.data)}",
+            onDismiss = { pendingDelete = null },
+        ) {
+            Text(
+                "O lançamento é apagado. Os saldos e o patrimônio são recalculados.",
+                style = SiteBody,
+                color = SITE_MUTED,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .background(SITE_DESTRUCTIVE, RoundedCornerShape(12.dp))
+                        .clickable {
+                            pendingDelete = null
+                            submit {
+                                if (alvo.investment) api.deleteInvestment(alvo.id) else api.deleteStockTrade(alvo.id)
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Desfazer", style = SiteBodyStrong, color = Color.White)
+                }
+                OutlinedButton(onClick = { pendingDelete = null }, modifier = Modifier.weight(1f)) { Text("Manter") }
+            }
+        }
     }
 }
 
-private data class PendingDelete(val investment: Boolean, val id: String, val label: String)
+private data class PendingDelete(
+    val investment: Boolean,
+    val id: String,
+    val label: String,
+    val valor: Double = 0.0,
+    val data: String = "",
+)
 
 private data class LancamentoLinha(
     val data: String,
