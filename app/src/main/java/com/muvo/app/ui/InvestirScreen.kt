@@ -234,6 +234,12 @@ fun InvestirScreen(api: MuvoApi) {
                 } else {
                     item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
                 }
+            } else if (secao == "simular") {
+                if (view != null) {
+                    item { LiveSimulador(view.totalInvested, cdi) }
+                } else {
+                    item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+                }
             } else if (secao != "investimentos") {
                 item { LiveEmBreve("Simulador") }
             } else if (view == null) {
