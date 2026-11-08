@@ -37,7 +37,8 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -627,15 +628,29 @@ private fun ItemRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedTextField(
+        // Campo compacto igual ao do site: h-9, w-24, fundo muted/30 e borda border/40.
+        val fieldShape = RoundedCornerShape(6.dp)
+        BasicTextField(
             value = text,
             onValueChange = { text = it },
             singleLine = true,
-            label = { Text("Real", style = MaterialTheme.typography.labelSmall) },
-            textStyle = TextStyle(textAlign = TextAlign.End, fontWeight = FontWeight.Bold),
+            textStyle = SiteBody.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
-            modifier = Modifier.width(112.dp).onFocusChanged { state ->
+            decorationBox = { inner ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .clip(fieldShape)
+                        .background(Color(0x4D1F1F1F))
+                        .border(1.dp, Color(0x66262626), fieldShape)
+                        .padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.CenterEnd,
+                ) { inner() }
+            },
+            modifier = Modifier.width(96.dp).onFocusChanged { state ->
                 if (hadFocus && !state.isFocused) commit()
                 hadFocus = state.isFocused
             },
