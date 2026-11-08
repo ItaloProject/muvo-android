@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,10 +26,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.muvo.app.data.Investment
 import com.muvo.app.data.InvestmentAccount
+import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PatrimonyView
 import com.muvo.app.data.accountBalance
+import com.muvo.app.data.addInvestment
+import com.muvo.app.data.createInvestmentAccount
+import com.muvo.app.data.investmentAccounts
+import com.muvo.app.data.investments
 import com.muvo.app.ui.icons.Lucide
 
 /** Mesma regra de src/lib/account-groups.ts: nome que indica reserva ou emergência. */
@@ -150,9 +159,9 @@ fun LiveEmBreve(titulo: String) {
     }
 }
 
-/** Resumo da Live: patrimônio, investido, em conta e as três caixinhas. */
+/** Resumo da Live: patrimônio, investido e em conta (com Ajustar), como o topo da Live no site. */
 @Composable
-fun LiveResumo(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
+fun LiveResumo(caixinhas: Caixinhas, onAjustar: () -> Unit) {
     val investido = (caixinhas.patrimonio - caixinhas.emConta).coerceAtLeast(0.0)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -163,9 +172,33 @@ fun LiveResumo(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
         SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
             LinhaValor("Investido", moeda(investido))
             LinhaDivisor()
-            LinhaValor("Em conta", moeda(caixinhas.emConta))
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Em conta", style = SiteBody, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                Text(moeda(caixinhas.emConta), style = SiteBodyStrong)
+                Row(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .heightIn(min = 44.dp)
+                        .clickable(onClick = onAjustar)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Lucide.Pencil, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+                    Text(if (caixinhas.emConta > 0) "Ajustar" else "Informar", style = SiteSub.copy(fontWeight = FontWeight.Bold), color = SITE_MUTED)
+                }
+            }
         }
+    }
+}
 
+/** Caixinhas da Carteira: Turbo, Emergência e Bolsa e renda fixa. */
+@Composable
+fun LiveCaixinhas(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("CAIXINHAS", style = SiteLabel, color = SITE_MUTED)
         CaixinhaLinha(
             titulo = "Turbo",
@@ -189,6 +222,75 @@ fun LiveResumo(caixinhas: Caixinhas, onSelecionar: (String) -> Unit) {
             onClick = { onSelecionar("investimentos") },
         )
     }
+}
+
+/** Painel de tela cheia com um X no topo, para abrir telas do app a partir da Carteira. */
+@Composable
+fun PainelTelaCheia(onFechar: () -> Unit, conteudo: @Composable () -> Unit) {
+    Dialog(onDismissRequest = onFechar, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(modifier = Modifier.fillMaxSize().background(SITE_BACKGROUND)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                Box(modifier = Modifier.size(44.dp).clickable(onClick = onFechar), contentAlignment = Alignment.Center) {
+                    Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                }
+            }
+            Box(modifier = Modifier.fillMaxSize()) { conteudo() }
+        }
+    }
+}
+
+/** Atalhos Planejamento e Parcelamentos: grade de 2 colunas com borda fina, como no site. */
+@Composable
+fun LiveAtalhos(onPlanejamento: () -> Unit, onParcelamentos: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LiveAtalho("Planejamento", Lucide.CalendarRange, Modifier.weight(1f), onPlanejamento)
+        LiveAtalho("Parcelamentos", Lucide.Layers, Modifier.weight(1f), onParcelamentos)
+    }
+}
+
+@Composable
+private fun LiveAtalho(label: String, icone: ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+        Text(label, style = SiteSub.copy(fontWeight = FontWeight.SemiBold), color = SITE_FOREGROUND, maxLines = 1)
+    }
+}
+
+/** Ajusta o saldo em conta para `novo`, lançando a diferença com a mesma descrição do site. Cria a conta se faltar. */
+fun MuvoApi.ajustarSaldoEmConta(novo: Double) {
+    var contas = investmentAccounts()
+    var caixa = contas.firstOrNull { isCashAccountName(it.name) }
+    if (caixa == null) {
+        createInvestmentAccount("Saldo em Conta", "Carteira")
+        contas = investmentAccounts()
+        caixa = contas.firstOrNull { isCashAccountName(it.name) }
+            ?: throw IllegalStateException("Não foi possível criar a conta Saldo em Conta.")
+    }
+    val investimentos = investments()
+    val atual = if (caixa.isTurbo) caixa.currentBalance else accountBalance(investimentos, caixa.id)
+    val delta = Math.round((novo - atual) * 100) / 100.0
+    if (kotlin.math.abs(delta) < 0.005) return
+    addInvestment(
+        caixa.id,
+        if (delta > 0) "deposito" else "retirada",
+        kotlin.math.abs(delta),
+        "Ajuste de saldo via Live",
+        java.time.LocalDate.now().toString(),
+    )
 }
 
 @Composable

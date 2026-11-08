@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.InvestmentAccount
+import com.muvo.app.ui.icons.Lucide
 import java.time.LocalDate
 
 private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
@@ -118,6 +119,40 @@ fun TradeDialog(
             textoSalvar = "Salvar",
             habilitado = valid,
             onSalvar = { onSave(ticker, type, qty ?: 0.0, preco ?: 0.0, date) },
+            onCancelar = onDismiss,
+        )
+    }
+}
+
+/** Hub do botão Investir: aplicar, negociar ou ir ao catálogo, como a folha de Investir do site. */
+@Composable
+fun HubInvestir(onAplicar: () -> Unit, onNegociar: () -> Unit, onCatalogo: () -> Unit, onDismiss: () -> Unit) {
+    SiteSheet(titulo = "Investir", onDismiss = onDismiss) {
+        SiteRow("Aplicar em renda fixa", Lucide.Landmark, onClick = onAplicar)
+        SiteRow("Comprar ou vender ação e FII", Lucide.TrendingUp, onClick = onNegociar)
+        SiteRow("Catálogo de ações e FIIs", Lucide.Layers, onClick = onCatalogo)
+    }
+}
+
+/** Saldo em conta: mostra o saldo atual e lança a diferença (igual ao site). */
+@Composable
+fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
+    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    val valor = parseMoeda(texto)
+    SiteSheet(titulo = "Saldo em conta", onDismiss = onDismiss) {
+        SiteCampo(
+            rotulo = "Saldo em conta",
+            valor = texto,
+            onValor = { texto = it },
+            prefixo = "R$",
+            placeholder = "0,00",
+            tecladoNumerico = true,
+            grande = true,
+        )
+        RodapeFolha(
+            textoSalvar = "Salvar",
+            habilitado = valor != null && valor >= 0,
+            onSalvar = { onSave(valor ?: 0.0) },
             onCancelar = onDismiss,
         )
     }

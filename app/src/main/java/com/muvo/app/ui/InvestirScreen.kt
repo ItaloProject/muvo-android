@@ -274,19 +274,30 @@ fun InvestirScreen(api: MuvoApi) {
             } else {
             item {
                 val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
-                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) {
-                    caixinha = it
-                    subCaixinha = null
-                }
+                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
             }
 
             // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
             if (tab == 0) {
+                val ativosRaiz = netQuantity(trades).filterValues { it > 0.0001 }.size
+                val cxRaiz = calcularCaixinhas(view, accounts, investments, ativosRaiz)
                 item {
-                    Button(onClick = { tab = 2 }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { dialog = "hub" }, modifier = Modifier.fillMaxWidth()) {
                         Text("Investir", modifier = Modifier.weight(1f))
                         Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
+                }
+                item {
+                    LiveCaixinhas(cxRaiz) { selecionada ->
+                        caixinha = selecionada
+                        subCaixinha = null
+                    }
+                }
+                item {
+                    LiveAtalhos(
+                        onPlanejamento = { dialog = "planejamento" },
+                        onParcelamentos = { dialog = "parcelamentos" },
+                    )
                 }
                 item { LinhaMovimentacoes(total = investments.size + trades.size) { tab = 3 } }
             } else {
@@ -412,6 +423,28 @@ fun InvestirScreen(api: MuvoApi) {
             },
             onDismiss = { dialog = null },
         )
+        "hub" -> HubInvestir(
+            onAplicar = { dialog = "lancar" },
+            onNegociar = { dialog = "trade" },
+            onCatalogo = {
+                dialog = null
+                tab = 2
+            },
+            onDismiss = { dialog = null },
+        )
+        "caixa" -> if (view != null) {
+            val atual = calcularCaixinhas(view, accounts, investments, netQuantity(trades).filterValues { it > 0.0001 }.size).emConta
+            CashDialog(
+                inicial = atual,
+                onSave = { novo ->
+                    dialog = null
+                    submit { api.ajustarSaldoEmConta(novo) }
+                },
+                onDismiss = { dialog = null },
+            )
+        }
+        "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) { PlanoScreen(api) }
+        "parcelamentos" -> PainelTelaCheia(onFechar = { dialog = null }) { ParcelamentosScreen(api, onClose = { dialog = null }) }
         else -> Unit
     }
 
