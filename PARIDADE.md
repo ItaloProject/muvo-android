@@ -15,12 +15,12 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 
 | Fase | Escopo | Estado |
 |---|---|---|
-| 0 | Base: tokens, `SiteCard`, `SiteTabs`, ícones lucide (79) | Ícones prontos; componentes parciais |
+| 0 | Base: tokens, `SiteCard`, `SiteTabs`, `SiteRow`, ícones lucide (81) em todo o app e barra inferior | Feito e verificado (commit a11daa7) |
 | 1 | Início: cabeçalho, planejamento, totais, renda passiva, distribuição, contas, parcelamentos | Feito e verificado no celular (commit e938ee5) |
 | 2 | Plano: cabeçalho dos grupos com ícones, chips, tiles, itens | Resumo, tiles e itens prontos |
 | 3 | Investir: ações, catálogo, contas, lançamentos, abas | Carteira e abas prontas |
 | 4 | Metas: herói, cards, explicação | Feito e verificado (commit de Metas) |
-| 5 | Mais, login (logo), vídeos, parcelamentos, avisos | Pendente |
+| 5 | Mais, login (logo), vídeos, parcelamentos, avisos | Mais feito e verificado (ecccc82); login com logo do site compilado (af68ae8), falta conferir na tela; vídeos, parcelamentos e avisos pendentes |
 
 ## Fora desta rodada (funcionalidades, não visual)
 

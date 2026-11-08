@@ -91,13 +91,13 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Parcelamentos", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Parcelamentos", style = SiteHeading, modifier = Modifier.weight(1f))
                 TextButton(onClick = onClose) { Text("Fechar") }
             }
         }
 
         error?.let { message ->
-            item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
         }
 
         item {
@@ -107,19 +107,19 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
         if (loading) {
             item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 12.dp)) }
         } else if (lista.isEmpty()) {
-            item { Text("Nenhum parcelamento cadastrado.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text("Nenhum parcelamento cadastrado.", color = SITE_MUTED) }
         }
 
         items(lista, key = { it.id }) { p ->
-            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(p.description, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(p.description, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
                             Text(
                                 "${moeda(p.totalAmount)} em ${p.installments}x de ${moeda(p.installmentValue)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = SiteTiny,
+                                color = SITE_MUTED,
                             )
                         }
                         IconButton(onClick = { excluir = p }) { Icon(Lucide.Trash2, contentDescription = "Excluir parcelamento") }
@@ -132,8 +132,8 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
                     )
                     Text(
                         if (p.finished) "Quitado" else "${p.paidInstallments} de ${p.installments} pagas · faltam ${p.remaining}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = SiteSub,
+                        color = SITE_MUTED,
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!p.finished) {
