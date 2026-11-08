@@ -15,19 +15,23 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 
 | Fase | Escopo | Estado |
 |---|---|---|
-| 0 | Base: tokens, `SiteCard`, `SiteTabs`, `SiteRow`, ícones lucide (81) em todo o app e barra inferior | Feito e verificado (commit a11daa7) |
+| 0 | Base: tokens, `SiteCard`, `SiteTabs`, `SiteRow`, ícones lucide (85) em todo o app e barra inferior | Feito e verificado (commit a11daa7; ícone RotateCcw em 2a79441) |
 | 1 | Início: cabeçalho, planejamento, totais, renda passiva, distribuição, contas, parcelamentos | Feito e verificado no celular (commit e938ee5) |
-| 2 | Plano: cabeçalho dos grupos com ícones, chips, tiles, itens | Resumo, tiles e itens prontos |
-| 3 | Investir: ações, catálogo, contas, lançamentos, abas | Carteira e abas prontas |
-| 4 | Metas: herói, cards, explicação | Feito e verificado (commit de Metas) |
-| 5 | Mais, login (logo), vídeos, parcelamentos, avisos | Mais e vídeos verificados no celular; parcelamentos com cartões e textos do site (botões ainda do Material); login compilado com o logo do site (af68ae8), não verificado na tela porque exige sair da conta; avisos com cartões e textos do site, não verificado na tela |
+| 2 | Plano: cabeçalho dos grupos com ícones, chips, tiles, itens | Resumo, tiles e itens prontos. Diálogos de grupo, item e receitas ainda em Material |
+| 3 | Investir (Live): Carteira, Ajustar saldo, Catálogo, Lançamentos, Rebalancear, Simulador, nova caixinha, folha de desfazer, opções de conta | Feito e verificado no celular (commits 30fd7f3 a fb002bc). Criar caixinha, aplicar e resgatar pelas opções de conta e o botão "Investir em" do Rebalancear ainda não lançados de verdade |
+| 4 | Metas: herói, cards, explicação, editar meta | Feito e verificado no celular (commits de Metas e 2264fda) |
+| 5 | Mais: trocar senha em folha (088ef9f); Vídeos com busca no estilo do site (04c0aa2); Parcelamentos com cartões, passos − e +, nova parcela e exclusão em folha (f1e85ec); avisos com cartões e textos do site | Mais, vídeos e parcelamentos verificados no celular. Avisos compilados, não verificados na tela |
+| 6 | Login (logo e campos) | Compilado com o logo do site (af68ae8). Não verificado na tela porque exige sair da conta |
+| 7 | Assistente: cabeçalho com avatar e anel, saudação, respostas sem balão, perguntas em balão branco, sugestões e campo no estilo do site (2a79441) | Casca e bolhas verificadas no celular. Cartões de análise ainda não existem no app |
+| 8 | Revisão final: remoção de funções sem uso (8207704), atualização deste arquivo | Parcial. Revisão tela por tela pendente |
 
 ## Pendências de visual (próxima rodada)
 
-- Botões e chips: já usam o estilo do site (`SiteControls.kt`, commit caa006e); conferido na tela só em Investir. Falta conferir Plano, Parcelamentos, Vídeos e Mais.
-- Abas Contas, Catálogo e Lançamentos do Investir: não conferidas na tela depois da troca de estilo.
-- Cabeçalho dos grupos do Plano: conferir o alinhamento dos ícones à direita.
+- Revisão tela por tela no celular: Plano, Investir (Catálogo, Contas, Lançamentos), Avisos e Login ainda não conferidos depois das últimas mudanças.
+- Diálogos do Plano (grupo, item e receitas) ainda em Material.
 - Verificar o login na tela (sair da conta e entrar de novo, com a senha digitada por você).
+- Decisão de produto pendente: a folha de aplicar e resgatar deve debitar do saldo em conta ou aceitar "dinheiro de fora"?
+
 
 ## Plano: Investimentos (visão Live) e Assistente
 
