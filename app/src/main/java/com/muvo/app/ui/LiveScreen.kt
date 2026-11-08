@@ -25,6 +25,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import com.muvo.app.ui.icons.LiveIcons
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -125,32 +142,157 @@ fun LiveMenu(onSelect: (String) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        LiveMenuTile("Carteira", Lucide.Wallet) { onSelect("investimentos") }
-        LiveMenuTile("Rebalancear", Lucide.SlidersHorizontal) { onSelect("rebalancear") }
-        LiveMenuTile("Simulador", Lucide.Gauge) { onSelect("simular") }
+        LiveMenuTile("Carteira", 0, IconeLive.Carteira) { onSelect("investimentos") }
+        LiveMenuTile("Rebalancear", 1, IconeLive.Rebalancear) { onSelect("rebalancear") }
+        LiveMenuTile("Simulador", 2, IconeLive.Simulador) { onSelect("simular") }
     }
 }
 
+private enum class IconeLive { Carteira, Rebalancear, Simulador }
+
+/**
+ * Tile do menu Live, como o `.l3d` do site: entrada com fade, subida de 12dp e escala de 0.97 em 500ms
+ * (com atraso de 70ms por tile); ao tocar, o cartão encolhe para 0.95, o rótulo desce 1dp e o ícone anima.
+ */
 @Composable
-private fun LiveMenuTile(label: String, icone: ImageVector, onClick: () -> Unit) {
+private fun LiveMenuTile(label: String, indice: Int, icone: IconeLive, onClick: () -> Unit) {
     val forma = RoundedCornerShape(24.dp)
-    // Medidas do `.l3d` no celular (até 640px): cartão de 108dp, ícone de 44px, borda foreground 14% sobre border,
-    // espaço de 0.65rem entre cartão e rótulo e padding de 0.5rem em cima e 0.25rem embaixo.
+    val interacao = remember { MutableInteractionSource() }
+    val pressionado by interacao.collectIsPressedAsState()
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(indice * 70L)
+        entrada.animateTo(1f, tween(durationMillis = 500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
+    val escala by animateFloatAsState(
+        targetValue = if (pressionado) 0.95f else 1f,
+        animationSpec = tween(durationMillis = if (pressionado) 90 else 180),
+        label = "escala-tile",
+    )
+    val descida by animateDpAsState(
+        targetValue = if (pressionado) 1.dp else 0.dp,
+        animationSpec = tween(durationMillis = 90),
+        label = "descida-rotulo",
+    )
+    val e = entrada.value
     Column(
-        modifier = Modifier.clickable(onClick = onClick).padding(top = 8.dp, bottom = 4.dp),
+        modifier = Modifier
+            .graphicsLayer {
+                alpha = e
+                translationY = (1f - e) * 12.dp.toPx()
+                scaleX = 0.97f + 0.03f * e
+                scaleY = 0.97f + 0.03f * e
+            }
+            .clickable(interactionSource = interacao, indication = null, onClick = onClick)
+            .padding(top = 8.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.4.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(108.dp)
+                .graphicsLayer { scaleX = escala; scaleY = escala }
                 .background(SITE_CARD_BG, forma)
                 .border(1.dp, Color(0xFF434343), forma),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.9f), modifier = Modifier.size(44.dp))
+            IconeLiveAnimado(icone, pressionado)
         }
-        Text(label, style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), color = SITE_MUTED, textAlign = TextAlign.Center)
+        Text(
+            label,
+            style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = SITE_MUTED,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.offset(y = descida),
+        )
+    }
+}
+
+/** Ícone de 44px com os mesmos movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
+@Composable
+private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean) {
+    val cor = SITE_FOREGROUND.copy(alpha = 0.9f)
+    val tamanho = 44.dp
+    when (icone) {
+        IconeLive.Carteira -> {
+            val p by animateFloatAsState(
+                targetValue = if (pressionado) 1f else 0f,
+                animationSpec = tween(durationMillis = 550),
+                label = "carteira",
+            )
+            // Sobe 3 unidades e gira -4° no meio do movimento (0,45 do tempo) e volta ao repouso.
+            val pico = if (p < 0.45f) p / 0.45f else (1f - p) / 0.55f
+            Icon(
+                Lucide.Wallet,
+                contentDescription = null,
+                tint = cor,
+                modifier = Modifier
+                    .size(tamanho)
+                    .graphicsLayer {
+                        translationY = -3f * pico * (44.dp.toPx() / 24f)
+                        rotationZ = -4f * pico
+                    },
+            )
+        }
+        IconeLive.Simulador -> {
+            val p by animateFloatAsState(
+                targetValue = if (pressionado) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.67f, stiffness = 160f),
+                label = "medidor",
+            )
+            Box(modifier = Modifier.size(tamanho)) {
+                Icon(LiveIcons.MedidorArco, contentDescription = null, tint = cor, modifier = Modifier.size(tamanho))
+                Icon(
+                    LiveIcons.MedidorPonteiro,
+                    contentDescription = null,
+                    tint = cor,
+                    modifier = Modifier
+                        .size(tamanho)
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(14f / 24f, 0.5f)
+                            val u = tamanho.toPx() / 24f
+                            translationX = 0.5f * u * p
+                            translationY = 3f * u * p
+                            rotationZ = 72f * p
+                        },
+                )
+            }
+        }
+        IconeLive.Rebalancear -> {
+            val p by animateFloatAsState(
+                targetValue = if (pressionado) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.95f, stiffness = 100f),
+                label = "ajustes",
+            )
+            Canvas(modifier = Modifier.size(tamanho)) {
+                val u = size.width / 24f
+                val espessura = 2f * u
+                // Linhas horizontais: (x1 em repouso, x2 em repouso, x1 tocado, x2 tocado, y).
+                val horizontais = listOf(
+                    floatArrayOf(21f, 14f, 21f, 10f, 4f),
+                    floatArrayOf(10f, 3f, 5f, 3f, 4f),
+                    floatArrayOf(21f, 12f, 21f, 18f, 12f),
+                    floatArrayOf(8f, 3f, 13f, 3f, 12f),
+                    floatArrayOf(3f, 12f, 3f, 4f, 20f),
+                    floatArrayOf(16f, 21f, 8f, 21f, 20f),
+                )
+                for (l in horizontais) {
+                    val x1 = l[0] + (l[2] - l[0]) * p
+                    val x2 = l[1] + (l[3] - l[1]) * p
+                    drawLine(cor, Offset(x1 * u, l[4] * u), Offset(x2 * u, l[4] * u), strokeWidth = espessura, cap = StrokeCap.Round)
+                }
+                // Alças verticais: (x em repouso, x tocado, y1, y2).
+                val alcas = listOf(
+                    floatArrayOf(14f, 9f, 2f, 6f),
+                    floatArrayOf(8f, 14f, 10f, 14f),
+                    floatArrayOf(16f, 8f, 18f, 22f),
+                )
+                for (a in alcas) {
+                    val x = a[0] + (a[1] - a[0]) * p
+                    drawLine(cor, Offset(x * u, a[2] * u), Offset(x * u, a[3] * u), strokeWidth = espessura, cap = StrokeCap.Round)
+                }
+            }
+        }
     }
 }
 
