@@ -74,7 +74,7 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { Text("Mais", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
@@ -92,7 +92,7 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
                         CircularProgressIndicator(modifier = Modifier.padding(vertical = 4.dp))
                     } else {
                         val assinatura = when {
-                            info?.subscriptionActive == true && info?.paidUntil != null -> "Assinatura ativa até ${formatData(info?.paidUntil)}"
+                            info?.subscriptionActive == true && formatData(info?.paidUntil).isNotEmpty() -> "Assinatura ativa até ${formatData(info?.paidUntil)}"
                             info?.subscriptionActive == true -> "Assinatura ativa"
                             else -> "Assinatura inativa"
                         }
@@ -236,7 +236,7 @@ private fun PasswordDialog(onSave: (String, String) -> Unit, onDismiss: () -> Un
 
 /** "2026-11-08" ou ISO: mostra dd/mm/aaaa. */
 private fun formatData(iso: String?): String {
-    val d = iso?.take(10) ?: return ""
-    val p = d.split("-")
-    return if (p.size == 3) "${p[2]}/${p[1]}/${p[0]}" else d
+    val m = Regex("""(\d{4})-(\d{2})-(\d{2})""").find(iso ?: return "") ?: return ""
+    val (ano, mes, dia) = m.destructured
+    return "$dia/$mes/$ano"
 }

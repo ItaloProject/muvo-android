@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -120,7 +121,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
 private fun iconFor(tab: Tab) = when (tab) {
     Tab.Inicio -> Icons.Filled.Home
     Tab.Plano -> Icons.Filled.DateRange
-    Tab.Investir -> Icons.Filled.Home
+    Tab.Investir -> Icons.Filled.ShoppingCart
     Tab.Metas -> Icons.Filled.Star
     Tab.Mais -> Icons.Filled.AccountCircle
     Tab.Videos -> Icons.Filled.AccountCircle
