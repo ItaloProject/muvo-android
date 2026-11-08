@@ -16,9 +16,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muvo.app.ui.theme.DmSans
+import com.muvo.app.ui.theme.FunnelDisplay
 
 // Tokens do site (src/app/globals.css e classes Tailwind), tema escuro.
 val SITE_CARD_BG = Color(0xFF141414)      // bg-card = hsl(0 0% 8%)
@@ -34,19 +36,33 @@ val SiteBodyStrong = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight
 val SiteValue = TextStyle(fontFamily = DmSans, fontSize = 24.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
 val SiteSub = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
 
+// Planejamento do site: rótulos `text-[10px] font-bold uppercase tracking-[0.18em]`, números `font-display font-black`.
+val SiteLabel = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+val SiteGroupTitle = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.98.sp)
+val SiteTiny = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
+val SiteMicro = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
+val SiteNumberXl = TextStyle(fontFamily = FunnelDisplay, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
+val SiteNumberLg = TextStyle(fontFamily = FunnelDisplay, fontSize = 20.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
+val SiteNumberMd = TextStyle(fontFamily = FunnelDisplay, fontSize = 16.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum")
+
+val SITE_BACKGROUND = Color(0xFF0D0D0D)   // bg-background
+val SITE_GREEN_400 = Color(0xFF4ADE80)    // text-green-500 dark:text-green-400
+val SITE_BLUE = Color(0xFF3B82F6)         // blue-500 (item fixo)
+val SITE_ORANGE = Color(0xFFFB923C)       // orange-400 (item variável)
+
 /**
  * Cartão igual ao `Card` do site (`src/components/ui/card.tsx`): fundo `bg-card`, borda de 1px,
  * canto de 10px e 24px de respiro interno.
  */
 @Composable
-fun SiteCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SiteCard(modifier: Modifier = Modifier, padding: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = modifier
             .clip(shape)
             .background(SITE_CARD_BG)
             .border(1.dp, SITE_CARD_BORDER, shape)
-            .padding(24.dp),
+            .padding(padding),
         verticalArrangement = Arrangement.spacedBy(4.dp),
         content = content,
     )

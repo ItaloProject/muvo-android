@@ -37,6 +37,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.border
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -87,7 +88,7 @@ import java.time.YearMonth
 
 private val COLOR_FIXO = Color(0xFF3B82F6)
 private val COLOR_VARIAVEL = Color(0xFFFB923C)
-private val COLOR_SOBRA = Color(0xFF34D399)
+private val COLOR_SOBRA = Color(0xFF4ADE80)
 private val GROUP_COLORS = listOf("#8B5CF6", "#10B981", "#F97316", "#3B82F6", "#EC4899", "#EAB308", "#14B8A6", "#EF4444")
 
 /** Diálogos da tela Plano. */
@@ -392,17 +393,13 @@ private fun BudgetCard(
     incomes: List<Income>,
     onOpenIncomes: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "RENDA DO MÊS",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
+                    style = SiteLabel,
+                    color = SITE_MUTED,
                     modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = onOpenIncomes) {
@@ -413,14 +410,9 @@ private fun BudgetCard(
             }
 
             if (renda > 0) {
-                Text(moeda(renda), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text(moeda(renda), style = SiteNumberXl)
             } else {
-                Text(
-                    "— informar",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("— informar", style = SiteNumberXl, color = SITE_MUTED)
             }
 
             if (incomes.isNotEmpty()) {
@@ -449,11 +441,11 @@ private fun BudgetCard(
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Gasto ${moeda(gasto)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Gasto ${moeda(gasto)}", style = SiteTiny, color = SITE_MUTED)
                     Text(
                         if (sobra >= 0) "Sobra ${moeda(sobra)}" else "Excedeu ${moeda(-sobra)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (sobra >= 0) COLOR_SOBRA else MaterialTheme.colorScheme.error,
+                        style = SiteTiny,
+                        color = if (sobra >= 0) COLOR_SOBRA else SITE_DESTRUCTIVE,
                     )
                 }
             }
@@ -478,17 +470,19 @@ private fun BudgetCard(
 
 @Composable
 private fun StatTile(label: String, value: String, hint: String, accent: Color?, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.background)
+            .clip(shape)
+            .background(SITE_BACKGROUND)
+            .border(1.dp, accent?.copy(alpha = 0.2f) ?: Color(0x26FFFFFF), shape)
             .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = accent ?: MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+        Text(label.uppercase(), style = SiteLabel, color = accent ?: Color(0xCCF5F5F5))
+        Text(value, style = SiteNumberMd)
         if (hint.isNotEmpty()) {
-            Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(hint, style = SiteTiny, color = SITE_MUTED)
         }
     }
 }
@@ -514,10 +508,7 @@ private fun GroupCard(
     val done = month in group.doneMonths
     val color = remember(group.color) { parseGroupColor(group.color) }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Column {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleCollapsed).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
@@ -535,20 +526,20 @@ private fun GroupCard(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             group.name.uppercase(),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = SiteGroupTitle,
                             fontWeight = FontWeight.Black,
                             color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Text(
                         moeda(actual),
-                        style = MaterialTheme.typography.titleLarge,
+                        style = SiteNumberLg,
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Text(
                         "gasto${if (planned > 0) " de ${moeda(planned)} planejado" else ""} · ${groupItems.size} ${if (groupItems.size == 1) "item" else "itens"}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = SiteMicro,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -623,8 +614,8 @@ private fun ItemRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 item.name,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = SiteBody,
+                fontWeight = FontWeight.Medium,
                 color = if (item.paid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
@@ -632,7 +623,7 @@ private fun ItemRow(
                 if (item.installment) "Parcelamento · lançado automaticamente"
                 else if (item.planned > 0) "Planejado ${moeda(item.planned)}"
                 else "Sem valor planejado",
-                style = MaterialTheme.typography.labelSmall,
+                style = SiteTiny,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

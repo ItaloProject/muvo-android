@@ -142,7 +142,7 @@ private fun PlanCard(dados: PlanoDoMes?) {
 
 @Composable
 private fun KpiCard(label: String, value: String?, hint: String, modifier: Modifier, valueColor: Color) {
-    SiteCard(modifier = modifier) {
+    SiteCard(modifier = modifier, padding = 16.dp) {
         Text(label, style = SiteTitle, color = SITE_MUTED, modifier = Modifier.padding(bottom = 4.dp))
         if (value == null) {
             CircularProgressIndicator(modifier = Modifier.height(24.dp).width(24.dp), strokeWidth = 2.dp)
