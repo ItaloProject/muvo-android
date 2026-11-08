@@ -1,0 +1,44 @@
+package com.muvo.app.data
+
+import org.json.JSONObject
+
+/** Lançamento numa conta: "deposito" (aplicar), "retirada" (resgatar) ou "rendimento". */
+fun MuvoApi.addInvestment(accountId: String, type: String, amount: Double, description: String, date: String) {
+    val body = JSONObject()
+        .put("account_id", accountId)
+        .put("type", type)
+        .put("amount", amount)
+        .put("description", description)
+        .put("date", date)
+    request("POST", "/api/investments", body)
+}
+
+fun MuvoApi.deleteInvestment(id: String) {
+    request("DELETE", "/api/investments/$id")
+}
+
+/** Compra ou venda de ação ou FII. O total precisa bater com quantidade × preço (o servidor confere). */
+fun MuvoApi.addStockTrade(ticker: String, type: String, quantity: Double, pricePerShare: Double, date: String) {
+    val total = Math.round(quantity * pricePerShare * 100) / 100.0
+    val body = JSONObject()
+        .put("ticker", ticker)
+        .put("type", type)
+        .put("quantity", quantity)
+        .put("price_per_share", pricePerShare)
+        .put("total_amount", total)
+        .put("date", date)
+    request("POST", "/api/stock-trades", body)
+}
+
+fun MuvoApi.deleteStockTrade(id: String) {
+    request("DELETE", "/api/stock-trades/$id")
+}
+
+/** Nova conta de investimento comum (não TURBO). */
+fun MuvoApi.createInvestmentAccount(name: String, institution: String) {
+    val body = JSONObject()
+        .put("name", name)
+        .put("institution", institution)
+        .put("is_turbo", false)
+    request("POST", "/api/investment-accounts", body)
+}

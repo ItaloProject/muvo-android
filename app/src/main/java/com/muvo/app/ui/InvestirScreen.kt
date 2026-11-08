@@ -27,6 +27,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +74,9 @@ fun InvestirScreen(api: MuvoApi) {
     var cdi by remember { mutableStateOf(13.65) }
     var prices by remember { mutableStateOf<Map<String, MarketPrice>>(emptyMap()) }
     var tab by remember { mutableStateOf(0) }
+    var reloadTick by remember { mutableStateOf(0) }
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     // Catálogo: tipo, setor e busca
     var kind by remember { mutableStateOf("acao") }
@@ -79,7 +84,7 @@ fun InvestirScreen(api: MuvoApi) {
     var query by remember { mutableStateOf("") }
     var catalogPrices by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reloadTick) {
         try {
             val data = withContext(Dispatchers.IO) {
                 val acc = api.investmentAccounts()
@@ -145,6 +150,13 @@ fun InvestirScreen(api: MuvoApi) {
             if (view == null) {
                 item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
             } else {
+            item {
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { dialog = "lancar" }) { Text("Aplicar / resgatar") }
+                    OutlinedButton(onClick = { dialog = "trade" }) { Text("Comprar / vender") }
+                    OutlinedButton(onClick = { dialog = "conta" }) { Text("Nova conta") }
+                }
+            }
             item { SummaryCard(view, accounts, investments, prices, trades) }
 
             item {
@@ -218,6 +230,45 @@ fun InvestirScreen(api: MuvoApi) {
             }
             }
         }
+    }
+
+    // Grava o lançamento em segundo plano, e recarrega a tela quando terminar
+    fun submit(block: () -> Unit) {
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { block() }
+                error = null
+                reloadTick += 1
+            } catch (e: Exception) {
+                error = e.message ?: "Não foi possível salvar. Tente de novo."
+            }
+        }
+    }
+
+    when (dialog) {
+        "lancar" -> InvestmentDialog(
+            accounts = accounts,
+            onSave = { id, type, amount, description, date ->
+                dialog = null
+                submit { api.addInvestment(id, type, amount, description, date) }
+            },
+            onDismiss = { dialog = null },
+        )
+        "trade" -> TradeDialog(
+            onSave = { ticker, type, quantity, price, date ->
+                dialog = null
+                submit { api.addStockTrade(ticker, type, quantity, price, date) }
+            },
+            onDismiss = { dialog = null },
+        )
+        "conta" -> AccountDialog(
+            onSave = { name, institution ->
+                dialog = null
+                submit { api.createInvestmentAccount(name, institution) }
+            },
+            onDismiss = { dialog = null },
+        )
+        else -> Unit
     }
 }
 
