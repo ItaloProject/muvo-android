@@ -1,9 +1,15 @@
 package com.muvo.app.ui
 
-import com.muvo.app.ui.icons.Lucide
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,38 +17,59 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.muvo.app.R
 import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
+import com.muvo.app.ui.icons.Lucide
+import com.muvo.app.ui.theme.DmSans
+import com.muvo.app.ui.theme.FunnelDisplay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,6 +83,30 @@ private val SUGESTOES = listOf(
     "Avisos" to "Quais são meus avisos agora?",
     "Meta de renda" to "Como está a minha meta de renda?",
 )
+
+private const val SAUDACAO = "Olá, eu sou o Muvo."
+private const val APRESENTACAO =
+    "Leio a sua carteira, mostro como **rebalancear** pelo seu perfil, respondo suas dúvidas e acompanho os seus **avisos** e a sua **meta**. Por onde começamos?"
+
+// Brancos com transparência, como `text-white/xx`, `bg-white/[0.04]` e `border-white/10` do site.
+private val BRANCO_80 = Color(0xCCFFFFFF)
+private val BRANCO_75 = Color(0xBFFFFFFF)
+private val BRANCO_60 = Color(0x99FFFFFF)
+private val BRANCO_45 = Color(0x73FFFFFF)
+private val BRANCO_35 = Color(0x59FFFFFF)
+private val BRANCO_15 = Color(0x26FFFFFF)
+private val BRANCO_10 = Color(0x1AFFFFFF)
+private val BRANCO_8 = Color(0x14FFFFFF)
+private val BRANCO_6 = Color(0x0FFFFFFF)
+private val BRANCO_4 = Color(0x0AFFFFFF)
+private val PRETO_SITE = Color(0xFF0D0D0D)
+
+private val TituloBot = TextStyle(fontFamily = FunnelDisplay, fontSize = 18.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.45).sp)
+private val TituloSaudacao = TextStyle(fontFamily = FunnelDisplay, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
+private val TextoResposta = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
+private val TextoUsuario = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+private val TextoChip = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+private val TextoSubtitulo = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
 
 /** Assistente em tela cheia. A conversa fica só enquanto o app estiver aberto. */
 @Composable
@@ -88,47 +139,59 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val podeEnviar = !busy && input.isNotBlank()
+
+    Column(modifier = Modifier.fillMaxSize().background(PRETO_SITE)) {
+        // Cabeçalho: avatar com anel fino, título em Funnel e subtítulo cinza, como o painel do site.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind { linhaInferior(BRANCO_8) }
+                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column {
-                Text("Muvo · Assistente", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Carteira, metas e investimentos", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            AvatarBot(tamanho = 36.dp, anel = true)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Muvo", style = TituloBot, color = Color.White)
+                Text(
+                    text = if (busy) "Analisando sua carteira…" else "Carteira · rebalanceamento · avisos",
+                    style = TextoSubtitulo,
+                    color = BRANCO_45,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
-            IconButton(onClick = onClose) { Icon(Lucide.X, contentDescription = "Fechar assistente") }
+            BotIconeBotao(Lucide.RotateCcw, "Nova conversa", enabled = !busy) {
+                lines = emptyList()
+                input = ""
+                error = null
+            }
+            BotIconeBotao(Lucide.X, "Fechar assistente", enabled = true, onClick = onClose)
         }
 
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            if (lines.isEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "Pergunte sobre a sua carteira, uma conta de rendimento ou a sua meta. Ou toque em uma sugestão:",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SUGESTOES.take(2).forEach { (label, phrase) ->
-                                AssistChip(onClick = { send(phrase) }, label = { Text(label) })
+            item {
+                Assistente {
+                    Text(SAUDACAO, style = TituloSaudacao, color = Color.White)
+                    Resposta(APRESENTACAO)
+                    if (lines.isEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SUGESTOES.take(2).forEach { (label, phrase) ->
+                                    ChipBot(label) { send(phrase) }
+                                }
                             }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SUGESTOES.drop(2).forEach { (label, phrase) ->
-                                AssistChip(onClick = { send(phrase) }, label = { Text(label) })
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SUGESTOES.drop(2).forEach { (label, phrase) ->
+                                    ChipBot(label) { send(phrase) }
+                                }
                             }
                         }
                     }
@@ -136,87 +199,269 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
             }
 
             items(lines) { line ->
-                Bubble(line) { action ->
-                    when (action.kind) {
-                        "investir", "vender" -> onOpenInvestir()
-                        else -> Unit
+                if (line.message.role == "user") {
+                    MensagemUsuario(line.message.content)
+                } else {
+                    Assistente {
+                        Resposta(line.message.content)
+                        if (line.actions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                line.actions.forEach { action ->
+                                    ChipBot(action.label) {
+                                        when (action.kind) {
+                                            "investir", "vender" -> onOpenInvestir()
+                                            else -> Unit
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
             if (busy) {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(modifier = Modifier.padding(4.dp), strokeWidth = 2.dp)
-                        Text("Pensando…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Assistente { PontosDigitando() }
                 }
             }
 
             error?.let { message ->
-                item { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                item { Text(message, style = TextoSubtitulo, color = Color(0xFFF87171)) }
             }
         }
 
+        // Campo de mensagem no rodapé: borda fina, fundo quase transparente e botão branco de envio.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind { linhaSuperior(BRANCO_8) }
+                .navigationBarsPadding()
+                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 36.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it.take(2000) },
-                placeholder = { Text("Pergunte sobre a sua carteira") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { send(input) }, enabled = !busy && input.isNotBlank()) {
-                Icon(Lucide.Send, contentDescription = "Enviar")
+            val formaCampo = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(formaCampo)
+                    .background(BRANCO_4)
+                    .border(1.dp, BRANCO_10, formaCampo)
+                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = input,
+                    onValueChange = { input = it.take(2000) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = DmSans, fontSize = 14.sp, color = Color.White),
+                    cursorBrush = SolidColor(Color.White),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { send(input) }),
+                    decorationBox = { campo ->
+                        Box(modifier = Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                            if (input.isEmpty()) {
+                                Text(
+                                    "Pergunte sobre sua carteira",
+                                    style = TextStyle(fontFamily = DmSans, fontSize = 14.sp),
+                                    color = BRANCO_35,
+                                )
+                            }
+                            campo()
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (podeEnviar) Color.White else BRANCO_8)
+                        .clickable(enabled = podeEnviar) { send(input) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Lucide.ArrowUp,
+                        contentDescription = "Enviar",
+                        tint = if (podeEnviar) PRETO_SITE else BRANCO_35,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Avatar do Muvo: círculo branco com a imagem do bot; `anel` desenha o anel fino `ring-1 ring-white/15`. */
+@Composable
+private fun AvatarBot(tamanho: Dp, anel: Boolean = false, modifier: Modifier = Modifier) {
+    val forma = CircleShape
+    Box(
+        modifier = modifier
+            .size(tamanho)
+            .clip(forma)
+            .background(Color.White)
+            .then(if (anel) Modifier.border(1.dp, BRANCO_15, forma) else Modifier),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.muvo_bot),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** Fala do assistente: sem balão, avatar pequeno à esquerda e texto em branco/80, como o site. */
+@Composable
+private fun Assistente(conteudo: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        AvatarBot(tamanho = 24.dp, modifier = Modifier.padding(top = 2.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            conteudo()
+        }
+    }
+}
+
+/** Pergunta do usuário: balão branco com canto inferior direito reto, texto escuro, como o site. */
+@Composable
+private fun MensagemUsuario(texto: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Text(
+            text = texto,
+            style = TextoUsuario,
+            color = PRETO_SITE,
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp))
+                .background(Color.White)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        )
+    }
+}
+
+/** Texto da IA: parágrafos, listas com "- " ou "1. " e **negrito**, como o Markdown do site. */
+@Composable
+private fun Resposta(texto: String) {
+    val numerado = Regex("^(\\d+)[.)]\\s+(.*)$")
+    val marcado = Regex("^[-•*]\\s+(.*)$")
+    val titulo = Regex("^#+\\s*")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        texto.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { linha ->
+            val lista = numerado.find(linha)
+            val bullet = marcado.find(linha)
+            when {
+                lista != null -> ItemLista(marcador = lista.groupValues[1] + ".", conteudo = lista.groupValues[2])
+                bullet != null -> ItemLista(marcador = "•", conteudo = bullet.groupValues[1])
+                else -> Text(
+                    text = formatar(linha.replace(titulo, "")),
+                    style = TextoResposta,
+                    color = BRANCO_80,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Bubble(line: ChatLine, onAction: (BotActionItem) -> Unit) {
-    val mine = line.message.role == "user"
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+private fun ItemLista(marcador: String, conteudo: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = marcador,
+            style = TextoResposta,
+            color = BRANCO_35,
+            modifier = Modifier.widthIn(min = 16.dp),
+        )
+        Text(text = formatar(conteudo), style = TextoResposta, color = BRANCO_80, modifier = Modifier.weight(1f))
+    }
+}
+
+/** Botão de sugestão ou de ação: pílula com borda `white/15` e fundo `white/[0.06]`. */
+@Composable
+private fun ChipBot(rotulo: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = 32.dp)
+            .clip(CircleShape)
+            .background(BRANCO_6)
+            .border(1.dp, BRANCO_15, CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (mine) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            Text(
-                annotate(line.message.content),
-                color = if (mine) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
+        Text(rotulo, style = TextoChip, color = BRANCO_75)
+    }
+}
+
+/** Três pontos que pulsam em sequência, enquanto o assistente responde. */
+@Composable
+private fun PontosDigitando() {
+    val transicao = rememberInfiniteTransition(label = "pontos")
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(0, 150, 300).forEach { atraso ->
+            val opacidade by transicao.animateFloat(
+                initialValue = 0.25f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 600),
+                    repeatMode = RepeatMode.Reverse,
+                    initialStartOffset = StartOffset(atraso),
+                ),
+                label = "ponto",
             )
-        }
-        if (line.actions.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                line.actions.forEach { action ->
-                    AssistChip(onClick = { onAction(action) }, label = { Text(action.label) })
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = opacidade)),
+            )
         }
     }
 }
 
-/** Negrito com **texto** e marcadores de lista com "- ", como nas respostas do site. */
-private fun annotate(text: String): AnnotatedString {
-    val lines = text.lines().map { if (it.startsWith("- ")) "• " + it.drop(2) else it }
-    return buildAnnotatedString {
-        lines.forEachIndexed { index, line ->
-            if (index > 0) append("\n")
-            line.split("**").forEachIndexed { i, part ->
-                if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part) } else append(part)
-            }
+@Composable
+private fun BotIconeBotao(icone: ImageVector, descricao: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icone,
+            contentDescription = descricao,
+            tint = if (enabled) BRANCO_60 else BRANCO_35,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+/** Negrito com **texto**: o trecho em negrito fica branco e semibold. */
+private fun formatar(texto: String): AnnotatedString = buildAnnotatedString {
+    texto.split("**").forEachIndexed { i, parte ->
+        if (i % 2 == 1) {
+            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(parte) }
+        } else {
+            append(parte)
         }
     }
+}
+
+private fun DrawScope.linhaInferior(cor: Color) {
+    drawLine(cor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+}
+
+private fun DrawScope.linhaSuperior(cor: Color) {
+    drawLine(cor, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx())
 }
