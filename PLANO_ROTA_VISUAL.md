@@ -122,8 +122,8 @@ Legenda: ✅ verificado no celular · 🟡 aplicado e compilado, sem verificaç�
 
 ### Fase 7: Vídeos, Parcelamentos, Avisos
 - ✅ Vídeos (cartões e títulos), Avisos (cartões e textos), Parcelamentos (cartões e textos).
-- ⬜ Parcelamentos: botões "Pagar / Desfazer parcela" e "Novo parcelamento" em `SitePillButton`/`Button` do site.
-- ⬜ Dialog de novo parcelamento e de excluir em `SiteSheet`.
+- ✅ Parcelamentos: pagar e desfazer parcela viraram os passos + e − com barra no meio (como o cartão do site); "Novo parcelamento" em `Button` com ícone.
+- ✅ Dialog de novo parcelamento (Adicionar) e de excluir em `SiteSheet`.
 - ⬜ Vídeos: barra de busca (`Buscar vídeo, tema ou canal`) e chips no estilo do site (`videos/page.tsx`).
 
 ### Fase 8: Login (`src/components/login-screen.tsx`)
