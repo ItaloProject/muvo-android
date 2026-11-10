@@ -1,5 +1,20 @@
 package com.muvo.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -188,6 +203,26 @@ private val INDEXADORES = listOf(
     IndexadorOpcao("poupanca", "Poupança", null, ""),
 )
 
+/** Cartão de escolha do tipo de caixinha: ícone e rótulo, borda clara quando selecionado (como no site). */
+@Composable
+private fun TipoCaixinhaCard(rotulo: String, icone: ImageVector, selecionado: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .heightIn(min = 64.dp)
+            .clip(forma)
+            .background(if (selecionado) SITE_TRACK else Color.Transparent)
+            .border(1.dp, if (selecionado) SITE_FOREGROUND else SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+    ) {
+        Icon(icone, contentDescription = null, tint = if (selecionado) SITE_FOREGROUND else SITE_MUTED, modifier = Modifier.size(16.dp))
+        Text(rotulo, color = if (selecionado) SITE_FOREGROUND else SITE_MUTED, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
 /** Nova caixinha (folha do site): tipo, nome, instituição, e taxa (Turbo: % do CDI e teto; outras: indexador). */
 @Composable
 fun NovaCaixinhaDialog(tipoInicial: String, onSave: (CaixinhaNova) -> Unit, onDismiss: () -> Unit) {
@@ -213,13 +248,13 @@ fun NovaCaixinhaDialog(tipoInicial: String, onSave: (CaixinhaNova) -> Unit, onDi
 
     SiteSheet(titulo = "Nova caixinha", descricao = "Crie uma conta de investimento para organizar seu dinheiro.", onDismiss = onDismiss) {
         SiteCampo(rotulo = "Nome", valor = nome, onValor = { nome = it.take(80) }, placeholder = "Ex: CDB Banco Inter")
-        SiteCampo(rotulo = "Instituição", valor = instituicao, onValor = { instituicao = it.take(60) })
         SiteRotuloCampo("Tipo de caixinha")
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = tipo == "turbo", onClick = { tipo = "turbo" }, label = { Text("Turbo") })
-            FilterChip(selected = tipo == "emergencia", onClick = { tipo = "emergencia" }, label = { Text("Emergência") })
-            FilterChip(selected = tipo == "investimentos", onClick = { tipo = "investimentos" }, label = { Text("Investimentos") })
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TipoCaixinhaCard("Turbo", Lucide.Zap, tipo == "turbo", Modifier.weight(1f)) { tipo = "turbo" }
+            TipoCaixinhaCard("Emergência", Lucide.Shield, tipo == "emergencia", Modifier.weight(1f)) { tipo = "emergencia" }
+            TipoCaixinhaCard("Investimentos", Lucide.Landmark, tipo == "investimentos", Modifier.weight(1f)) { tipo = "investimentos" }
         }
+        SiteCampo(rotulo = "Instituição", valor = instituicao, onValor = { instituicao = it.take(60) }, placeholder = "Ex: Banco Inter")
         if (tipo == "turbo") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SiteCampo(rotulo = "% do CDI", valor = cdiTexto, onValor = { cdiTexto = it }, placeholder = "100", tecladoNumerico = true, modifier = Modifier.weight(1f))
