@@ -18,6 +18,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
@@ -394,7 +398,11 @@ fun InvestirScreen(api: MuvoApi) {
                 }
                 item { LinhaMovimentacoes(total = investments.size + trades.size) { tab = 3 } }
             } else {
-                item { LinkVoltarCarteira { tab = 0 } }
+                if (tab == 3) {
+                    item { CabecalhoMovimentacoes { tab = 0 } }
+                } else {
+                    item { LinkVoltarCarteira { tab = 0 } }
+                }
             }
 
             when (tab) {
@@ -439,19 +447,21 @@ fun InvestirScreen(api: MuvoApi) {
                         }
                     ).sortedByDescending { it.data }.take(30)
                     if (linhas.isEmpty()) {
-                        item { Text("Sem movimentações ainda.", style = SiteBody, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp)) }
+                        item { EstadoVazioMovimentacoes() }
                     } else {
                         item {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                linhas.forEachIndexed { i, l ->
-                                    if (i > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
-                                    LinhaLancamento(
-                                        titulo = l.titulo,
-                                        subtitulo = l.subtitulo,
-                                        valor = l.valor,
-                                        entrada = l.entrada,
-                                        onDesfazer = { pendingDelete = l.pendente },
-                                    )
+                            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                                    linhas.forEachIndexed { i, l ->
+                                        if (i > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+                                        LinhaLancamento(
+                                            titulo = l.titulo,
+                                            subtitulo = l.subtitulo,
+                                            valor = l.valor,
+                                            entrada = l.entrada,
+                                            onDesfazer = { pendingDelete = l.pendente },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -859,6 +869,56 @@ private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: St
         },
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+/** Cabeçalho da lista aberta, como no site: recibo, "ÚLTIMAS MOVIMENTAÇÕES" e botão Fechar. */
+@Composable
+private fun CabecalhoMovimentacoes(onFechar: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Lucide.Receipt, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+            Text("ÚLTIMAS MOVIMENTAÇÕES", style = SiteLabel, color = SITE_MUTED)
+        }
+        Box(
+            modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = onFechar).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Fechar", style = SiteSub, fontWeight = FontWeight.SemiBold, color = SITE_FOREGROUND.copy(alpha = 0.7f))
+        }
+    }
+}
+
+/** Estado vazio do site: caixa de borda tracejada com título e explicação. */
+@Composable
+private fun EstadoVazioMovimentacoes() {
+    val forma = RoundedCornerShape(12.dp)
+    val tracejado = SITE_CARD_BORDER
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRoundRect(
+                    color = tracejado,
+                    cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .padding(horizontal = 16.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("Nenhuma movimentação ainda", style = SiteBody, fontWeight = FontWeight.SemiBold, color = SITE_FOREGROUND.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+        Text(
+            "Compras, vendas, aplicações e retiradas aparecem aqui. Dá para desfazer qualquer uma.",
+            style = SiteTiny,
+            color = SITE_MUTED,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
 }
 
 /** Lançamento (`MovementsList` do site): ícone de entrada ou saída, título, subtítulo com data, valor e desfazer. */
