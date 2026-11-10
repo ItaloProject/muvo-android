@@ -6,6 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +36,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.text.BasicTextField
@@ -43,7 +45,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -663,11 +664,21 @@ private fun ItemRow(
                 hadFocus = state.isFocused
             },
         )
-        IconButton(onClick = onEdit) { Icon(Lucide.Pencil, contentDescription = "Editar ${item.name}", modifier = Modifier.size(18.dp)) }
+        Box(
+            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onEdit),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Pencil, contentDescription = "Editar ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+        }
         if (item.installment) {
-            Spacer(Modifier.width(48.dp))
+            Spacer(Modifier.width(44.dp))
         } else {
-            IconButton(onClick = onDelete) { Icon(Lucide.Trash2, contentDescription = "Excluir ${item.name}", modifier = Modifier.size(18.dp)) }
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.Trash2, contentDescription = "Excluir ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }
@@ -682,39 +693,38 @@ private fun GroupDialog(
 ) {
     var name by remember { mutableStateOf(initialName) }
     var color by remember { mutableStateOf(initialColor) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(60) },
-                    label = { Text("Nome") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Cor", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+
+    SiteSheet(titulo = title, onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SiteCampo(rotulo = "Nome", valor = name, onValor = { name = it.take(60) }, placeholder = "Ex.: Moradia")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteRotuloCampo("Cor")
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     GROUP_COLORS.forEach { hex ->
-                        val selected = hex == color
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(parseGroupColor(hex))
-                                .then(if (selected) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                .then(if (hex == color) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
                                 .clickable { color = hex },
                         )
                     }
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onSave(name.trim(), color) }, enabled = name.isNotBlank()) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(
+                    onClick = { onSave(name.trim(), color) },
+                    enabled = name.isNotBlank(),
+                    modifier = Modifier.weight(1f),
+                ) { Text("Salvar") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -733,16 +743,18 @@ private fun ItemDialog(
     var actual by remember { mutableStateOf(numeroEditavel(initial?.actual ?: 0.0)) }
     val plannedValue = parseMoeda(planned)
     val actualValue = parseMoeda(actual)
-    val valid = name.isNotBlank() && groupId.isNotBlank() && (plannedValue ?: 0.0) >= 0 && (actualValue ?: 0.0) >= 0 &&
+    val valid = name.isNotBlank() && groupId.isNotBlank() &&
+        (plannedValue ?: 0.0) >= 0 && (actualValue ?: 0.0) >= 0 &&
         (plannedValue != null || planned.isBlank()) && (actualValue != null || actual.isBlank())
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Grupo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    SiteSheet(titulo = title, onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteRotuloCampo("Grupo")
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     groups.forEach { g ->
                         FilterChip(
                             selected = groupId == g.id,
@@ -751,44 +763,41 @@ private fun ItemDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(80) },
-                    label = { Text("Descrição") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Text("Tipo", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            SiteCampo(rotulo = "Descrição", valor = name, onValor = { name = it.take(80) }, placeholder = "Ex.: Aluguel")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SiteRotuloCampo("Tipo")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = type == "fixo", onClick = { type = "fixo" }, label = { Text("Fixo") })
                     FilterChip(selected = type == "variavel", onClick = { type = "variavel" }, label = { Text("Variável") })
                 }
-                OutlinedTextField(
-                    value = planned,
-                    onValueChange = { planned = it },
-                    label = { Text("Valor planejado (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = actual,
-                    onValueChange = { actual = it },
-                    label = { Text("Valor real (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(groupId, name.trim(), type, plannedValue ?: 0.0, actualValue ?: 0.0) },
-                enabled = valid,
-            ) { Text("Salvar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+            SiteCampo(
+                rotulo = "Valor planejado",
+                valor = planned,
+                onValor = { planned = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+            )
+            SiteCampo(
+                rotulo = "Valor real",
+                valor = actual,
+                onValor = { actual = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(
+                    onClick = { onSave(groupId, name.trim(), type, plannedValue ?: 0.0, actualValue ?: 0.0) },
+                    enabled = valid,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Salvar") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -805,62 +814,68 @@ private fun IncomesDialog(
     val value = parseMoeda(amount)
     val total = incomes.sumOf { it.amount }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Renda de ${mesLabel(month)}") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Total ${moeda(total)}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                )
-                if (incomes.isEmpty()) {
-                    Text("Nenhuma receita neste mês.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-                incomes.forEach { income ->
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(income.description, modifier = Modifier.weight(1f), maxLines = 1)
-                        Text(moeda(income.amount), fontWeight = FontWeight.Bold)
-                        IconButton(onClick = { onDelete(income) }) {
-                            Icon(Lucide.Trash2, contentDescription = "Excluir ${income.description}", modifier = Modifier.size(18.dp))
+    SiteSheet(titulo = "Renda de ${mesLabel(month)}", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SiteRotuloCampo("Total")
+                Text(moeda(total), style = SiteNumberMd)
+            }
+            if (incomes.isEmpty()) {
+                Text("Nenhuma receita neste mês.", style = SiteSub, color = SITE_MUTED)
+            } else {
+                Column {
+                    incomes.forEach { income ->
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(income.description, style = SiteBody, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(moeda(income.amount), style = SiteBodyStrong)
+                            Box(
+                                modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onDelete(income) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Lucide.Trash2,
+                                    contentDescription = "Excluir ${income.description}",
+                                    tint = SITE_MUTED,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
-                TextButton(onClick = onCopyPrevious) {
-                    Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Copiar do mês anterior")
-                }
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it.take(60) },
-                    label = { Text("Referência (ex.: Salário)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = it },
-                    label = { Text("Valor (R$)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onAdd(description.trim(), value ?: 0.0)
-                    description = ""
-                    amount = ""
-                },
-                enabled = description.isNotBlank() && value != null && value > 0,
-            ) { Text("Adicionar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
-    )
+            TextButton(onClick = onCopyPrevious) {
+                Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Copiar do mês anterior")
+            }
+            SiteCampo(
+                rotulo = "Referência",
+                valor = description,
+                onValor = { description = it.take(60) },
+                placeholder = "Ex.: Salário",
+            )
+            SiteCampo(
+                rotulo = "Valor",
+                valor = amount,
+                onValor = { amount = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Fechar") }
+                Button(
+                    onClick = {
+                        onAdd(description.trim(), value ?: 0.0)
+                        description = ""
+                        amount = ""
+                    },
+                    enabled = description.isNotBlank() && value != null && value > 0,
+                    modifier = Modifier.weight(1f),
+                ) { Text("Adicionar") }
+            }
+        }
+    }
 }
 
 @Composable
@@ -871,13 +886,22 @@ private fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = { Button(onClick = onConfirm) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+    SiteSheet(titulo = title, descricao = text, onDismiss = onDismiss) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SITE_DESTRUCTIVE)
+                    .clickable(onClick = onConfirm),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(confirmLabel, style = SiteBodyStrong, color = Color.White)
+            }
+        }
+    }
 }
 
 private fun parseGroupColor(hex: String): Color =
