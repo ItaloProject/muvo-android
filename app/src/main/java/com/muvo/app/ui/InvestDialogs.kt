@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.ui.Alignment
@@ -144,11 +145,71 @@ fun TradeDialog(
 
 /** Hub do botão Investir: aplicar, negociar ou ir ao catálogo, como a folha de Investir do site. */
 @Composable
-fun HubInvestir(onAplicar: () -> Unit, onNegociar: () -> Unit, onCatalogo: () -> Unit, onDismiss: () -> Unit) {
+fun HubInvestir(
+    saldoEmConta: Double,
+    onAjustarSaldo: () -> Unit,
+    onAplicar: () -> Unit,
+    onNegociar: () -> Unit,
+    onCatalogo: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     SiteSheet(titulo = "Investir", onDismiss = onDismiss) {
-        SiteRow("Aplicar em renda fixa", Lucide.Landmark, onClick = onAplicar)
-        SiteRow("Comprar ou vender ação e FII", Lucide.TrendingUp, onClick = onNegociar)
-        SiteRow("Catálogo de ações e FIIs", Lucide.Layers, onClick = onCatalogo)
+        val forma = RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(forma)
+                .background(SITE_CARD_BG)
+                .border(1.dp, SITE_CARD_BORDER, forma)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Saldo em conta", style = SiteSub, color = SITE_MUTED)
+                Text(moeda(saldoEmConta), style = SiteBodyStrong)
+            }
+            Text(
+                "Ajustar",
+                style = SiteSub.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                    .clickable(onClick = onAjustarSaldo)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
+        }
+        Text("Onde você quer investir?", style = SiteLabel, color = SITE_MUTED)
+        DestinoInvestir(
+            "Renda fixa", "Aplique o saldo em CDB, Tesouro ou caixinha e acompanhe o rendimento",
+            Lucide.Landmark, onAplicar,
+        )
+        DestinoInvestir(
+            "Ações e fundos imobiliários", "Registre a compra ou a venda de ações e FIIs da sua carteira",
+            Lucide.TrendingUp, onNegociar,
+        )
+        DestinoInvestir(
+            "Catálogo", "Veja empresas da bolsa e fundos imobiliários para estudar antes de decidir",
+            Lucide.Layers, onCatalogo,
+        )
+    }
+}
+
+/** Cartão de destino do hub: ícone, título em negrito e subtítulo, como o DestCard do site. */
+@Composable
+private fun DestinoInvestir(titulo: String, subtitulo: String, icone: ImageVector, onClick: () -> Unit) {
+    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), padding = 0.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(titulo, style = SiteBodyStrong)
+                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+        }
     }
 }
 

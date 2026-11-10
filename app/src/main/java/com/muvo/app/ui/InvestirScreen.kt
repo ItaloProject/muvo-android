@@ -580,6 +580,10 @@ fun InvestirScreen(api: MuvoApi) {
             }
         }
         "hub" -> HubInvestir(
+            saldoEmConta = if (view != null) {
+                calcularCaixinhas(view, accounts, investments, netQuantity(trades).filterValues { it > 0.0001 }.size).emConta
+            } else 0.0,
+            onAjustarSaldo = { dialog = "caixa" },
             onAplicar = {
                 lancarConta = null
                 lancarTipo = "deposito"
