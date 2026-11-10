@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -319,12 +321,29 @@ fun InvestirScreen(api: MuvoApi) {
                     }
                 } else {
                     if (contas.isEmpty()) {
-                        item { Text("Nenhuma conta nesta caixinha ainda.", color = SITE_MUTED, style = SiteSub) }
-                    }
-                    items(contas, key = { it.id }) { conta ->
-                        val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
-                        Box(modifier = Modifier.clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
-                            AccountRow(conta, saldo)
+                        item {
+                            Text(
+                                if (grupo == "turbo") "Nenhuma conta Turbo." else "Nenhuma conta de emergência.",
+                                color = SITE_MUTED,
+                                style = SiteBody,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                            )
+                        }
+                    } else {
+                        item { Text("CONTAS", style = SiteLabel, color = SITE_MUTED) }
+                        items(contas, key = { it.id }) { conta ->
+                            val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
+                            Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
+                                AccountRow(conta, saldo)
+                            }
+                        }
+                        item {
+                            Text(
+                                "Toque numa conta para aplicar, retirar ou atualizar o valor.",
+                                style = SiteMicro,
+                                color = SITE_MUTED,
+                            )
                         }
                     }
                     item {
@@ -744,17 +763,24 @@ private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen
 @Composable
 private fun AccountRow(account: InvestmentAccount, balance: Double) {
     SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.heightIn(min = 56.dp).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(account.name, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(
-                    if (account.isTurbo) "TURBO · ${(account.cdiPercent ?: 115.0).toInt()}% do CDI"
-                    else account.institution.ifBlank { "Conta" },
-                    style = SiteSub,
-                    color = if (account.isTurbo) SITE_GREEN else SITE_MUTED,
-                )
+                Text(account.name, style = SiteBody, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val sub = if (account.isTurbo) {
+                    listOfNotNull(account.institution.ifBlank { null }, "${(account.cdiPercent ?: 115.0).toInt()}% do CDI").joinToString(" · ")
+                } else {
+                    account.institution
+                }
+                if (sub.isNotBlank()) {
+                    Text(sub, style = SiteMicro, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             Text(moeda(balance), style = SiteBodyStrong)
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
         }
     }
 }
