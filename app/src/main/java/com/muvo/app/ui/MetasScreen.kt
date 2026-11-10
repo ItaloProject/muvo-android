@@ -1,5 +1,27 @@
 package com.muvo.app.ui
 
+import com.muvo.app.ui.theme.DmSans
+import com.muvo.app.ui.theme.FunnelDisplay
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +33,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import com.muvo.app.ui.icons.Lucide
@@ -109,7 +129,15 @@ fun MetasScreen(api: MuvoApi) {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item {
-            Text("Metas", style = SiteHeading)
+            // Cabeçalho do site: título pequeno em caixa alta com filete embaixo.
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "METAS",
+                    style = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.8.sp),
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+            }
         }
 
         error?.let { message ->
@@ -141,39 +169,15 @@ fun MetasScreen(api: MuvoApi) {
             }
         } else {
             item {
-                HeroCard(goal, showNominal, totalInvestido ?: goal.patrimonio) { showNominal = it }
-            }
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoCard(
-                        title = "Rendimento real",
-                        value = "${pctText(goal.rendimentoRealAnualPct)}% a.a.",
-                        hint = "líquido de IR e IPCA de ${pctText(goal.ipcaAnualPct)}%",
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (conservador != null) {
-                        InfoCard(
-                            title = "Só CDI líquido",
-                            value = moeda(conservador.capitalNecessario),
-                            hint = prazoText(conservador.meses),
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-            item {
-                SiteSegmented(
-                    labels = listOf("Hoje", "Nominal"),
-                    selected = if (showNominal) 1 else 0,
-                    enabled = listOf(true, goal.capitalNominal != null),
-                    onSelect = { showNominal = it == 1 },
+                MetaHero(
+                    goal = goal,
+                    conservador = conservador,
+                    showNominal = showNominal,
+                    patrimonioAtual = totalInvestido ?: goal.patrimonio,
+                    onToggle = { showNominal = it },
+                    onExplain = { explaining = true },
+                    onEdit = { editing = true },
                 )
-            }
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SitePillButton("Explique a conta", onClick = { explaining = true }, modifier = Modifier.weight(1f))
-                    SitePillButton("Editar meta", onClick = { editing = true }, modifier = Modifier.weight(1f))
-                }
             }
         }
     }
@@ -211,52 +215,222 @@ fun MetasScreen(api: MuvoApi) {
     }
 }
 
+/**
+ * Bloco central da meta, como no site: "Renda de R$X/mês", o anel de progresso com o tempo que falta,
+ * a barra de capital, o seletor Hoje/Nominal, os dois cartões de cenário e o botão da meta.
+ */
 @Composable
-private fun HeroCard(goal: GoalProjection, showNominal: Boolean, patrimonioAtual: Double, onToggle: (Boolean) -> Unit) {
+private fun MetaHero(
+    goal: GoalProjection,
+    conservador: GoalProjection?,
+    showNominal: Boolean,
+    patrimonioAtual: Double,
+    onToggle: (Boolean) -> Unit,
+    onExplain: () -> Unit,
+    onEdit: () -> Unit,
+) {
+    val reached = goal.meses == 0
     val capital = if (showNominal && goal.capitalNominal != null) goal.capitalNominal else goal.capitalNecessario
     val progress = if (goal.capitalNecessario > 0) (patrimonioAtual / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
+    val sweep = remember { Animatable(0f) }
+    LaunchedEffect(progress) { sweep.animateTo(progress.toFloat(), tween(1800, easing = FastOutSlowInEasing)) }
 
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
-        Text("RENDA DE", style = SiteLabel, color = SITE_MUTED)
-        Text("${moeda(goal.metaRendaMensal)}/mês", style = SiteNumberXl.copy(fontSize = 30.sp, lineHeight = 32.sp), modifier = Modifier.padding(top = 8.dp))
-        Text(
-            "em valores de hoje, corrigido pelo IPCA de ${pctText(goal.ipcaAnualPct)}% e líquido de IR",
-            style = SiteSub,
-            color = SITE_MUTED,
-            modifier = Modifier.padding(top = 4.dp),
-        )
+    val ringBig = when {
+        reached -> "Pronto"
+        goal.meses != null -> formatMonths(goal.meses)
+        else -> "100+ anos"
+    }
+    val ringSmall = when {
+        reached -> "patrimônio já cobre a renda"
+        goal.meses != null -> "para gerar ${moeda(goal.metaRendaMensal)}/mês" + (goal.anoPrevisto?.let { " · ~$it" } ?: "")
+        else -> "para gerar ${moeda(goal.metaRendaMensal)}/mês neste ritmo"
+    }
+    val prazoSufixo = goal.prazoAno?.let { " · prazo $it" } ?: ""
+    val subTexto = if (goal.aporteMensal > 0)
+        "Com aporte de ${moeda(goal.aporteMensal)}/mês, é o tempo para o patrimônio gerar essa renda$prazoSufixo"
+    else
+        "Tempo para o patrimônio gerar essa renda$prazoSufixo · defina o aporte para estimar"
+    val ringColor = if (reached) Color(0xFF34D399) else SITE_FOREGROUND
 
-        if (goal.meses == 0) {
-            Text("Seu patrimônio já cobre a renda da meta.", style = SiteBodyStrong, color = SITE_GREEN, modifier = Modifier.padding(top = 16.dp))
-        } else {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Falta acumular", style = SiteSub, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                Text("${Math.round(progress * 100)}% já", style = SiteSub, fontWeight = FontWeight.Bold)
-            }
-            LinearProgressIndicator(
-                progress = { progress.toFloat() },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp),
-                color = MaterialTheme.colorScheme.onSurface,
-                trackColor = SITE_TRACK,
-            )
-            Text(moeda(capital), style = SiteNumberLg, modifier = Modifier.padding(top = 12.dp))
+    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("Renda de ${moeda(goal.metaRendaMensal)}", style = SiteNumberXl)
             Text(
-                if (showNominal) "valor nominal, sem descontar a inflação" else "em valores de hoje",
-                style = SiteTiny,
+                "/mês",
+                style = TextStyle(fontFamily = FunnelDisplay, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
                 color = SITE_MUTED,
+                modifier = Modifier.padding(start = 2.dp),
             )
         }
+        Text(
+            subTexto,
+            style = SiteSub,
+            color = SITE_MUTED,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp).widthIn(max = 320.dp),
+        )
 
-        Text(paceText(goal), style = SiteSub, color = SITE_MUTED, modifier = Modifier.padding(top = 12.dp))
+        Box(modifier = Modifier.padding(top = 24.dp).size(280.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 6.dp.toPx()
+                val inset = stroke / 2 + 2.dp.toPx()
+                val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+                drawArc(
+                    color = SITE_FOREGROUND.copy(alpha = 0.12f),
+                    startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                    topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(width = stroke),
+                )
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f, sweepAngle = 360f * sweep.value, useCenter = false,
+                    topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 190.dp)) {
+                Text(
+                    ringBig,
+                    style = TextStyle(fontFamily = FunnelDisplay, fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.Black),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
+                Text(
+                    ringSmall,
+                    style = SiteSub,
+                    color = SITE_MUTED,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
+
+        Column(modifier = Modifier.padding(top = 24.dp).fillMaxWidth().widthIn(max = 448.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!reached) {
+                Column {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Falta acumular", style = SiteSub, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                        Text("${Math.round(progress * 100)}% já", style = SiteSub, fontWeight = FontWeight.Bold)
+                    }
+                    Box(modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(SITE_TRACK)) {
+                        Box(modifier = Modifier.fillMaxWidth(progress.toFloat()).height(6.dp).clip(CircleShape).background(SITE_FOREGROUND))
+                    }
+                    Row(modifier = Modifier.padding(top = 12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(moeda(capital), style = SiteNumberXl)
+                        Text(
+                            if (showNominal) "valor nominal" else "em valores de hoje",
+                            fontSize = 11.sp,
+                            color = SITE_MUTED,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                if (goal.capitalNominal != null) {
+                    Row(modifier = Modifier.clip(CircleShape).border(1.dp, SITE_CARD_BORDER, CircleShape).padding(2.dp)) {
+                        listOf("Hoje" to false, "Nominal" to true).forEach { (rotulo, nominal) ->
+                            val sel = showNominal == nominal
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 32.dp)
+                                    .clip(CircleShape)
+                                    .background(if (sel) SITE_FOREGROUND else Color.Transparent)
+                                    .clickable { onToggle(nominal) }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(rotulo, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) SITE_BACKGROUND else SITE_MUTED)
+                            }
+                        }
+                    }
+                } else {
+                    Box {}
+                }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 32.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                        .clickable(onClick = onExplain)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Explique a conta", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            if (!reached) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoCard(
+                        title = "Rendimento real",
+                        value = "${pctText(goal.rendimentoRealAnualPct)}% a.a.",
+                        hint = "Líquido de IR, IPCA de ${pctText(goal.ipcaAnualPct)}%",
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (conservador != null) {
+                        InfoCard(
+                            title = "Só CDI líquido",
+                            value = moeda(conservador.capitalNecessario),
+                            hint = prazoText(conservador.meses),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            val ritmo = paceText(goal)
+            if (ritmo.isNotBlank()) {
+                Text(ritmo.trim(), style = SiteSub, color = SITE_MUTED)
+            }
+
+            MetaButton(goal, onEdit)
+        }
+    }
+}
+
+/** Botão "Meta" do site: alvo, rótulo, resumo da meta e lápis. */
+@Composable
+private fun MetaButton(goal: GoalProjection, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(16.dp)
+    val resumo = buildString {
+        append("${moeda(goal.metaRendaMensal)}/mês")
+        goal.prazoAno?.let { append(" · até $it") }
+        if (goal.aporteMensal > 0) append(" · aporte ${moeda(goal.aporteMensal)}")
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(forma)
+            .background(SITE_CARD_BORDER.copy(alpha = 0.4f))
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Lucide.Target, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+        Text("META", style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp), color = SITE_MUTED)
+        Text(resumo, style = SiteBodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Icon(Lucide.Pencil, contentDescription = "Editar meta", tint = SITE_MUTED, modifier = Modifier.size(14.dp))
     }
 }
 
 @Composable
 private fun InfoCard(title: String, value: String, hint: String, modifier: Modifier) {
-    SiteCard(modifier = modifier, padding = 12.dp) {
-        Text(title, style = SiteMicro, color = SITE_MUTED)
-        Text(value, style = SiteNumberMd, modifier = Modifier.padding(top = 4.dp))
-        Text(hint, style = SiteTiny, color = SITE_MUTED, modifier = Modifier.padding(top = 2.dp))
+    val forma = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(forma)
+            .background(SITE_CARD_BORDER.copy(alpha = 0.3f))
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .padding(12.dp),
+    ) {
+        Text(title.uppercase(Locale("pt", "BR")), style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.4.sp), color = SITE_MUTED)
+        Text(value, style = SiteNumberMd.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(top = 4.dp))
+        Text(hint, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
