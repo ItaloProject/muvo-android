@@ -60,6 +60,10 @@ A aba Investir deve virar a visão Live (como no site) e manter as sub-abas dent
 4. Chips de sugestão e botões de ação no mesmo estilo de pílula dos filtros (`SiteControls.kt`).
 5. Verificação: conversa de teste no celular, captura de tela, comparação com o site, commit e push.
 
+### Ordem dos botões nas folhas de Investir
+
+No site (`live-money-sheets.tsx`), as folhas de Investir (aplicar, resgatar, compra e venda, atualizar valor, saldo em conta, desfazer) põem o botão principal antes do Cancelar. O `RodapeFolha` do app segue essa ordem de propósito. Já as folhas do Plano, de Parcelamentos e de Metas seguem o site com Cancelar primeiro.
+
 ### Fora desta rodada
 
 - Histórico do assistente (persistência) e o restante das funcionalidades listadas acima.
