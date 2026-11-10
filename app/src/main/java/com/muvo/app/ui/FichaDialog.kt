@@ -3,7 +3,12 @@ package com.muvo.app.ui
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,17 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.Provento
@@ -177,7 +172,7 @@ fun FichaDialog(
             }
 
             if (!loading && lista.isEmpty()) {
-                item { Text("Nenhum provento registrado para $ticker.", color = SITE_MUTED) }
+                item { Text("Nenhum provento registrado para $ticker.", color = SITE_MUTED, style = SiteSub) }
             }
 
             items(lista, key = { it.id }) { p ->
@@ -187,8 +182,11 @@ fun FichaDialog(
                             Text(moeda(p.amount), style = SiteStat)
                             Text("${p.type} · dia ${p.paymentDay}", style = SiteLabel, color = SITE_MUTED)
                         }
-                        IconButton(onClick = { submit { api.deleteProvento(p.id) } }) {
-                            Icon(Lucide.Trash2, contentDescription = "Excluir provento")
+                        Box(
+                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable { submit { api.deleteProvento(p.id) } },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Lucide.Trash2, contentDescription = "Excluir provento", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -242,10 +240,10 @@ private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss:
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
             Button(onClick = { onSave(valorNum ?: 0.0, diaNum ?: 1, tipo) }, enabled = valido, modifier = Modifier.weight(1f)) {
                 Text("Salvar")
             }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
         }
     }
 }

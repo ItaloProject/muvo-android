@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -201,20 +200,22 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
     }
 
     conflictDevice?.let { device ->
-        AlertDialog(
-            onDismissRequest = { conflictDevice = null },
-            title = { Text("Conta conectada em outro aparelho", style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp)) },
-            text = { Text("Esta conta está conectada em $device. Desconectar de lá e entrar aqui?", style = SiteBody) },
-            confirmButton = {
-                TextButton(onClick = {
-                    conflictDevice = null
-                    attempt(force = true)
-                }) { Text("Desconectar o outro e entrar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { conflictDevice = null }) { Text("Cancelar") }
-            },
-        )
+        SiteSheet(
+            titulo = "Conta conectada em outro aparelho",
+            descricao = "Esta conta está conectada em $device. Desconectar de lá e entrar aqui?",
+            onDismiss = { conflictDevice = null },
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { conflictDevice = null }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(
+                    onClick = {
+                        conflictDevice = null
+                        attempt(force = true)
+                    },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Entrar aqui") }
+            }
+        }
     }
 }
 
