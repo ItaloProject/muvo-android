@@ -37,6 +37,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.muvo.app.data.MuvoApi
@@ -50,6 +52,33 @@ enum class Tab(val label: String) {
     Mais("Mais"),
     /** Fora da barra inferior: aberta pela aba Mais. */
     Videos("Vídeos"),
+}
+
+private val KEEP_ALIVE = setOf(Tab.Inicio, Tab.Plano, Tab.Investir, Tab.Metas)
+private const val TAB_MAX_AGE_MS = 60_000L
+
+/** Controle das abas mantidas vivas: quais já foram abertas e quando uma precisa ser recriada. */
+private class KeptTabs {
+    private val seen = mutableSetOf<Tab>()
+    private val leftAt = HashMap<Tab, Pair<Int, Long>>()
+    private val generations = HashMap<Tab, Int>()
+    private var lastSelected: Tab? = null
+
+    /** Chamada a cada composição; só age quando a aba selecionada muda. */
+    fun onSelect(tab: Tab, writeVersion: Int) {
+        if (tab == lastSelected) return
+        val now = System.currentTimeMillis()
+        lastSelected?.let { leftAt[it] = writeVersion to now }
+        leftAt[tab]?.let { (version, at) ->
+            if (version != writeVersion || now - at > TAB_MAX_AGE_MS) generations[tab] = generation(tab) + 1
+        }
+        leftAt.remove(tab)
+        seen.add(tab)
+        lastSelected = tab
+    }
+
+    fun visited(t: Tab, current: Tab) = t == current || t in seen
+    fun generation(t: Tab) = generations[t] ?: 0
 }
 
 @Composable
@@ -93,13 +122,28 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         },
     ) { padding ->
         Box(modifier = Modifier.padding(padding)) {
+            // As quatro abas de dados ficam vivas depois da primeira visita: trocar de aba é instantâneo
+            // e preserva rolagem e filtros. Uma aba só é recriada (e recarrega) se houve escrita ou
+            // se ficou mais de 1 min fora de vista.
+            val keep = remember { KeptTabs() }
+            keep.onSelect(tab, api.writeVersion)
+            Tab.entries.filter { it in KEEP_ALIVE && keep.visited(it, tab) }.forEach { t ->
+                key(t, keep.generation(t)) {
+                    Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
+                        when (t) {
+                            Tab.Inicio -> HomeScreen(api, name)
+                            Tab.Plano -> PlanoScreen(api)
+                            Tab.Investir -> InvestirScreen(api)
+                            Tab.Metas -> MetasScreen(api)
+                            else -> Unit
+                        }
+                    }
+                }
+            }
             when (tab) {
-                Tab.Inicio -> HomeScreen(api, name)
-                Tab.Plano -> PlanoScreen(api)
-                Tab.Investir -> InvestirScreen(api)
-                Tab.Metas -> MetasScreen(api)
                 Tab.Videos -> VideosScreen()
                 Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos }, onOpenParcelamentos = { parcelamentosOpen = true }, onOpenAvisos = { avisosOpen = true })
+                else -> Unit
             }
         }
     }
