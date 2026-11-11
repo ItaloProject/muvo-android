@@ -54,6 +54,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -574,8 +578,12 @@ private fun GroupCard(
 
             if (!collapsed) {
                 if (groupItems.isEmpty()) {
-                    TextButton(onClick = onAddItem, modifier = Modifier.fillMaxWidth()) {
-                        Text("Adicionar o primeiro item")
+                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp)) {
+                        EstadoVazioTracejado(
+                            titulo = "Nenhum item neste grupo",
+                            texto = "Toque para adicionar o primeiro item.",
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onAddItem),
+                        )
                     }
                 } else {
                     Column(modifier = Modifier.padding(bottom = 8.dp)) {
@@ -800,6 +808,28 @@ private fun ItemDialog(
     }
 }
 
+/** Estado vazio do site: caixa de borda tracejada com título e explicação. */
+@Composable
+private fun EstadoVazioTracejado(titulo: String, texto: String, modifier: Modifier = Modifier) {
+    val tracejado = SITE_CARD_BORDER
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawRoundRect(
+                    color = tracejado,
+                    cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .padding(horizontal = 16.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(titulo, style = SiteBody, fontWeight = FontWeight.SemiBold, color = SITE_FOREGROUND.copy(alpha = 0.7f), textAlign = TextAlign.Center)
+        Text(texto, style = SiteTiny, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
 @Composable
 private fun IncomesDialog(
     month: String,
@@ -821,7 +851,10 @@ private fun IncomesDialog(
                 Text(moeda(total), style = SiteNumberMd)
             }
             if (incomes.isEmpty()) {
-                Text("Nenhuma receita neste mês.", style = SiteSub, color = SITE_MUTED)
+                EstadoVazioTracejado(
+                    titulo = "Nenhuma receita neste mês",
+                    texto = "Adicione abaixo ou traga as receitas do mês anterior.",
+                )
             } else {
                 Column {
                     incomes.forEach { income ->
