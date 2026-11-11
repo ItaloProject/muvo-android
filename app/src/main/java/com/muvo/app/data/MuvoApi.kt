@@ -7,7 +7,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+
+private const val CACHE_TTL_MS = 60_000L
 
 /** Mesmo servidor do site: o app usa as rotas /api que já existem. */
 const val BASE_URL = "https://ibank-rho.vercel.app"
@@ -79,6 +83,7 @@ class MuvoApi(context: Context) {
                 ?.substringBefore(";")
                 ?: return LoginResult.Error("Não foi possível iniciar a sessão.")
             session = token
+            cache.clear()
             val name = data?.optJSONObject("user")?.optString("name").orEmpty()
             return LoginResult.Ok(name)
         }
@@ -109,8 +114,37 @@ class MuvoApi(context: Context) {
     fun planItems(month: String): List<PlanItem> =
         JSONArray(request("GET", "/api/plan-items?month=$month")).toItems()
 
-    /** Chamada autenticada genérica. Erros da API viram exceções com a mensagem do servidor. */
+    /** Cache em memória das leituras (GET): evita refazer a mesma chamada ao reabrir uma tela. */
+    private class Cached(val at: Long, val text: String)
+    private val cache = ConcurrentHashMap<String, Cached>()
+
+    /** Qualquer escrita (POST/PUT/PATCH/DELETE) invalida tudo: o que a tela recarrega vem fresco. */
+    fun clearCache() = cache.clear()
+
+    private val writes = AtomicInteger(0)
+
+    /** Sobe a cada escrita: as abas mantidas vivas usam isso para saber que os dados envelheceram. */
+    val writeVersion: Int get() = writes.get()
+
+    /**
+     * Chamada autenticada genérica. Erros da API viram exceções com a mensagem do servidor.
+     * Leituras (GET) repetidas em até [CACHE_TTL_MS] vêm da memória; escritas limpam o cache.
+     */
     fun request(method: String, path: String, body: JSONObject? = null, readTimeoutSeconds: Long? = null): String {
+        if (method != "GET") {
+            val text = send(method, path, body, readTimeoutSeconds)
+            writes.incrementAndGet()
+            cache.clear()
+            return text
+        }
+        val now = System.currentTimeMillis()
+        cache[path]?.let { if (now - it.at < CACHE_TTL_MS) return it.text }
+        val text = send(method, path, body, readTimeoutSeconds)
+        cache[path] = Cached(now, text)
+        return text
+    }
+
+    private fun send(method: String, path: String, body: JSONObject?, readTimeoutSeconds: Long?): String {
         val token = session ?: throw IllegalStateException("Não autenticado")
         val needsBody = method == "POST" || method == "PUT" || method == "PATCH"
         val requestBody = body?.toString()?.toRequestBody(jsonType)
@@ -139,6 +173,7 @@ class MuvoApi(context: Context) {
 
     fun logout() {
         session = null
+        cache.clear()
     }
 }
 
