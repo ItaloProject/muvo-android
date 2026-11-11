@@ -67,6 +67,8 @@ import com.muvo.app.data.savedGoal
 import com.muvo.app.data.saveGoal
 import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -90,20 +92,33 @@ fun MetasScreen(api: MuvoApi) {
     LaunchedEffect(reloadTick) {
         loading = true
         try {
-            val data = withContext(Dispatchers.IO) { api.goalAnalysis() to api.savedGoal() }
+            // Tudo em paralelo: análise, meta salva e o total investido (renda fixa mais ações a valor de mercado,
+            // o mesmo do site). Se o total falhar, a tela segue sem ele.
+            val (data, total) = withContext(Dispatchers.IO) {
+                val analysisJob = async { api.goalAnalysis() }
+                val savedJob = async { api.savedGoal() }
+                val totalJob = async {
+                    // coroutineScope dentro do runCatching: uma falha aqui não derruba a análise da meta.
+                    runCatching {
+                        coroutineScope {
+                            val contas = async { api.investmentAccounts() }
+                            val invs = async { api.investments() }
+                            val cdiJob = async { api.marketCdi() }
+                            val trades = api.stockTrades()
+                            val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
+                            val precos = api.marketPrices(held)
+                            patrimony(
+                                contas.await(), invs.await(), trades,
+                                precos, cdiJob.await(), "0000-00-00", "9999-99-99",
+                            ).totalInvested
+                        }
+                    }.getOrNull()
+                }
+                (analysisJob.await() to savedJob.await()) to totalJob.await()
+            }
             analysis = data.first
             saved = data.second
-            // Mesmo total do site (grandTotal): renda fixa mais ações, a valor de mercado.
-            totalInvestido = runCatching {
-                withContext(Dispatchers.IO) {
-                    val trades = api.stockTrades()
-                    val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
-                    patrimony(
-                        api.investmentAccounts(), api.investments(), trades,
-                        api.marketPrices(held), api.marketCdi(), "0000-00-00", "9999-99-99",
-                    ).totalInvested
-                }
-            }.getOrNull()
+            totalInvestido = total
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar as metas agora."

@@ -59,6 +59,7 @@ import com.muvo.app.data.planGroups
 import com.muvo.app.data.stockTrades
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.util.Locale
@@ -105,16 +106,29 @@ fun HomeScreen(api: MuvoApi, name: String) {
 
     val dados by produceState<DadosInicio?>(initialValue = null) {
         value = withContext(Dispatchers.IO) {
-            val plano = runCatching { PlanoDoMes(api.planSalary(month), api.planItems(month)) }.getOrNull()
-            val grupos = runCatching { api.planGroups() }.getOrDefault(emptyList())
-            val parcelas = runCatching { api.installments() }.getOrDefault(emptyList())
+            // Todas as leituras independentes saem juntas; as cotações começam assim que as operações chegam.
+            val planoJob = async { runCatching { PlanoDoMes(api.planSalary(month), api.planItems(month)) }.getOrNull() }
+            val gruposJob = async { runCatching { api.planGroups() }.getOrDefault(emptyList()) }
+            val parcelasJob = async { runCatching { api.installments() }.getOrDefault(emptyList()) }
+            val contasJob = async { runCatching { api.investmentAccounts() } }
+            val investimentosJob = async { runCatching { api.investments() } }
+            val cdiJob = async { runCatching { api.marketCdi() } }
+            val tradesJob = async { runCatching { api.stockTrades() } }
+            val precosJob = async {
+                runCatching {
+                    val held = netQuantity(tradesJob.await().getOrThrow()).filterValues { it > 0.0001 }.keys.toList()
+                    api.marketPrices(held)
+                }
+            }
+            val plano = planoJob.await()
+            val grupos = gruposJob.await()
+            val parcelas = parcelasJob.await()
             runCatching {
-                val contas = api.investmentAccounts()
-                val investimentos = api.investments()
-                val trades = api.stockTrades()
-                val cdi = api.marketCdi()
-                val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
-                val precos = api.marketPrices(held)
+                val contas = contasJob.await().getOrThrow()
+                val investimentos = investimentosJob.await().getOrThrow()
+                val trades = tradesJob.await().getOrThrow()
+                val cdi = cdiJob.await().getOrThrow()
+                val precos = precosJob.await().getOrThrow()
                 val patrimonio = patrimony(contas, investimentos, trades, precos, cdi, monthStart, monthEnd)
                 val rendaFixa = contas.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investimentos, it.id) }
                 val fiis = netQuantity(trades).filterValues { it > 0.0001 }.entries

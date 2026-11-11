@@ -79,6 +79,7 @@ import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -127,12 +128,13 @@ fun InvestirScreen(api: MuvoApi) {
     LaunchedEffect(reloadTick) {
         try {
             val data = withContext(Dispatchers.IO) {
-                val acc = api.investmentAccounts()
-                val inv = api.investments()
+                val acc = async { api.investmentAccounts() }
+                val inv = async { api.investments() }
+                val rate = async { api.marketCdi() }
                 val tr = api.stockTrades()
-                val rate = api.marketCdi()
                 val held = netQuantity(tr).filterValues { it > 0.0001 }.keys.toList()
-                Loaded(acc, inv, tr, rate, api.marketPrices(held))
+                val prices = api.marketPrices(held)
+                Loaded(acc.await(), inv.await(), tr, rate.await(), prices)
             }
             accounts = data.accounts
             investments = data.investments

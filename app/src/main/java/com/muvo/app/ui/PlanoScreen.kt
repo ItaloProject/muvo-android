@@ -85,6 +85,7 @@ import com.muvo.app.data.setPlanItemPaid
 import com.muvo.app.data.updatePlanGroup
 import com.muvo.app.data.updatePlanItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -122,7 +123,10 @@ fun PlanoScreen(api: MuvoApi) {
         scope.launch {
             try {
                 val data = withContext(Dispatchers.IO) {
-                    Triple(api.planGroups(), api.planItems(target), api.planIncomes(target))
+                    val g = async { api.planGroups() }
+                    val i = async { api.planItems(target) }
+                    val r = async { api.planIncomes(target) }
+                    Triple(g.await(), i.await(), r.await())
                 }
                 groups = data.first
                 itens = data.second
