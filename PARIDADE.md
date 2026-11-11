@@ -17,8 +17,8 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 |---|---|---|
 | 0 | Base: tokens, `SiteCard`, `SiteTabs`, `SiteRow`, ícones lucide (85) em todo o app e barra inferior | Feito e verificado (commit a11daa7; ícone RotateCcw em 2a79441) |
 | 1 | Início: cabeçalho, planejamento, totais, renda passiva, distribuição, contas, parcelamentos | Feito e verificado no celular (commit e938ee5) |
-| 2 | Plano: cabeçalho dos grupos com ícones, chips, tiles, itens | Resumo, tiles e itens prontos. Diálogos de grupo, item e receitas ainda em Material |
-| 3 | Investir (Live): Carteira, Ajustar saldo, Catálogo, Lançamentos, Rebalancear, Simulador, nova caixinha, folha de desfazer, opções de conta | Feito e verificado no celular (commits 30fd7f3 a fb002bc). Criar caixinha, aplicar e resgatar pelas opções de conta e o botão "Investir em" do Rebalancear ainda não lançados de verdade |
+| 2 | Plano: cabeçalho dos grupos com ícones, chips, tiles, itens | Resumo, tiles, itens, diálogos de grupo, item e receitas em folha no estilo do site, estados vazios tracejados. Verificado no celular (0a1e9f9) |
+| 3 | Investir (Live): Carteira, Ajustar saldo, Catálogo, Lançamentos, Rebalancear, Simulador, nova caixinha, folha de desfazer, opções de conta | Feito e verificado no celular: hub, caixinhas Turbo e Emergência, lista de movimentações, folhas de conta, detalhe da Bolsa e do ativo. As folhas de operação foram só abertas e fechadas, sem confirmar nada |
 | 4 | Metas: herói, cards, explicação, editar meta | Feito e verificado no celular (commits de Metas e 2264fda) |
 | 5 | Mais: trocar senha em folha (088ef9f); Vídeos com busca no estilo do site (04c0aa2); Parcelamentos com cartões, passos − e +, nova parcela e exclusão em folha (f1e85ec); avisos com cartões e textos do site | Mais, vídeos e parcelamentos verificados no celular. Avisos compilados, não verificados na tela |
 | 6 | Login (logo e campos) | Compilado com o logo do site (af68ae8). Não verificado na tela porque exige sair da conta |
@@ -27,8 +27,8 @@ Referência: CSS e componentes do site em `C:\Users\Italo\IBANK` (`src/app/globa
 
 ## Pendências de visual (próxima rodada)
 
-- Revisão tela por tela no celular: Plano, Investir (Catálogo, Contas, Lançamentos), Avisos e Login ainda não conferidos depois das últimas mudanças.
-- Diálogos do Plano (grupo, item e receitas) ainda em Material.
+- Revisão tela por tela no celular: Avisos e Login ainda não conferidos depois das últimas mudanças.
+- Rebalancear e Simulador: ainda "em breve".
 - Verificar o login na tela (sair da conta e entrar de novo, com a senha digitada por você).
 - Decisão de produto pendente: a folha de aplicar e resgatar deve debitar do saldo em conta ou aceitar "dinheiro de fora"?
 
