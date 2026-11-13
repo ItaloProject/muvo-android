@@ -4,7 +4,6 @@ import com.muvo.app.ui.icons.Lucide
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -122,13 +121,16 @@ fun MoreScreen(
     ) {
         item { Text("Todas as páginas", style = SiteHeading) }
         grupos.forEach { grupo ->
-            item(key = "titulo-${grupo.titulo}") {
-                Text(grupo.titulo, style = SiteGroupTitle, color = SITE_MUTED)
-            }
-            items(grupo.paginas.chunked(2), key = { linha -> linha.joinToString("|") { it.rotulo } }) { linha ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    linha.forEach { pagina -> CelulaPagina(pagina, Modifier.weight(1f)) }
-                    if (linha.size == 1) Spacer(Modifier.weight(1f))
+            // Como o PWA: título do grupo e linhas de 2 células com 8 dp entre elas.
+            item(key = "grupo-${grupo.titulo}") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(grupo.titulo, style = SiteGroupTitle, color = SITE_MUTED)
+                    grupo.paginas.chunked(2).forEach { linha ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            linha.forEach { pagina -> CelulaPagina(pagina, Modifier.weight(1f)) }
+                            if (linha.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
                 }
             }
         }
@@ -146,12 +148,12 @@ private fun CelulaPagina(pagina: Pagina, modifier: Modifier = Modifier) {
     val disponivel = pagina.acao != null
     Row(
         modifier = modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = 48.dp)
             .clip(forma)
             .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .then(pagina.acao?.let { acao -> Modifier.clickable(onClick = acao) } ?: Modifier)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
