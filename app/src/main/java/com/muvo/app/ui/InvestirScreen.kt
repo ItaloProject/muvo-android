@@ -196,7 +196,8 @@ fun InvestirScreen(api: MuvoApi) {
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
+            // No menu principal o cabeçalho sai; nas subseções ele fica, com o botão de fechar.
+            if (secao != null) item {
                 Row(
                     modifier = Modifier.fillMaxWidth().onSizeChanged { alturaCabecalhoPx = it.height },
                     verticalAlignment = Alignment.CenterVertically,
@@ -222,8 +223,8 @@ fun InvestirScreen(api: MuvoApi) {
 
             if (secao == null) {
                 item {
-                    // Área entre o cabeçalho e a barra inferior: 12 dp do topo e 12 dp de espaço (a lista termina na barra).
-                    val alturaMenu = with(LocalDensity.current) { (alturaListaPx - alturaCabecalhoPx).toDp() } - 24.dp
+                    // Sem cabeçalho: o menu ocupa a lista toda, com 12 dp de margem em cima e embaixo.
+                    val alturaMenu = with(LocalDensity.current) { alturaListaPx.toDp() } - 24.dp
                     Box(
                         modifier = Modifier.fillMaxWidth().height(alturaMenu.coerceAtLeast(0.dp)),
                         contentAlignment = Alignment.Center,
