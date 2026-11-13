@@ -338,6 +338,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         }
                     }
                 } else if (grupo == "investimentos" && subCaixinha == "tesouro") {
+                    item { BlocoTaxasTesouro() }
                     if (contas.isEmpty()) {
                         item { Text("Nenhum título de renda fixa ainda.", color = SITE_MUTED, style = SiteSub) }
                     }
