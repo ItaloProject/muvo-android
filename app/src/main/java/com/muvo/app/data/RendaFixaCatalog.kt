@@ -45,6 +45,7 @@ private fun percentual(valor: Double, casas: Int): String {
 
 /** Taxa escrita para a pessoa, como o site: "14,5% ao ano", "Inflação + 8%", "105% do CDI". */
 fun taxaTitulo(indice: String, valor: Double): String = when (indice) {
+    "selic" -> "Selic + ${percentual(valor, 2)} a.a."
     "pre" -> "${percentual(valor, 2)} ao ano"
     "ipca" -> "Inflação + ${percentual(valor, 2)}"
     "cdi" -> "${percentual(valor, 1)} do CDI"

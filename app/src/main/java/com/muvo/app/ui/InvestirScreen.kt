@@ -694,6 +694,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 rendaFixaGrupo = grupo
                 dialog = "renda_fixa"
             },
+            onTesouro = { dialog = "tesouro" },
             onCatalogo = {
                 dialog = null
                 tab = 2
@@ -712,6 +713,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             )
         }
         "renda_fixa" -> RendaFixaSheet(grupo = rendaFixaGrupo, onDismiss = { dialog = "hub" })
+        "tesouro" -> TesouroSheet(onDismiss = { dialog = "hub" })
         "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) {
             PainelPlanejamentoLive(api, onVoltar = { dialog = null })
         }

@@ -155,6 +155,7 @@ fun HubInvestir(
     onNegociar: () -> Unit,
     onCatalogo: () -> Unit,
     onRendaFixa: (String) -> Unit = {},
+    onTesouro: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     SiteSheet(titulo = "Investir", onDismiss = onDismiss) {
@@ -183,7 +184,7 @@ fun HubInvestir(
             )
         }
         Text("RENDA FIXA", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onAplicar)
+        DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onTesouro)
         DestinoInvestir("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação", Lucide.Landmark) { onRendaFixa("CDB") }
         DestinoInvestir("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
         DestinoEmBreve("Fundos de investimento", "Fundos que reúnem vários ativos, com gestão profissional")
