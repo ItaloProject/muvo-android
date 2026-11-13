@@ -78,6 +78,7 @@ import com.muvo.app.data.investments
 import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
+import com.muvo.app.data.goalAnalysis
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +157,14 @@ fun InvestirScreen(api: MuvoApi) {
     val monthEnd = YearMonth.parse(month).atEndOfMonth().toString()
     val view: PatrimonyView? = if (loading) null else patrimony(accounts, investments, trades, prices, cdi, monthStart, monthEnd)
 
+    // Ajustes pendentes do rebalanceamento: o mesmo plano que a página Metas usa.
+    var ajustes by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(reloadTick) {
+        ajustes = runCatching {
+            withContext(Dispatchers.IO) { api.goalAnalysis().plano?.sugestoes?.size }
+        }.getOrNull()
+    }
+
     // Cotações do catálogo visível, em lotes (o servidor aceita até 40 por vez)
     val base = if (kind == "acao") STOCK_CATALOG else FII_CATALOG
     val groups = if (kind == "acao") STOCK_GROUPS else FII_GROUPS
@@ -219,7 +228,7 @@ fun InvestirScreen(api: MuvoApi) {
                         modifier = Modifier.fillMaxWidth().height(alturaMenu.coerceAtLeast(0.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LiveMenu { secao = it }
+                        LiveMenu(patrimonio = view?.totalInvested, ajustes = ajustes) { secao = it }
                     }
                 }
             } else if (secao == "rebalancear") {

@@ -134,17 +134,29 @@ fun calcularCaixinhas(
     )
 }
 
-/** Menu da Live: três tiles centralizados, como o menu do site no celular. */
+/** Menu da Live: patrimônio no topo e três tiles centralizados, como o menu do site no celular. */
 @Composable
-fun LiveMenu(onSelect: (String) -> Unit) {
+fun LiveMenu(patrimonio: Double?, ajustes: Int?, onSelect: (String) -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        LiveMenuTile("Carteira", 0, IconeLive.Carteira) { onSelect("investimentos") }
-        LiveMenuTile("Rebalancear", 1, IconeLive.Rebalancear) { onSelect("rebalancear") }
-        LiveMenuTile("Simulador", 2, IconeLive.Simulador) { onSelect("simular") }
+        if (patrimonio != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("PATRIMÔNIO", style = SiteLabel, color = SITE_MUTED)
+                Text(moeda(patrimonio), style = SiteNumberXl)
+            }
+        }
+        LiveMenuTile("Carteira", 0, IconeLive.Carteira, "Contas, ações e FIIs") { onSelect("investimentos") }
+        LiveMenuTile(
+            label = "Rebalancear",
+            indice = 1,
+            icone = IconeLive.Rebalancear,
+            descricao = ajustes?.takeIf { it > 0 }?.let { "$it ajustes pendentes" } ?: "Ajuste sua alocação ao perfil",
+            destaque = (ajustes ?: 0) > 0,
+        ) { onSelect("rebalancear") }
+        LiveMenuTile("Simulador", 2, IconeLive.Simulador, "Simule aportes e metas") { onSelect("simular") }
     }
 }
 
@@ -155,7 +167,14 @@ private enum class IconeLive { Carteira, Rebalancear, Simulador }
  * (com atraso de 70ms por tile); ao tocar, o cartão encolhe para 0.95, o rótulo desce 1dp e o ícone anima.
  */
 @Composable
-private fun LiveMenuTile(label: String, indice: Int, icone: IconeLive, onClick: () -> Unit) {
+private fun LiveMenuTile(
+    label: String,
+    indice: Int,
+    icone: IconeLive,
+    descricao: String,
+    destaque: Boolean = false,
+    onClick: () -> Unit,
+) {
     val forma = RoundedCornerShape(24.dp)
     val interacao = remember { MutableInteractionSource() }
     val pressionado by interacao.collectIsPressedAsState()
@@ -198,13 +217,24 @@ private fun LiveMenuTile(label: String, indice: Int, icone: IconeLive, onClick: 
         ) {
             IconeLiveAnimado(icone, pressionado)
         }
-        Text(
-            label,
-            style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-            color = SITE_MUTED,
-            textAlign = TextAlign.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.offset(y = descida),
-        )
+        ) {
+            Text(
+                label,
+                style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                color = SITE_MUTED,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                descricao,
+                style = SiteMicro,
+                color = if (destaque) Color(0xFFFBBF24) else SITE_MUTED.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
