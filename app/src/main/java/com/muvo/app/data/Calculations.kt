@@ -108,6 +108,48 @@ private fun detectPassiveKind(ticker: String): String {
     return "Ação"
 }
 
+/**
+ * Renda do mês da página Metas, como em investimentos-app.tsx: registrada (renda fixa com rendimentos lançados)
+ * e estimada (TURBO, FIIs e ações). FIIs e ações usam a cotação atual, e o investido quando não há cotação.
+ */
+data class RendaHoje(val registrada: Double, val estimada: Double) {
+    val total: Double get() = registrada + estimada
+}
+
+fun rendaHoje(
+    accounts: List<InvestmentAccount>,
+    investments: List<Investment>,
+    trades: List<StockTrade>,
+    prices: Map<String, MarketPrice>,
+    cdiAnual: Double,
+): RendaHoje {
+    val cdiMensal = toMonthly(cdiAnual) / 100
+    var estimada = 0.0
+    accounts.filter { it.isTurbo }.forEach { a ->
+        estimada += a.currentBalance * ((a.cdiPercent ?: 115.0) / 100) * cdiMensal
+    }
+
+    val positions = openPositions(trades)
+    fun capital(p: Position): Double = prices[p.ticker]?.let { it.price * p.quantity } ?: p.invested
+    val fiiCapital = positions.filter { detectAssetType(it.ticker) == "FII" }.sumOf { capital(it) }
+    if (fiiCapital > 0) estimada += fiiCapital * FII_MONTHLY_YIELD
+    val dividendCapital = positions.filter {
+        val tipo = detectAssetType(it.ticker)
+        tipo == "Ação" || tipo == "BDR" || tipo == "ETF"
+    }.sumOf { capital(it) }
+    if (dividendCapital > 0) estimada += dividendCapital * DIVIDEND_MONTHLY_YIELD
+
+    val registrada = accounts.filter { !it.isTurbo }.sumOf { a ->
+        val rends = investments.filter { it.accountId == a.id && it.type == "rendimento" }
+        if (rends.isEmpty()) 0.0
+        else {
+            val porMes = rends.groupBy { it.date.take(7) }.values.map { lista -> lista.sumOf { it.amount } }
+            porMes.sum() / porMes.size
+        }
+    }
+    return RendaHoje(registrada, estimada)
+}
+
 /** Resumo do patrimônio mostrado no Início. */
 data class PatrimonyView(
     val totalInvested: Double,

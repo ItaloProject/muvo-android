@@ -115,6 +115,7 @@ data class GoalAnalysis(
     val retorno12m: Double,
     val cdi: Double,
     val ipca12m: Double?,
+    val plano: PlanoCarteira? = null,
 )
 
 private fun JSONObject.optDoubleOrNull(key: String): Double? = if (isNull(key) || !has(key)) null else optDouble(key)
@@ -166,5 +167,6 @@ fun MuvoApi.goalAnalysis(): GoalAnalysis {
         retorno12m = plan?.optDouble("retorno12m", 0.0) ?: 0.0,
         cdi = rates?.optDouble("cdi", 13.65) ?: 13.65,
         ipca12m = rates?.optDoubleOrNull("ipca12m"),
+        plano = parsePlano(plan),
     )
 }

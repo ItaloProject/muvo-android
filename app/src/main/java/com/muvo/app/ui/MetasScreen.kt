@@ -19,7 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +65,15 @@ import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
+import com.muvo.app.data.PlanInsight
+import com.muvo.app.data.PlanMove
+import com.muvo.app.data.PlanoCarteira
+import com.muvo.app.data.RendaHoje
+import com.muvo.app.data.planInsights
+import com.muvo.app.data.planMoves
+import com.muvo.app.data.planScore
 import com.muvo.app.data.projectGoal
+import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.savedGoal
 import com.muvo.app.data.saveGoal
 import com.muvo.app.data.stockTrades
@@ -88,6 +99,7 @@ fun MetasScreen(api: MuvoApi) {
     var explaining by remember { mutableStateOf(false) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var totalInvestido by remember { mutableStateOf<Double?>(null) }
+    var renda by remember { mutableStateOf<RendaHoje?>(null) }
 
     LaunchedEffect(reloadTick) {
         loading = true
@@ -107,10 +119,16 @@ fun MetasScreen(api: MuvoApi) {
                             val trades = api.stockTrades()
                             val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
                             val precos = api.marketPrices(held)
-                            patrimony(
-                                contas.await(), invs.await(), trades,
-                                precos, cdiJob.await(), "0000-00-00", "9999-99-99",
-                            ).totalInvested
+                            val listaContas = contas.await()
+                            val listaInvs = invs.await()
+                            val cdi = cdiJob.await()
+                            Totais(
+                                investido = patrimony(
+                                    listaContas, listaInvs, trades,
+                                    precos, cdi, "0000-00-00", "9999-99-99",
+                                ).totalInvested,
+                                renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi),
+                            )
                         }
                     }.getOrNull()
                 }
@@ -118,7 +136,8 @@ fun MetasScreen(api: MuvoApi) {
             }
             analysis = data.first
             saved = data.second
-            totalInvestido = total
+            totalInvestido = total?.investido
+            renda = total?.renda
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar as metas agora."
@@ -189,12 +208,17 @@ fun MetasScreen(api: MuvoApi) {
                     conservador = conservador,
                     showNominal = showNominal,
                     patrimonioAtual = totalInvestido ?: goal.patrimonio,
+                    renda = renda,
                     onToggle = { showNominal = it },
                     onExplain = { explaining = true },
                     onEdit = { editing = true },
                 )
             }
             item { CaminhoNoPerfil(goal, aporteAtual) }
+        }
+
+        if (!loading && a != null) {
+            item { DiagnosticoCarteira(a.plano, aporteAtual) }
         }
     }
 
@@ -241,6 +265,7 @@ private fun MetaHero(
     conservador: GoalProjection?,
     showNominal: Boolean,
     patrimonioAtual: Double,
+    renda: RendaHoje?,
     onToggle: (Boolean) -> Unit,
     onExplain: () -> Unit,
     onEdit: () -> Unit,
@@ -401,9 +426,222 @@ private fun MetaHero(
                 Text(ritmo.trim(), style = SiteSub, color = SITE_MUTED)
             }
 
+            renda?.takeIf { it.total > 0 }?.let { RendaHojeLinha(it, goal, reached) }
+
             MetaButton(goal, onEdit)
         }
     }
+}
+
+/**
+ * Seção "O que fazer agora" do site: nota da carteira, pontos de melhoria e onde aportar este mês.
+ * Os botões de ação do site (abrir Investir ou vender um ativo) ainda não existem no app.
+ */
+@Composable
+private fun DiagnosticoCarteira(plano: PlanoCarteira?, aporteAtual: Double) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            "O QUE FAZER AGORA",
+            style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp),
+            color = SITE_MUTED,
+        )
+        if (plano == null) {
+            Text("Analisando sua carteira pelo seu perfil de risco…", style = SiteSub, color = SITE_MUTED)
+        } else {
+            val insights = planInsights(plano)
+            val score = planScore(plano)
+            val critico = insights.any { it.level == "critical" }
+            val saudavel = score >= 70 && !critico
+            val cor = when {
+                saudavel -> Color(0xFF34D399)
+                score >= 40 -> Color(0xFFFBBF24)
+                else -> Color(0xFFF87171)
+            }
+            val titulo = when {
+                saudavel -> "Carteira saudável"
+                score >= 40 -> "Precisa de ajustes"
+                else -> "Atenção necessária"
+            }
+            NotaCarteira(score, cor, titulo)
+            insights.forEach { InsightCard(it) }
+            Text(
+                "ONDE APORTAR ESTE MÊS",
+                style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp),
+                color = SITE_MUTED,
+            )
+            val moves = planMoves(plano)
+            val forma = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .background(SITE_CARD_BG),
+            ) {
+                if (moves.isEmpty()) {
+                    Text(
+                        if (aporteAtual > 0) {
+                            "Nenhum ajuste urgente este mês — a carteira já está alinhada ao perfil."
+                        } else {
+                            "Defina seu aporte mensal na meta acima para eu distribuir o valor pelas classes do seu perfil."
+                        },
+                        style = SiteSub,
+                        color = SITE_MUTED,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                moves.forEachIndexed { i, m ->
+                    if (i > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+                    MoveRow(m)
+                }
+            }
+        }
+    }
+}
+
+/** Círculo com a nota da carteira, como o anel do site. */
+@Composable
+private fun NotaCarteira(score: Int, cor: Color, titulo: String) {
+    val forma = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .background(SITE_CARD_BG)
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val espessura = 6.dp.toPx()
+                val raio = (this.size.minDimension - espessura) / 2
+                drawCircle(color = SITE_CARD_BORDER, radius = raio, style = Stroke(width = espessura))
+                drawArc(
+                    color = cor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * (score / 100f),
+                    useCenter = false,
+                    topLeft = Offset(espessura / 2, espessura / 2),
+                    size = Size(raio * 2, raio * 2),
+                    style = Stroke(width = espessura, cap = StrokeCap.Round),
+                )
+            }
+            Text("$score", style = SiteNumberMd, color = cor)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong)
+            Text(
+                "Nota pelos pontos de melhoria abaixo e pela distância da alocação-alvo do seu perfil",
+                style = SiteSub,
+                color = SITE_MUTED,
+            )
+        }
+    }
+}
+
+/** Ponto de melhoria com o selo de nível (CRÍTICO, ATENÇÃO, OK ou SUGESTÃO). */
+@Composable
+private fun InsightCard(ins: PlanInsight) {
+    val cor = when (ins.level) {
+        "critical" -> Color(0xFFF87171)
+        "warning" -> Color(0xFFFBBF24)
+        "ok" -> Color(0xFF34D399)
+        else -> Color(0xFFA3A3A3)
+    }
+    val rotulo = when (ins.level) {
+        "critical" -> "CRÍTICO"
+        "warning" -> "ATENÇÃO"
+        "ok" -> "OK"
+        else -> "SUGESTÃO"
+    }
+    val sugestao = ins.level == "suggestion"
+    val forma = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(if (sugestao) SITE_CARD_BORDER.copy(alpha = 0.3f) else cor.copy(alpha = 0.06f))
+            .border(1.dp, if (sugestao) SITE_CARD_BORDER else cor.copy(alpha = 0.25f), forma)
+            .padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(4.dp))
+                .background(cor)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(rotulo, fontSize = 10.sp, fontWeight = FontWeight.Black, color = SITE_BACKGROUND)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(ins.title, style = SiteBodyStrong)
+            Text(ins.detail, style = SiteSub, color = SITE_MUTED)
+        }
+    }
+}
+
+/** Uma linha de "Onde aportar este mês": prioridade, classe, valor e a razão. */
+@Composable
+private fun MoveRow(m: PlanMove) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                .background(SITE_CARD_BORDER.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${m.prioridade}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = SITE_MUTED)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(m.label, style = SiteBodyStrong, modifier = Modifier.weight(1f))
+                Text(moeda(m.valor), style = SiteBodyStrong, color = Color(0xFF34D399))
+            }
+            Text(m.razao, style = SiteSub, color = SITE_MUTED)
+        }
+    }
+}
+
+/** Totais calculados junto da meta: patrimônio investido e a renda do mês. */
+private data class Totais(val investido: Double, val renda: RendaHoje)
+
+/** Linha "Renda hoje" do site: renda registrada, estimada e quanto falta na renda corrente. */
+@Composable
+private fun RendaHojeLinha(renda: RendaHoje, goal: GoalProjection, reached: Boolean) {
+    val destaque = SpanStyle(color = SITE_FOREGROUND, fontWeight = FontWeight.Bold)
+    val texto = buildAnnotatedString {
+        append("Renda hoje: ")
+        if (renda.registrada > 0) {
+            withStyle(destaque) { append(moeda(renda.registrada)) }
+            append(" registrados")
+        }
+        if (renda.registrada > 0 && renda.estimada > 0) append(" · ")
+        if (renda.estimada > 0) {
+            withStyle(destaque) { append(moeda(renda.estimada)) }
+            append(" estimados")
+        }
+        append(" /mês")
+        if (!reached && goal.metaRendaMensal > 0) {
+            val faltam = kotlin.math.max(0.0, goal.metaRendaMensal - renda.total)
+            append(" · faltam ")
+            withStyle(destaque) { append(moeda(faltam)) }
+            append(" na renda corrente")
+        }
+    }
+    Text(
+        texto,
+        style = SiteSub,
+        color = SITE_MUTED,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**
