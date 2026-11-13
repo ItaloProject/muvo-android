@@ -178,19 +178,42 @@ fun HubInvestir(
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
-        Text("Onde você quer investir?", style = SiteLabel, color = SITE_MUTED)
+        Text("RENDA FIXA", style = SiteLabel, color = SITE_MUTED)
+        DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onAplicar)
+        DestinoEmBreve("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação")
+        DestinoEmBreve("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC")
+        DestinoEmBreve("Fundos de investimento", "Fundos que reúnem vários ativos, com gestão profissional")
+
+        Text("RENDA VARIÁVEL", style = SiteLabel, color = SITE_MUTED)
+        DestinoInvestir("Ações brasileiras", "Empresas da bolsa de valores, a partir do catálogo", Lucide.TrendingUp, onCatalogo)
+        DestinoEmBreve("Ações globais (BDRs)", "Empresas estrangeiras negociadas na B3")
+        DestinoEmBreve("Fundos de índice (ETFs)", "Fundos que acompanham um índice da bolsa")
+        DestinoInvestir("Fundos imobiliários", "Cotas de fundos que investem em imóveis, a partir do catálogo", Lucide.Building2, onCatalogo)
+        DestinoEmBreve("Subscrições", "Direito de compra de novas ações de empresas listadas")
+
+        Text("SUA CARTEIRA", style = SiteLabel, color = SITE_MUTED)
         DestinoInvestir(
-            "Renda fixa", "Aplique o saldo em CDB, Tesouro ou caixinha e acompanhe o rendimento",
-            Lucide.Landmark, onAplicar,
+            "Registrar compra ou venda", "Lance uma compra ou venda de ação ou FII que você já fez",
+            Lucide.Layers, onNegociar,
         )
-        DestinoInvestir(
-            "Ações e fundos imobiliários", "Registre a compra ou a venda de ações e FIIs da sua carteira",
-            Lucide.TrendingUp, onNegociar,
-        )
-        DestinoInvestir(
-            "Catálogo", "Veja empresas da bolsa e fundos imobiliários para estudar antes de decidir",
-            Lucide.Layers, onCatalogo,
-        )
+    }
+}
+
+/** Tipo de investimento que ainda não tem tela no app: aparece para ter a visão completa, marcado como "Em breve". */
+@Composable
+private fun DestinoEmBreve(titulo: String, subtitulo: String) {
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(titulo, style = SiteBodyStrong, color = SITE_MUTED)
+                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
+            }
+            Text("Em breve", style = SiteMicro, color = SITE_MUTED)
+        }
     }
 }
 
