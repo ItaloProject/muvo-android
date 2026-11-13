@@ -194,6 +194,7 @@ fun MetasScreen(api: MuvoApi) {
                     onEdit = { editing = true },
                 )
             }
+            item { CaminhoNoPerfil(goal, aporteAtual) }
         }
     }
 
@@ -401,6 +402,81 @@ private fun MetaHero(
             }
 
             MetaButton(goal, onEdit)
+        }
+    }
+}
+
+/**
+ * Bloco "Caminho no perfil" do site: tempo até a renda-meta, aporte para o prazo e capital necessário.
+ * Quando o capital já cobre a meta, mostra a confirmação verde no lugar dos cartões.
+ */
+@Composable
+private fun CaminhoNoPerfil(goal: GoalProjection, aporteAtual: Double) {
+    val forma = RoundedCornerShape(16.dp)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "CAMINHO NO PERFIL",
+            style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp),
+            color = SITE_MUTED,
+        )
+        if (goal.meses == 0) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(forma)
+                    .background(SITE_GREEN.copy(alpha = 0.08f))
+                    .border(1.dp, SITE_GREEN.copy(alpha = 0.3f), forma)
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Capital da meta atingido", style = SiteBodyStrong, color = SITE_GREEN)
+                Text(
+                    "O patrimônio já sustenta ${moeda(goal.metaRendaMensal)}/mês no rendimento real da carteira.",
+                    style = SiteSub,
+                    color = SITE_MUTED,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        } else {
+            InfoCard(
+                title = "Renda da meta em",
+                value = goal.meses?.let { formatMonths(it) } ?: "—",
+                hint = when {
+                    goal.meses != null && goal.anoPrevisto != null -> "~${goal.anoPrevisto} · com o aporte atual"
+                    aporteAtual > 0 -> "mais de 100 anos neste ritmo"
+                    else -> "defina um aporte mensal"
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            InfoCard(
+                title = goal.prazoAno?.let { "Aporte para $it" } ?: "Aporte sugerido",
+                value = goal.aporteParaPrazo?.let { moeda(it) }
+                    ?: if (aporteAtual > 0) moeda(aporteAtual) else "—",
+                hint = when {
+                    goal.noPrazo == false && goal.aporteParaPrazo != null && aporteAtual > 0 ->
+                        "faltam ${moeda(kotlin.math.max(0.0, goal.aporteParaPrazo - aporteAtual))}/mês vs seu aporte"
+                    goal.noPrazo == true -> "você chega no prazo com o aporte atual"
+                    else -> "com o retorno real esperado da carteira"
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            InfoCard(
+                title = "Capital necessário",
+                value = moeda(goal.capitalNecessario),
+                hint = "valores de hoje · ~${pctText(goal.rendimentoRealAnualPct)}% a.a. acima da inflação",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val prazo = goal.prazoAno
+            if (goal.noPrazo == false && prazo != null && goal.aporteParaPrazo != null) {
+                Text(
+                    "No ritmo atual você passa de $prazo. Aumente o aporte ou ajuste o prazo.",
+                    style = SiteSub,
+                    color = Color(0xFFD97706),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
