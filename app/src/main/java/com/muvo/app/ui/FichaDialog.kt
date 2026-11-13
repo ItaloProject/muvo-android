@@ -34,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.data.FiiInfo
+import com.muvo.app.data.fiiInfo
+import com.muvo.app.data.detectAssetType
 import com.muvo.app.data.Provento
 import com.muvo.app.data.StockInfo
 import com.muvo.app.data.addProvento
@@ -57,6 +60,7 @@ fun FichaDialog(
 ) {
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<StockInfo?>(null) }
+    var fii by remember { mutableStateOf<FiiInfo?>(null) }
     var lista by remember { mutableStateOf<List<Provento>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -66,12 +70,14 @@ fun FichaDialog(
     LaunchedEffect(reloadTick) {
         try {
             val data = withContext(Dispatchers.IO) {
-                listOf<Any?>(api.stockInfo(ticker), api.proventos().filter { it.ticker == ticker })
+                val fundo = if (detectAssetType(ticker) == "FII") api.fiiInfo(ticker) else null
+                listOf<Any?>(api.stockInfo(ticker), api.proventos().filter { it.ticker == ticker }, fundo)
             }
             @Suppress("UNCHECKED_CAST")
             info = data[0] as StockInfo?
             @Suppress("UNCHECKED_CAST")
             lista = data[1] as List<Provento>
+            fii = data[2] as FiiInfo?
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar a ficha."
@@ -128,6 +134,23 @@ fun FichaDialog(
             if (loading) {
                 item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp)) }
             } else {
+                fii?.let { f ->
+                    item {
+                        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("DADOS DO FUNDO", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
+                                f.segmento?.let { Text("Segmento: $it", style = SiteSub) }
+                                f.tipoFundo?.let { Text("Tipo de fundo: $it", style = SiteSub) }
+                                Text("Val. patrimonial p/ cota: ${f.valPatrimonialCota?.let { moeda(it) } ?: "—"}", style = SiteSub)
+                                Text(
+                                    "Último rendimento: ${f.ultimoRendimento?.let { moeda(it) + (f.ultimoRendimentoRef?.let { r -> " ($r)" } ?: "") } ?: "—"}",
+                                    style = SiteSub,
+                                )
+                                Text("Valor patrimonial: ${f.valorPatrimonial?.let { moeda(it) } ?: "—"}", style = SiteSub)
+                            }
+                        }
+                    }
+                }
                 info?.let { i ->
                     item {
                         SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {

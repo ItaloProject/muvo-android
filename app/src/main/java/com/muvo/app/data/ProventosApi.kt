@@ -67,3 +67,32 @@ fun MuvoApi.stockInfo(ticker: String): StockInfo? = runCatching {
         ultimoProventoTipo = if (s.isNull("ultimoProventoTipo")) null else s.optString("ultimoProventoTipo").ifBlank { null },
     )
 }.getOrNull()
+
+/** Dados de um fundo imobiliário, como a ficha do site (GET /api/fii-details/{ticker}). */
+data class FiiInfo(
+    val segmento: String?,
+    val tipoFundo: String?,
+    val valPatrimonialCota: Double?,
+    val ultimoRendimento: Double?,
+    val ultimoRendimentoRef: String?,
+    val valorPatrimonial: Double?,
+)
+
+private fun JSONObject.textoDoFundo(chave: String): String? =
+    if (isNull(chave)) null else optString(chave).ifBlank { null }
+
+private fun JSONObject.numeroDoFundo(chave: String): Double? =
+    if (isNull(chave) || !has(chave)) null else optDouble(chave)
+
+/** Ficha do fundo imobiliário, ou null se o servidor não tiver dados dele. */
+fun MuvoApi.fiiInfo(ticker: String): FiiInfo? = runCatching {
+    val f = JSONObject(request("GET", "/api/fii-details/$ticker"))
+    FiiInfo(
+        segmento = f.textoDoFundo("segmento"),
+        tipoFundo = f.textoDoFundo("tipoFundo"),
+        valPatrimonialCota = f.numeroDoFundo("valPatrimonialCota"),
+        ultimoRendimento = f.numeroDoFundo("ultimoRendimento"),
+        ultimoRendimentoRef = f.textoDoFundo("ultimoRendimentoRef"),
+        valorPatrimonial = f.numeroDoFundo("valorPatrimonial"),
+    )
+}.getOrNull()
