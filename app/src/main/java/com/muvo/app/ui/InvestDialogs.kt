@@ -31,6 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.InvestmentAccount
+import com.muvo.app.data.RENDA_FIXA_CDB_LCI_LCA
+import com.muvo.app.data.RENDA_FIXA_REFERENCIA
+import com.muvo.app.data.taxaTitulo
 import com.muvo.app.ui.icons.Lucide
 import java.time.LocalDate
 
@@ -151,6 +154,7 @@ fun HubInvestir(
     onAplicar: () -> Unit,
     onNegociar: () -> Unit,
     onCatalogo: () -> Unit,
+    onRendaFixa: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     SiteSheet(titulo = "Investir", onDismiss = onDismiss) {
@@ -180,8 +184,8 @@ fun HubInvestir(
         }
         Text("RENDA FIXA", style = SiteLabel, color = SITE_MUTED)
         DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onAplicar)
-        DestinoEmBreve("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação")
-        DestinoEmBreve("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC")
+        DestinoInvestir("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação", Lucide.Landmark) { onRendaFixa("CDB") }
+        DestinoInvestir("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
         DestinoEmBreve("Fundos de investimento", "Fundos que reúnem vários ativos, com gestão profissional")
 
         Text("RENDA VARIÁVEL", style = SiteLabel, color = SITE_MUTED)
@@ -196,6 +200,28 @@ fun HubInvestir(
             "Registrar compra ou venda", "Lance uma compra ou venda de ação ou FII que você já fez",
             Lucide.Layers, onNegociar,
         )
+    }
+}
+
+/**
+ * Títulos de um grupo de renda fixa (CDB, ou LCI e LCA), com a taxa de referência e a data.
+ * É só informação: a pessoa confere a taxa do dia no banco antes de aplicar.
+ */
+@Composable
+fun RendaFixaSheet(grupo: String, onDismiss: () -> Unit) {
+    val titulos = RENDA_FIXA_CDB_LCI_LCA.filter { it.grupo == grupo }
+    SiteSheet(
+        titulo = grupo,
+        descricao = "Taxas de referência de $RENDA_FIXA_REFERENCIA. A taxa de hoje pode ser outra: confira no banco antes de aplicar.",
+        onDismiss = onDismiss,
+    ) {
+        titulos.forEach { t ->
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                Text(t.nome, style = SiteBodyStrong)
+                Text(taxaTitulo(t.indice, t.valor), style = SiteBodyStrong, color = SITE_GREEN_400)
+                Text(t.descricao, style = SiteMicro, color = SITE_MUTED)
+            }
+        }
     }
 }
 

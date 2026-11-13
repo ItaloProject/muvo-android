@@ -114,6 +114,8 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var tradeTicker by remember { mutableStateOf("") }
     // Tipo pré-selecionado na folha Nova caixinha ("turbo", "emergencia" ou "investimentos").
     var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
+    // Grupo de renda fixa aberto pelo menu de categorias ("CDB" ou "LCI · LCA").
+    var rendaFixaGrupo by remember { mutableStateOf("CDB") }
     // Conta tocada dentro da caixinha (abre as opções de aplicar ou resgatar) e o lançamento pré-preenchido.
     var contaOpcoes by remember { mutableStateOf<InvestmentAccount?>(null) }
     var lancarConta by remember { mutableStateOf<String?>(null) }
@@ -688,6 +690,10 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 dialog = "lancar"
             },
             onNegociar = { dialog = "trade" },
+            onRendaFixa = { grupo ->
+                rendaFixaGrupo = grupo
+                dialog = "renda_fixa"
+            },
             onCatalogo = {
                 dialog = null
                 tab = 2
@@ -705,6 +711,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 onDismiss = { dialog = null },
             )
         }
+        "renda_fixa" -> RendaFixaSheet(grupo = rendaFixaGrupo, onDismiss = { dialog = "hub" })
         "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) {
             PainelPlanejamentoLive(api, onVoltar = { dialog = null })
         }

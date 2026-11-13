@@ -1,0 +1,52 @@
+package com.muvo.app.data
+
+import java.util.Locale
+
+/** Data das taxas de referência do catálogo, como no site. As taxas mudam todo dia. */
+const val RENDA_FIXA_REFERENCIA = "25/09/2026"
+
+/** Título de renda fixa (porta do RENDA_FIXA_CATALOG do site). `indice` é cdi, pre ou ipca. */
+data class RendaFixaTitulo(
+    val id: String,
+    val nome: String,
+    /** Grupo da lista: "CDB" ou "LCI · LCA". */
+    val grupo: String,
+    val indice: String,
+    val valor: Double,
+    val descricao: String,
+)
+
+/** CDB, LCI e LCA com as taxas de referência do site. */
+val RENDA_FIXA_CDB_LCI_LCA: List<RendaFixaTitulo> = listOf(
+    RendaFixaTitulo("cdb-pos", "CDB pós-fixado", "CDB", "cdi", 105.0,
+        "Rende um percentual do CDI · bancos grandes pagam perto de 100%, médios até 118%"),
+    RendaFixaTitulo("cdb-pre", "CDB prefixado", "CDB", "pre", 14.5,
+        "Taxa travada · até 14,9% ao ano em prazos acima de um ano"),
+    RendaFixaTitulo("cdb-ipca", "CDB atrelado à inflação", "CDB", "ipca", 8.0,
+        "Inflação mais uma taxa fixa · até 8,2% acima da inflação"),
+    RendaFixaTitulo("lca-pos", "LCA pós-fixada", "LCI · LCA", "cdi", 92.0,
+        "Letra do agronegócio · sem Imposto de Renda · até 93% do CDI"),
+    RendaFixaTitulo("lci-pos", "LCI pós-fixada", "LCI · LCA", "cdi", 81.5,
+        "Letra imobiliária · sem Imposto de Renda · perto de 81% do CDI"),
+    RendaFixaTitulo("lca-pre", "LCA prefixada", "LCI · LCA", "pre", 11.5,
+        "Taxa travada e sem Imposto de Renda · até 11,6% ao ano"),
+    RendaFixaTitulo("lci-pre", "LCI prefixada", "LCI · LCA", "pre", 11.2,
+        "Taxa travada e sem Imposto de Renda · até 11,2% ao ano"),
+    RendaFixaTitulo("lca-ipca", "LCA atrelada à inflação", "LCI · LCA", "ipca", 5.2,
+        "Inflação mais taxa fixa, sem Imposto de Renda · perto de 5,2% acima da inflação"),
+)
+
+/** Número com vírgula e sem zeros à direita: 14,5 → "14,5%", 105 → "105%". */
+private fun percentual(valor: Double, casas: Int): String {
+    val texto = String.format(Locale("pt", "BR"), "%.${casas}f", valor)
+    val limpo = if (texto.contains(',')) texto.trimEnd('0').trimEnd(',') else texto
+    return "$limpo%"
+}
+
+/** Taxa escrita para a pessoa, como o site: "14,5% ao ano", "Inflação + 8%", "105% do CDI". */
+fun taxaTitulo(indice: String, valor: Double): String = when (indice) {
+    "pre" -> "${percentual(valor, 2)} ao ano"
+    "ipca" -> "Inflação + ${percentual(valor, 2)}"
+    "cdi" -> "${percentual(valor, 1)} do CDI"
+    else -> ""
+}
