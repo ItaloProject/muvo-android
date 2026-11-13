@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,7 +62,7 @@ private fun indiceTesouro(familia: String): String = when (familia) {
  * Só informação: a pessoa confere a taxa no Tesouro Direto ou no banco antes de comprar.
  */
 @Composable
-fun TesouroSheet(onDismiss: () -> Unit) {
+fun TesouroSheet(onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Unit) {
     var taxas by remember { mutableStateOf<TesouroTaxas?>(null) }
     var carregando by remember { mutableStateOf(true) }
     var tentativa by remember { mutableIntStateOf(0) }
@@ -95,9 +96,15 @@ fun TesouroSheet(onDismiss: () -> Unit) {
                     Text(NOME_FAMILIA.getValue(f).uppercase(), style = SiteLabel, color = SITE_MUTED)
                     ids.forEach { id ->
                         val valor = atual.rates.getValue(id)
-                        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                        SiteCard(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                onAplicar(TituloAplicavel(nomeTesouro(id), "Tesouro Direto", indiceTesouro(f), valor, false))
+                            },
+                            padding = 14.dp,
+                        ) {
                             Text(nomeTesouro(id), style = SiteBodyStrong)
                             Text(taxaTitulo(indiceTesouro(f), valor), style = SiteBodyStrong, color = SITE_GREEN_400)
+                            Text("Toque para registrar uma aplicação", style = SiteMicro, color = SITE_FOREGROUND)
                         }
                     }
                 }

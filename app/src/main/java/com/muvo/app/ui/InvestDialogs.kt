@@ -42,7 +42,7 @@ private val TICKER = Regex("""[A-Z0-9]{4,7}""")
 
 /** Rodapé das folhas: botão principal à esquerda e cancelar, como no Live. */
 @Composable
-private fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -> Unit, onCancelar: () -> Unit) {
+fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -> Unit, onCancelar: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onSalvar, enabled = habilitado, modifier = Modifier.weight(1f)) { Text(textoSalvar) }
         OutlinedButton(onClick = onCancelar, modifier = Modifier.weight(1f)) { Text("Cancelar") }
@@ -210,7 +210,7 @@ fun HubInvestir(
  * É só informação: a pessoa confere a taxa do dia no banco antes de aplicar.
  */
 @Composable
-fun RendaFixaSheet(grupo: String, onDismiss: () -> Unit) {
+fun RendaFixaSheet(grupo: String, onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Unit) {
     val titulos = RENDA_FIXA_CDB_LCI_LCA.filter { it.grupo == grupo }
     SiteSheet(
         titulo = grupo,
@@ -218,10 +218,16 @@ fun RendaFixaSheet(grupo: String, onDismiss: () -> Unit) {
         onDismiss = onDismiss,
     ) {
         titulos.forEach { t ->
-            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+            SiteCard(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    onAplicar(TituloAplicavel(t.nome, "", t.indice, t.valor, t.grupo == "LCI · LCA"))
+                },
+                padding = 14.dp,
+            ) {
                 Text(t.nome, style = SiteBodyStrong)
                 Text(taxaTitulo(t.indice, t.valor), style = SiteBodyStrong, color = SITE_GREEN_400)
                 Text(t.descricao, style = SiteMicro, color = SITE_MUTED)
+                Text("Toque para registrar uma aplicação", style = SiteMicro, color = SITE_FOREGROUND)
             }
         }
     }

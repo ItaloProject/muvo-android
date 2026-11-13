@@ -57,7 +57,7 @@ fun MuvoApi.criarCaixinha(
     rateValue: Double,
     maturity: String?,
     taxExempt: Boolean,
-) {
+): String {
     val body = JSONObject()
         .put("name", name)
         .put("institution", institution)
@@ -71,7 +71,8 @@ fun MuvoApi.criarCaixinha(
         body.put("maturity", maturity ?: JSONObject.NULL)
         body.put("tax_exempt", taxExempt)
     }
-    request("POST", "/api/investment-accounts", body)
+    // Devolve o id da conta criada, para registrar a primeira aplicação nela.
+    return JSONObject(request("POST", "/api/investment-accounts", body)).optString("id")
 }
 
 /** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra (PATCH /api/investment-accounts/{id}). */

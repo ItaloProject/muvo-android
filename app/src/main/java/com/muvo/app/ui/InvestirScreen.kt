@@ -120,6 +120,8 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
     // Grupo de renda fixa aberto pelo menu de categorias ("CDB" ou "LCI · LCA").
     var rendaFixaGrupo by remember { mutableStateOf("CDB") }
+    // Título escolhido nas listas de renda fixa e Tesouro, para registrar a aplicação.
+    var aplicarTitulo by remember { mutableStateOf<TituloAplicavel?>(null) }
     // Conta tocada dentro da caixinha (abre as opções de aplicar ou resgatar) e o lançamento pré-preenchido.
     var contaOpcoes by remember { mutableStateOf<InvestmentAccount?>(null) }
     var lancarConta by remember { mutableStateOf<String?>(null) }
@@ -744,8 +746,38 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 onDismiss = { dialog = null },
             )
         }
-        "renda_fixa" -> RendaFixaSheet(grupo = rendaFixaGrupo, onDismiss = { dialog = "hub" })
-        "tesouro" -> TesouroSheet(onDismiss = { dialog = "hub" })
+        "renda_fixa" -> RendaFixaSheet(
+            grupo = rendaFixaGrupo,
+            onAplicar = { aplicarTitulo = it; dialog = "aplicar_titulo" },
+            onDismiss = { dialog = "hub" },
+        )
+        "tesouro" -> TesouroSheet(
+            onAplicar = { aplicarTitulo = it; dialog = "aplicar_titulo" },
+            onDismiss = { dialog = "hub" },
+        )
+        "aplicar_titulo" -> aplicarTitulo?.let { t ->
+            AplicarTituloSheet(
+                titulo = t,
+                onSalvar = { a ->
+                    dialog = null
+                    submit {
+                        val contaId = api.criarCaixinha(
+                            name = t.nome,
+                            institution = a.instituicao,
+                            isTurbo = false,
+                            cdiPercent = null,
+                            maxRendimento = null,
+                            rateIndex = t.indice,
+                            rateValue = a.taxa,
+                            maturity = a.vencimento,
+                            taxExempt = t.isento,
+                        )
+                        api.addInvestment(contaId, "deposito", a.valor, "Aplicação em ${t.nome}", a.data)
+                    }
+                },
+                onDismiss = { dialog = "hub" },
+            )
+        }
         "planejamento" -> PainelTelaCheia(onFechar = { dialog = null }) {
             PainelPlanejamentoLive(api, onVoltar = { dialog = null })
         }
