@@ -134,7 +134,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                             Tab.Inicio -> HomeScreen(api, name)
                             Tab.Plano -> PlanoScreen(api)
                             Tab.Investir -> InvestirScreen(api)
-                            Tab.Metas -> MetasScreen(api)
+                            Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
                             else -> Unit
                         }
                     }

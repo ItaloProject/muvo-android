@@ -33,7 +33,8 @@ data class PlanoCarteira(
 )
 
 /** Ponto de melhoria: level é critical, warning, ok ou suggestion (como no site). */
-data class PlanInsight(val level: String, val title: String, val detail: String)
+/** Insight do plano; `actionLabel` é o botão de ação (como no site), que leva à aba Investir. */
+data class PlanInsight(val level: String, val title: String, val detail: String, val actionLabel: String? = null)
 
 data class PlanMove(val prioridade: Int, val label: String, val valor: Double, val razao: String)
 
@@ -90,11 +91,14 @@ private fun brlInteiro(valor: Double): String =
 private fun insightDeSugestao(s: PlanSuggestion, p: PlanoCarteira): PlanInsight {
     if (s.id == "reserva") {
         val critico = p.reserva.atual < p.reserva.alvo * 0.5
-        return PlanInsight(if (critico) "critical" else "warning", s.titulo, s.detalhe)
+        return PlanInsight(if (critico) "critical" else "warning", s.titulo, s.detalhe, "Aplicar no Tesouro Selic")
     }
-    if (s.id == "caixa") return PlanInsight("warning", s.titulo, s.detalhe)
-    if (s.id.startsWith("turbo-")) return PlanInsight("warning", s.titulo, s.detalhe)
-    if (s.id.startsWith("dup-")) return PlanInsight("suggestion", s.titulo, s.detalhe)
+    if (s.id == "caixa") return PlanInsight("warning", s.titulo, s.detalhe, "Investir o saldo")
+    if (s.id.startsWith("turbo-")) return PlanInsight("warning", s.titulo, s.detalhe, "Ver renda fixa")
+    if (s.id.startsWith("dup-")) {
+        val venda = s.id.removePrefix("dup-").split("+").getOrNull(1)
+        return PlanInsight("suggestion", s.titulo, s.detalhe, venda?.let { "Vender $it" })
+    }
     return PlanInsight(if (s.prioridade == "baixa") "suggestion" else "warning", s.titulo, s.detalhe)
 }
 

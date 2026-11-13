@@ -66,6 +66,13 @@ import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.PlanInsight
+import com.muvo.app.data.ScorePonto
+import com.muvo.app.data.saveScore
+import com.muvo.app.data.scoreHistory
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import java.time.LocalDate
 import com.muvo.app.data.PlanMove
 import com.muvo.app.data.PlanoCarteira
 import com.muvo.app.data.RendaHoje
@@ -88,7 +95,7 @@ private val PT_BR = Locale("pt", "BR")
 
 /** Aba Metas: a meta de renda, quanto falta e o cenário conservador. Mesma conta e mesmo CSS do site. */
 @Composable
-fun MetasScreen(api: MuvoApi) {
+fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -100,6 +107,7 @@ fun MetasScreen(api: MuvoApi) {
     var reloadTick by remember { mutableIntStateOf(0) }
     var totalInvestido by remember { mutableStateOf<Double?>(null) }
     var renda by remember { mutableStateOf<RendaHoje?>(null) }
+    var historico by remember { mutableStateOf<List<ScorePonto>>(emptyList()) }
 
     LaunchedEffect(reloadTick) {
         loading = true
@@ -138,6 +146,11 @@ fun MetasScreen(api: MuvoApi) {
             saved = data.second
             totalInvestido = total?.investido
             renda = total?.renda
+            // Histórico do score: grava a nota de hoje e lê a série (como a tela Investir do site).
+            historico = withContext(Dispatchers.IO) {
+                data.first.plano?.let { p -> runCatching { api.saveScore(LocalDate.now().toString(), planScore(p)) } }
+                runCatching { api.scoreHistory() }.getOrDefault(emptyList())
+            }
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar as metas agora."
@@ -218,7 +231,7 @@ fun MetasScreen(api: MuvoApi) {
         }
 
         if (!loading && a != null) {
-            item { DiagnosticoCarteira(a.plano, aporteAtual) }
+            item { DiagnosticoCarteira(a.plano, aporteAtual, historico, onIrInvestir) }
         }
     }
 
@@ -438,7 +451,7 @@ private fun MetaHero(
  * Os botões de ação do site (abrir Investir ou vender um ativo) ainda não existem no app.
  */
 @Composable
-private fun DiagnosticoCarteira(plano: PlanoCarteira?, aporteAtual: Double) {
+private fun DiagnosticoCarteira(plano: PlanoCarteira?, aporteAtual: Double, historico: List<ScorePonto>, onIrInvestir: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(
             "O QUE FAZER AGORA",
@@ -463,7 +476,8 @@ private fun DiagnosticoCarteira(plano: PlanoCarteira?, aporteAtual: Double) {
                 else -> "Atenção necessária"
             }
             NotaCarteira(score, cor, titulo)
-            insights.forEach { InsightCard(it) }
+            EvolucaoScore(historico, cor)
+            insights.forEach { InsightCard(it, onIrInvestir) }
             Text(
                 "ONDE APORTAR ESTE MÊS",
                 style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp),
@@ -492,7 +506,7 @@ private fun DiagnosticoCarteira(plano: PlanoCarteira?, aporteAtual: Double) {
                 }
                 moves.forEachIndexed { i, m ->
                     if (i > 0) Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
-                    MoveRow(m)
+                    MoveRow(m, onIrInvestir)
                 }
             }
         }
@@ -543,7 +557,7 @@ private fun NotaCarteira(score: Int, cor: Color, titulo: String) {
 
 /** Ponto de melhoria com o selo de nível (CRÍTICO, ATENÇÃO, OK ou SUGESTÃO). */
 @Composable
-private fun InsightCard(ins: PlanInsight) {
+private fun InsightCard(ins: PlanInsight, onIrInvestir: () -> Unit) {
     val cor = when (ins.level) {
         "critical" -> Color(0xFFF87171)
         "warning" -> Color(0xFFFBBF24)
@@ -575,16 +589,87 @@ private fun InsightCard(ins: PlanInsight) {
         ) {
             Text(rotulo, fontSize = 10.sp, fontWeight = FontWeight.Black, color = SITE_BACKGROUND)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(ins.title, style = SiteBodyStrong)
-            Text(ins.detail, style = SiteSub, color = SITE_MUTED)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(ins.title, style = SiteBodyStrong)
+                Text(ins.detail, style = SiteSub, color = SITE_MUTED)
+            }
+            ins.actionLabel?.let { rotulo ->
+                PilulaAcao(rotulo, cor, onClick = onIrInvestir)
+            }
         }
     }
 }
 
+/** Botão em pílula com seta, como o botão de ação dos insights no site. */
+@Composable
+private fun PilulaAcao(rotulo: String, cor: Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(50))
+            .background(cor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(rotulo, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = SITE_BACKGROUND)
+        Icon(Lucide.ArrowRight, contentDescription = null, tint = SITE_BACKGROUND, modifier = Modifier.size(14.dp))
+    }
+}
+
+/** Gráfico "Evolução do score": área com a linha da nota de cada dia, de 0 a 100 (só aparece com 2 dias ou mais). */
+@Composable
+private fun EvolucaoScore(pontos: List<ScorePonto>, cor: Color) {
+    if (pontos.size < 2) return
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "EVOLUÇÃO DO SCORE",
+            style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp),
+            color = SITE_MUTED,
+        )
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(140.dp)) {
+                val w = size.width
+                val h = size.height
+                val n = pontos.size
+                fun px(i: Int): Float = if (n == 1) 0f else w * i / (n - 1)
+                fun py(v: Double): Float = h - (v.toFloat().coerceIn(0f, 100f) / 100f) * h
+                listOf(0f, 50f, 100f).forEach { g ->
+                    val y = h - g / 100f * h
+                    drawLine(SITE_CARD_BORDER, Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+                }
+                val linha = Path()
+                pontos.forEachIndexed { i, p ->
+                    if (i == 0) linha.moveTo(px(i), py(p.score)) else linha.lineTo(px(i), py(p.score))
+                }
+                val area = Path().apply {
+                    addPath(linha)
+                    lineTo(px(n - 1), h)
+                    lineTo(px(0), h)
+                    close()
+                }
+                drawPath(area, Brush.verticalGradient(listOf(cor.copy(alpha = 0.4f), Color.Transparent)))
+                drawPath(linha, cor, style = Stroke(width = 2.dp.toPx()))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(dataCurta(pontos.first().date), style = SiteMicro, color = SITE_MUTED)
+                Text(dataCurta(pontos.last().date), style = SiteMicro, color = SITE_MUTED)
+            }
+        }
+    }
+}
+
+/** "2026-11-13" vira "13/11". */
+private fun dataCurta(iso: String): String {
+    val p = iso.take(10).split("-")
+    return if (p.size == 3) "${p[2]}/${p[1]}" else iso
+}
+
 /** Uma linha de "Onde aportar este mês": prioridade, classe, valor e a razão. */
 @Composable
-private fun MoveRow(m: PlanMove) {
+private fun MoveRow(m: PlanMove, onIrInvestir: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -605,6 +690,7 @@ private fun MoveRow(m: PlanMove) {
                 Text(moeda(m.valor), style = SiteBodyStrong, color = Color(0xFF34D399))
             }
             Text(m.razao, style = SiteSub, color = SITE_MUTED)
+            PilulaAcao("Aplicar ${moeda(m.valor)}", SITE_FOREGROUND, onIrInvestir)
         }
     }
 }
