@@ -195,6 +195,8 @@ fun InvestirScreen(api: MuvoApi) {
             modifier = Modifier.fillMaxSize().onSizeChanged { alturaListaPx = it.height },
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            // O menu principal cabe na tela inteira, então não rola; as subseções rolam normalmente.
+            userScrollEnabled = secao != null,
         ) {
             // No menu principal o cabeçalho sai; nas subseções ele fica, com o botão de fechar.
             if (secao != null) item {
