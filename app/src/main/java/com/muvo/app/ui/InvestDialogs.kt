@@ -241,6 +241,34 @@ fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit)
     }
 }
 
+/** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra. */
+@Composable
+fun TurboSaldoDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
+    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    val valor = parseMoeda(texto)
+    SiteSheet(
+        titulo = "Atualizar Turbo",
+        descricao = "Informe o saldo que o banco mostra hoje. O rendimento segue a partir dele.",
+        onDismiss = onDismiss,
+    ) {
+        SiteCampo(
+            rotulo = "Saldo no banco",
+            valor = texto,
+            onValor = { texto = it },
+            prefixo = "R$",
+            placeholder = "0,00",
+            tecladoNumerico = true,
+            grande = true,
+        )
+        RodapeFolha(
+            textoSalvar = "Salvar",
+            habilitado = valor != null && valor >= 0,
+            onSalvar = { onSave(valor ?: 0.0) },
+            onCancelar = onDismiss,
+        )
+    }
+}
+
 /** Dados de uma caixinha nova, na forma que o servidor espera. */
 data class CaixinhaNova(
     val nome: String,

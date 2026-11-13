@@ -73,3 +73,7 @@ fun MuvoApi.criarCaixinha(
     }
     request("POST", "/api/investment-accounts", body)
 }
+
+/** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra (PATCH /api/investment-accounts/{id}). */
+fun MuvoApi.updateAccountBalance(id: String, currentBalance: Double): JSONObject =
+    JSONObject(request("PATCH", "/api/investment-accounts/$id", JSONObject().put("current_balance", currentBalance)))

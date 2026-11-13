@@ -79,6 +79,7 @@ import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.goalAnalysis
+import com.muvo.app.data.updateAccountBalance
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.stockTrades
 import kotlinx.coroutines.Dispatchers
@@ -349,6 +350,17 @@ fun InvestirScreen(api: MuvoApi) {
                     val posicoes = netQuantity(trades).filterValues { it > 0.0001 }.entries
                         .map { (ticker, qty) -> Triple(ticker, qty, prices[ticker]?.price) }
                         .sortedByDescending { (_, qty, price) -> qty * (price ?: 0.0) }
+                    item {
+                        // Cotações vêm da B3 com atraso: recarregar busca de novo os preços (como o site).
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("A B3 chega com cerca de 15 minutos de atraso.", style = SiteMicro, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                            OutlinedButton(onClick = { reloadTick += 1 }) { Text("Atualizar cotações") }
+                        }
+                    }
                     if (posicoes.isEmpty()) {
                         item { Text("Nenhuma ação ou FII na carteira ainda.", color = SITE_MUTED, style = SiteSub) }
                     }
@@ -638,7 +650,20 @@ fun InvestirScreen(api: MuvoApi) {
                     lancarTipo = "retirada"
                     dialog = "lancar"
                 }
+                if (conta.isTurbo) {
+                    SiteRow("Atualizar com o valor do banco", Lucide.RefreshCw) { dialog = "turbo_saldo" }
+                }
             }
+        }
+        "turbo_saldo" -> contaOpcoes?.let { conta ->
+            TurboSaldoDialog(
+                inicial = conta.currentBalance,
+                onSave = { novo ->
+                    dialog = null
+                    submit { api.updateAccountBalance(conta.id, novo) }
+                },
+                onDismiss = { dialog = null },
+            )
         }
         "hub" -> HubInvestir(
             saldoEmConta = if (view != null) {
