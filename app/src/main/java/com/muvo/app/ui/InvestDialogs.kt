@@ -154,6 +154,7 @@ fun HubInvestir(
     onAplicar: () -> Unit,
     onNegociar: () -> Unit,
     onCatalogo: () -> Unit,
+    onCatalogoTipo: (String) -> Unit = {},
     onRendaFixa: (String) -> Unit = {},
     onTesouro: () -> Unit = {},
     onDismiss: () -> Unit,
@@ -191,8 +192,8 @@ fun HubInvestir(
 
         Text("RENDA VARIÁVEL", style = SiteLabel, color = SITE_MUTED)
         DestinoInvestir("Ações brasileiras", "Empresas da bolsa de valores, a partir do catálogo", Lucide.TrendingUp, onCatalogo)
-        DestinoEmBreve("Ações globais (BDRs)", "Empresas estrangeiras negociadas na B3")
-        DestinoEmBreve("Fundos de índice (ETFs)", "Fundos que acompanham um índice da bolsa")
+        DestinoInvestir("Ações globais (BDRs)", "Empresas estrangeiras negociadas na B3, a partir do catálogo", Lucide.Globe) { onCatalogoTipo("bdr") }
+        DestinoInvestir("Fundos de índice (ETFs)", "Fundos que acompanham um índice da bolsa, a partir do catálogo", Lucide.LineChart) { onCatalogoTipo("etf") }
         DestinoInvestir("Fundos imobiliários", "Cotas de fundos que investem em imóveis, a partir do catálogo", Lucide.Building2, onCatalogo)
         DestinoEmBreve("Subscrições", "Direito de compra de novas ações de empresas listadas")
 

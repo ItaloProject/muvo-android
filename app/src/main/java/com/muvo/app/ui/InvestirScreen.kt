@@ -67,6 +67,10 @@ import com.muvo.app.data.MarketPrice
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PatrimonyView
 import com.muvo.app.data.STOCK_CATALOG
+import com.muvo.app.data.ETF_CATALOG
+import com.muvo.app.data.ETF_GROUPS
+import com.muvo.app.data.BDR_CATALOG
+import com.muvo.app.data.BDR_GROUPS
 import com.muvo.app.data.STOCK_GROUPS
 import com.muvo.app.data.accountBalance
 import com.muvo.app.data.addInvestment
@@ -170,8 +174,18 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     }
 
     // Cotações do catálogo visível, em lotes (o servidor aceita até 40 por vez)
-    val base = if (kind == "acao") STOCK_CATALOG else FII_CATALOG
-    val groups = if (kind == "acao") STOCK_GROUPS else FII_GROUPS
+    val base = when (kind) {
+        "acao" -> STOCK_CATALOG
+        "etf" -> ETF_CATALOG
+        "bdr" -> BDR_CATALOG
+        else -> FII_CATALOG
+    }
+    val groups = when (kind) {
+        "acao" -> STOCK_GROUPS
+        "etf" -> ETF_GROUPS
+        "bdr" -> BDR_GROUPS
+        else -> FII_GROUPS
+    }
     val q = query.trim().lowercase()
     val shown: List<CatalogEntry> = base.filter { entry ->
         when {
@@ -530,13 +544,20 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(selected = kind == "acao", onClick = { kind = "acao"; filter = MOST_TRADED }, label = { Text("Ações") })
                             FilterChip(selected = kind == "fii", onClick = { kind = "fii"; filter = MOST_TRADED }, label = { Text("FIIs") })
+                            FilterChip(selected = kind == "etf", onClick = { kind = "etf"; filter = MOST_TRADED }, label = { Text("ETFs") })
+                            FilterChip(selected = kind == "bdr", onClick = { kind = "bdr"; filter = MOST_TRADED }, label = { Text("BDRs") })
                         }
                     }
                     item {
                         CampoBusca(
                             valor = query,
                             onValor = { query = it },
-                            placeholder = if (kind == "acao") "Buscar ação por nome ou código" else "Buscar fundo por nome ou código",
+                            placeholder = when (kind) {
+                                "acao" -> "Buscar ação por nome ou código"
+                                "bdr" -> "Buscar BDR por empresa ou código"
+                                "etf" -> "Buscar ETF por nome ou código"
+                                else -> "Buscar fundo por nome ou código"
+                            },
                         )
                     }
                     item {
@@ -552,7 +573,12 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         }
                     }
                     item {
-                        val palavra = if (kind == "acao") (if (shown.size == 1) "ação" else "ações") else (if (shown.size == 1) "fundo" else "fundos")
+                        val palavra = when (kind) {
+                            "acao" -> if (shown.size == 1) "ação" else "ações"
+                            "bdr" -> if (shown.size == 1) "BDR" else "BDRs"
+                            "etf" -> if (shown.size == 1) "ETF" else "ETFs"
+                            else -> if (shown.size == 1) "fundo" else "fundos"
+                        }
                         Text(
                             if (shown.isEmpty()) "Nenhum resultado na lista." else "${shown.size} $palavra",
                             style = SiteMicro,
@@ -697,6 +723,12 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             onTesouro = { dialog = "tesouro" },
             onCatalogo = {
                 dialog = null
+                tab = 2
+            },
+            onCatalogoTipo = { tipo ->
+                dialog = null
+                kind = tipo
+                filter = MOST_TRADED
                 tab = 2
             },
             onDismiss = { dialog = null },

@@ -282,3 +282,31 @@ val SECTOR_KEYS: Set<String> = setOf(
     "SBSP3",
 )
 
+
+/** Grupos dos ETFs de índice e internacionais. */
+val ETF_GROUPS: List<String> = listOf("Índice brasileiro", "Índice internacional", "Dividendos", "Ouro e commodities")
+
+/** ETFs negociados na B3, com o nome do que acompanham. A lista pode mudar: confira no seu corretor antes de comprar. */
+val ETF_CATALOG: List<CatalogEntry> = listOf(
+    CatalogEntry("BOVA11", "Ibovespa", "Índice brasileiro", true),
+    CatalogEntry("SMAL11", "Small caps brasileiras", "Índice brasileiro", false),
+    CatalogEntry("IVVB11", "S&P 500 em reais", "Índice internacional", true),
+    CatalogEntry("NASD11", "Nasdaq 100", "Índice internacional", false),
+    CatalogEntry("ACWI11", "Ações globais (MSCI ACWI)", "Índice internacional", false),
+    CatalogEntry("DIVO11", "Ações pagadoras de dividendos", "Dividendos", true),
+    CatalogEntry("GOLD11", "Ouro", "Ouro e commodities", false),
+)
+
+/** Grupos dos BDRs: ações estrangeiras negociadas na B3. */
+val BDR_GROUPS: List<String> = listOf("Tecnologia", "Consumo e varejo", "Outros setores")
+
+/** BDRs das maiores empresas estrangeiras, com o código de negociação na B3. Confira o código antes de comprar. */
+val BDR_CATALOG: List<CatalogEntry> = listOf(
+    CatalogEntry("AAPL34", "Apple", "Tecnologia", true),
+    CatalogEntry("MSFT34", "Microsoft", "Tecnologia", true),
+    CatalogEntry("GOOGL34", "Alphabet (Google)", "Tecnologia", true),
+    CatalogEntry("NVDC34", "NVIDIA", "Tecnologia", false),
+    CatalogEntry("AMZO34", "Amazon", "Consumo e varejo", true),
+    CatalogEntry("MELI34", "MercadoLibre", "Consumo e varejo", false),
+    CatalogEntry("TSLA34", "Tesla", "Outros setores", true),
+)
