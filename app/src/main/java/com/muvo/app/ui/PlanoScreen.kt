@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -711,7 +712,8 @@ private fun LazyListScope.GroupCardItems(
  * Borda de um pedaço do cartão do grupo. Topo, meio e base desenham cada um o seu trecho,
  * e juntos formam o mesmo cartão com cantos arredondados que o site usa.
  */
-private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawBehind {
+private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawWithCache {
+    // O caminho é montado uma vez por tamanho (drawWithCache), não a cada frame da rolagem.
     val r = 10.dp.toPx()
     val w = size.width
     val h = size.height
@@ -740,7 +742,8 @@ private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawB
             caminho.lineTo(w, h)
         }
     }
-    drawPath(caminho, SITE_CARD_BORDER, style = Stroke(width = 1.dp.toPx()))
+    val traco = Stroke(width = 1.dp.toPx())
+    onDrawBehind { drawPath(caminho, SITE_CARD_BORDER, style = traco) }
 }
 
 @Composable
@@ -955,12 +958,11 @@ private fun EstadoVazioTracejado(titulo: String, texto: String, modifier: Modifi
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind {
-                drawRoundRect(
-                    color = tracejado,
-                    cornerRadius = CornerRadius(12.dp.toPx()),
-                    style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))),
-                )
+            .drawWithCache {
+                // Estilo e raio prontos uma vez: nada novo é alocado a cada frame.
+                val estilo = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())))
+                val raio = CornerRadius(12.dp.toPx())
+                onDrawBehind { drawRoundRect(color = tracejado, cornerRadius = raio, style = estilo) }
             }
             .padding(horizontal = 16.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
