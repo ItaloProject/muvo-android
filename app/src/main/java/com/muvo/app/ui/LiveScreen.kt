@@ -138,7 +138,7 @@ fun calcularCaixinhas(
 @Composable
 fun LiveMenu(onSelect: (String) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {

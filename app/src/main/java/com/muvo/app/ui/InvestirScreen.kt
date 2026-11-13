@@ -42,6 +42,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -175,14 +177,21 @@ fun InvestirScreen(api: MuvoApi) {
         }
     }
 
+    // Alturas medidas em pixels: a lista inteira e o cabeçalho "MUVO · LIVE", para centralizar o menu.
+    var alturaListaPx by remember { mutableIntStateOf(0) }
+    var alturaCabecalhoPx by remember { mutableIntStateOf(0) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onSizeChanged { alturaListaPx = it.height },
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().onSizeChanged { alturaCabecalhoPx = it.height },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
                     Spacer(Modifier.width(8.dp))
                     Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
@@ -203,7 +212,16 @@ fun InvestirScreen(api: MuvoApi) {
             }
 
             if (secao == null) {
-                item { LiveMenu { secao = it } }
+                item {
+                    // Área entre o cabeçalho e a barra inferior: 12 dp do topo e 12 dp de espaço (a lista termina na barra).
+                    val alturaMenu = with(LocalDensity.current) { (alturaListaPx - alturaCabecalhoPx).toDp() } - 24.dp
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(alturaMenu.coerceAtLeast(0.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LiveMenu { secao = it }
+                    }
+                }
             } else if (secao == "rebalancear") {
                 if (view != null) {
                     item {
