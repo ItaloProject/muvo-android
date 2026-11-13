@@ -73,6 +73,17 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import java.time.LocalDate
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import com.muvo.app.data.FonteRenda
+import com.muvo.app.data.fontesDeRenda
+import com.muvo.app.data.rendimentosPorMes
+import java.io.File
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.Spacer
+import com.muvo.app.data.alocacaoRelevante
 import com.muvo.app.data.PlanMove
 import com.muvo.app.data.PlanoCarteira
 import com.muvo.app.data.RendaHoje
@@ -97,6 +108,25 @@ private val PT_BR = Locale("pt", "BR")
 @Composable
 fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    // Baixa o relatório (o mesmo PDF do site) e abre com um visualizador de PDF do aparelho.
+    fun abrirRelatorio() {
+        scope.launch {
+            try {
+                val pdf = withContext(Dispatchers.IO) { api.downloadBytes("/api/report/pdf") }
+                val arquivo = File(context.cacheDir, "relatorio-muvo.pdf").apply { writeBytes(pdf) }
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                )
+            } catch (e: Exception) {
+                Toast.makeText(context, e.message ?: "Não foi possível abrir o PDF.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var analysis by remember { mutableStateOf<GoalAnalysis?>(null) }
@@ -108,6 +138,8 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
     var totalInvestido by remember { mutableStateOf<Double?>(null) }
     var renda by remember { mutableStateOf<RendaHoje?>(null) }
     var historico by remember { mutableStateOf<List<ScorePonto>>(emptyList()) }
+    var fontes by remember { mutableStateOf<List<FonteRenda>>(emptyList()) }
+    var rendimentosMes by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
 
     LaunchedEffect(reloadTick) {
         loading = true
@@ -136,6 +168,8 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
                                     precos, cdi, "0000-00-00", "9999-99-99",
                                 ).totalInvested,
                                 renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi),
+                                fontes = fontesDeRenda(listaContas, listaInvs, trades, precos, cdi),
+                                rendimentos = rendimentosPorMes(listaInvs),
                             )
                         }
                     }.getOrNull()
@@ -146,6 +180,8 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
             saved = data.second
             totalInvestido = total?.investido
             renda = total?.renda
+            fontes = total?.fontes ?: emptyList()
+            rendimentosMes = total?.rendimentos ?: emptyList()
             // Histórico do score: grava a nota de hoje e lê a série (como a tela Investir do site).
             historico = withContext(Dispatchers.IO) {
                 data.first.plano?.let { p -> runCatching { api.saveScore(LocalDate.now().toString(), planScore(p)) } }
@@ -178,11 +214,17 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
         item {
             // Cabeçalho do site: título pequeno em caixa alta com filete embaixo.
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "METAS",
-                    style = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.8.sp),
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "METAS",
+                        style = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 2.8.sp),
+                        modifier = Modifier.weight(1f),
+                    )
+                    BotaoPdf { abrirRelatorio() }
+                }
                 Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
             }
         }
@@ -232,6 +274,7 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
 
         if (!loading && a != null) {
             item { DiagnosticoCarteira(a.plano, aporteAtual, historico, onIrInvestir) }
+            item { DetalhesCarteira(a.plano, fontes, rendimentosMes) }
         }
     }
 
@@ -661,6 +704,202 @@ private fun EvolucaoScore(pontos: List<ScorePonto>, cor: Color) {
     }
 }
 
+/** Botão PDF do cabeçalho, em pílula de borda fina como os do site. */
+@Composable
+private fun BotaoPdf(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Lucide.FileText, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(14.dp))
+        Text("PDF", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = SITE_FOREGROUND.copy(alpha = 0.7f))
+    }
+}
+
+/** Detalhes da carteira, recolhidos como no site: fontes de renda, evolução registrada e alocação. */
+@Composable
+private fun DetalhesCarteira(plano: PlanoCarteira?, fontes: List<FonteRenda>, rendimentos: List<Pair<String, Double>>) {
+    var aberto by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        SiteCard(modifier = Modifier.fillMaxWidth().clickable { aberto = !aberto }, padding = 0.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Fontes, evolução e alocação", style = SiteBodyStrong)
+                    Text("Detalhes da carteira — abra quando quiser aprofundar", style = SiteSub, color = SITE_MUTED)
+                }
+                Icon(
+                    Lucide.ChevronDown,
+                    contentDescription = if (aberto) "Recolher detalhes" else "Abrir detalhes",
+                    tint = SITE_MUTED,
+                    modifier = Modifier.size(16.dp).then(if (aberto) Modifier.rotate(180f) else Modifier),
+                )
+            }
+        }
+        if (aberto) {
+            FontesDeRenda(fontes)
+            if (rendimentos.isNotEmpty()) GraficoRendimentos(rendimentos)
+            if (plano != null) AlocacaoAtual(plano)
+        }
+    }
+}
+
+@Composable
+private fun SecaoRotulo(texto: String) {
+    Text(texto, style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.6.sp), color = SITE_MUTED)
+}
+
+@Composable
+private fun FontesDeRenda(fontes: List<FonteRenda>) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SecaoRotulo("FONTES DE RENDA")
+        if (fontes.isEmpty()) {
+            Text("Nenhuma fonte de renda identificada ainda.", style = SiteSub, color = SITE_MUTED)
+        } else {
+            fontes.forEach { CartaoFonte(it) }
+        }
+    }
+}
+
+@Composable
+private fun CartaoFonte(f: FonteRenda) {
+    val registrado = f.origem == "registrado"
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(f.tipo.uppercase(), style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+            Text(
+                if (registrado) "Registrado" else "Estimado",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (registrado) SITE_GREEN_400 else SITE_MUTED,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
+        Text(f.nome, style = SiteBodyStrong)
+        Text(f.badge, style = SiteSub, color = SITE_MUTED)
+        Text("+${moeda(f.rendaMensal)}/mês", style = SiteStat, color = SITE_GREEN_400)
+        Text("capital ${moeda(f.capital)}", style = SiteMicro, color = SITE_MUTED)
+    }
+}
+
+/** "2026-11" vira "11/2026". */
+private fun mesCurto(ym: String): String {
+    val p = ym.split("-")
+    return if (p.size == 2) "${p[1]}/${p[0]}" else ym
+}
+
+/** Evolução registrada: renda recebida por mês, como o gráfico de área do site. */
+@Composable
+private fun GraficoRendimentos(meses: List<Pair<String, Double>>) {
+    val cor = SITE_FOREGROUND
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SecaoRotulo("EVOLUÇÃO REGISTRADA")
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+            val maximo = meses.maxOf { it.second }.coerceAtLeast(1.0)
+            Canvas(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+                val w = size.width
+                val h = size.height
+                val n = meses.size
+                fun px(i: Int): Float = if (n == 1) w / 2 else w * i / (n - 1)
+                fun py(v: Double): Float = h - (v / maximo).toFloat() * h
+                if (n == 1) {
+                    drawCircle(cor, radius = 4.dp.toPx(), center = Offset(px(0), py(meses[0].second)))
+                } else {
+                    val linha = Path()
+                    meses.forEachIndexed { i, p ->
+                        if (i == 0) linha.moveTo(px(i), py(p.second)) else linha.lineTo(px(i), py(p.second))
+                    }
+                    val area = Path().apply {
+                        addPath(linha)
+                        lineTo(px(n - 1), h)
+                        lineTo(px(0), h)
+                        close()
+                    }
+                    drawPath(area, Brush.verticalGradient(listOf(cor.copy(alpha = 0.15f), Color.Transparent)))
+                    drawPath(linha, cor.copy(alpha = 0.6f), style = Stroke(width = 2.dp.toPx()))
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(mesCurto(meses.first().first), style = SiteMicro, color = SITE_MUTED)
+                Text(mesCurto(meses.last().first), style = SiteMicro, color = SITE_MUTED)
+            }
+        }
+    }
+}
+
+/** Cor de cada classe da alocação, igual ao site. */
+private fun corClasse(id: String): Color = when (id) {
+    "pos" -> Color(0xFF38BDF8)
+    "inflacao" -> Color(0xFFA78BFA)
+    "prefixado" -> Color(0xFFF5C425)
+    "fiis" -> Color(0xFF14B8A6)
+    "acoes" -> Color(0xFF10B981)
+    else -> SITE_MUTED
+}
+
+/** Alocação atual e alvo do perfil, com a barra de progresso e a marca do alvo. */
+@Composable
+private fun AlocacaoAtual(plano: PlanoCarteira) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SecaoRotulo("ALOCAÇÃO ATUAL E ALVO")
+        Text(
+            "Percentuais sobre ${moeda(plano.investido)} fora da reserva de emergência.",
+            style = SiteSub,
+            color = SITE_MUTED,
+        )
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+            if (!alocacaoRelevante(plano)) {
+                Text(
+                    "Com ${moeda(plano.investido)} fora da reserva, ainda não faz sentido comparar percentuais. Complete a reserva primeiro; depois os aportes seguem o alvo do perfil.",
+                    style = SiteSub,
+                    color = SITE_MUTED,
+                )
+            } else {
+                plano.buckets.forEachIndexed { i, b ->
+                    if (i > 0) Spacer(Modifier.height(16.dp))
+                    val cor = corClasse(b.id)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(cor))
+                            Text(b.label, style = SiteBodyStrong)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${String.format("%.1f", b.pct)}%", style = SiteBodyStrong, color = cor)
+                            Text("alvo ${b.alvoPct.toInt()}%", style = SiteMicro, color = SITE_MUTED)
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(SITE_TRACK)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((b.alvoPct / 100).toFloat().coerceIn(0f, 1f))
+                                .height(8.dp)
+                                .background(cor.copy(alpha = 0.25f)),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((b.pct / 100).toFloat().coerceIn(0f, 1f))
+                                .height(8.dp)
+                                .background(cor),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** "2026-11-13" vira "13/11". */
 private fun dataCurta(iso: String): String {
     val p = iso.take(10).split("-")
@@ -696,7 +935,12 @@ private fun MoveRow(m: PlanMove, onIrInvestir: () -> Unit) {
 }
 
 /** Totais calculados junto da meta: patrimônio investido e a renda do mês. */
-private data class Totais(val investido: Double, val renda: RendaHoje)
+private data class Totais(
+    val investido: Double,
+    val renda: RendaHoje,
+    val fontes: List<FonteRenda>,
+    val rendimentos: List<Pair<String, Double>>,
+)
 
 /** Linha "Renda hoje" do site: renda registrada, estimada e quanto falta na renda corrente. */
 @Composable

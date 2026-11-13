@@ -116,6 +116,84 @@ data class RendaHoje(val registrada: Double, val estimada: Double) {
     val total: Double get() = registrada + estimada
 }
 
+/** Uma fonte de renda da carteira, como os cartões de "Fontes de renda" do site. */
+data class FonteRenda(
+    val nome: String,
+    val tipo: String,
+    /** "registrado" quando a renda vem dos rendimentos lançados; "estimado" quando é uma taxa média. */
+    val origem: String,
+    val rendaMensal: Double,
+    val capital: Double,
+    val badge: String,
+)
+
+/** Fontes de renda da carteira (porta de investorData em investimentos-app.tsx). */
+fun fontesDeRenda(
+    accounts: List<InvestmentAccount>,
+    investments: List<Investment>,
+    trades: List<StockTrade>,
+    prices: Map<String, MarketPrice>,
+    cdiAnual: Double,
+): List<FonteRenda> {
+    val cdiMensal = toMonthly(cdiAnual) / 100
+    val fontes = mutableListOf<FonteRenda>()
+    accounts.filter { it.isTurbo }.forEach { a ->
+        val cdi = a.cdiPercent ?: 115.0
+        fontes += FonteRenda(
+            nome = a.name,
+            tipo = "TURBO",
+            origem = "estimado",
+            rendaMensal = a.currentBalance * (cdi / 100) * cdiMensal,
+            capital = a.currentBalance,
+            badge = "TURBO · ${cdi.toInt()}% CDI",
+        )
+    }
+
+    val positions = openPositions(trades)
+    fun capital(p: Position): Double = prices[p.ticker]?.let { it.price * p.quantity } ?: p.invested
+    val fiiCapital = positions.filter { detectAssetType(it.ticker) == "FII" }.sumOf { capital(it) }
+    if (fiiCapital > 0) {
+        fontes += FonteRenda(
+            nome = "FIIs",
+            tipo = "FII",
+            origem = "estimado",
+            rendaMensal = fiiCapital * FII_MONTHLY_YIELD,
+            capital = fiiCapital,
+            badge = "~0,85%/mês (estimativa)",
+        )
+    }
+    val dividendCapital = positions.filter {
+        val tipo = detectAssetType(it.ticker)
+        tipo == "Ação" || tipo == "BDR" || tipo == "ETF"
+    }.sumOf { capital(it) }
+    if (dividendCapital > 0) {
+        fontes += FonteRenda(
+            nome = "Dividendos de ações",
+            tipo = "Ação",
+            origem = "estimado",
+            rendaMensal = dividendCapital * DIVIDEND_MONTHLY_YIELD,
+            capital = dividendCapital,
+            badge = "~0,4%/mês (estimativa)",
+        )
+    }
+
+    accounts.filter { !it.isTurbo }.forEach { a ->
+        val rends = investments.filter { it.accountId == a.id && it.type == "rendimento" }
+        if (rends.isEmpty()) return@forEach
+        val porMes = rends.groupBy { it.date.take(7) }.values.map { lista -> lista.sumOf { it.amount } }
+        val plural = if (porMes.size != 1) "es" else ""
+        fontes += FonteRenda(
+            nome = a.name,
+            tipo = "Renda Fixa",
+            origem = "registrado",
+            rendaMensal = porMes.sum() / porMes.size,
+            capital = accountBalance(investments, a.id),
+            badge = "${porMes.size} mês$plural registrado${if (porMes.size != 1) "s" else ""}",
+        )
+    }
+    return fontes
+}
+
 fun rendaHoje(
     accounts: List<InvestmentAccount>,
     investments: List<Investment>,
@@ -123,32 +201,19 @@ fun rendaHoje(
     prices: Map<String, MarketPrice>,
     cdiAnual: Double,
 ): RendaHoje {
-    val cdiMensal = toMonthly(cdiAnual) / 100
-    var estimada = 0.0
-    accounts.filter { it.isTurbo }.forEach { a ->
-        estimada += a.currentBalance * ((a.cdiPercent ?: 115.0) / 100) * cdiMensal
-    }
-
-    val positions = openPositions(trades)
-    fun capital(p: Position): Double = prices[p.ticker]?.let { it.price * p.quantity } ?: p.invested
-    val fiiCapital = positions.filter { detectAssetType(it.ticker) == "FII" }.sumOf { capital(it) }
-    if (fiiCapital > 0) estimada += fiiCapital * FII_MONTHLY_YIELD
-    val dividendCapital = positions.filter {
-        val tipo = detectAssetType(it.ticker)
-        tipo == "Ação" || tipo == "BDR" || tipo == "ETF"
-    }.sumOf { capital(it) }
-    if (dividendCapital > 0) estimada += dividendCapital * DIVIDEND_MONTHLY_YIELD
-
-    val registrada = accounts.filter { !it.isTurbo }.sumOf { a ->
-        val rends = investments.filter { it.accountId == a.id && it.type == "rendimento" }
-        if (rends.isEmpty()) 0.0
-        else {
-            val porMes = rends.groupBy { it.date.take(7) }.values.map { lista -> lista.sumOf { it.amount } }
-            porMes.sum() / porMes.size
-        }
-    }
-    return RendaHoje(registrada, estimada)
+    val fontes = fontesDeRenda(accounts, investments, trades, prices, cdiAnual)
+    return RendaHoje(
+        registrada = fontes.filter { it.origem == "registrado" }.sumOf { it.rendaMensal },
+        estimada = fontes.filter { it.origem == "estimado" }.sumOf { it.rendaMensal },
+    )
 }
+
+/** Rendimentos lançados somados por mês (AAAA-MM), do mais antigo para o mais novo. */
+fun rendimentosPorMes(investments: List<Investment>): List<Pair<String, Double>> =
+    investments.filter { it.type == "rendimento" }
+        .groupBy { it.date.take(7) }
+        .map { (mes, lista) -> mes to lista.sumOf { it.amount } }
+        .sortedBy { it.first }
 
 /** Resumo do patrimônio mostrado no Início. */
 data class PatrimonyView(

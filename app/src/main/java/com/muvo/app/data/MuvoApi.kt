@@ -144,6 +144,23 @@ class MuvoApi(context: Context) {
         return text
     }
 
+    /** Baixa um arquivo (o PDF do relatório) com a mesma sessão das outras chamadas. */
+    fun downloadBytes(path: String): ByteArray {
+        val token = session ?: throw IllegalStateException("Não autenticado")
+        val request = Request.Builder()
+            .url("$BASE_URL$path")
+            .header("Cookie", "$SESSION_COOKIE=$token")
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) {
+                session = null
+                throw IllegalStateException("Sessão expirada. Entre novamente.")
+            }
+            if (!response.isSuccessful) throw IllegalStateException("Não foi possível gerar o PDF (${response.code}).")
+            return response.body?.bytes() ?: throw IllegalStateException("O PDF veio vazio.")
+        }
+    }
+
     private fun send(method: String, path: String, body: JSONObject?, readTimeoutSeconds: Long?): String {
         val token = session ?: throw IllegalStateException("Não autenticado")
         val needsBody = method == "POST" || method == "PUT" || method == "PATCH"
