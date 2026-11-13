@@ -153,6 +153,23 @@ fun PlanoScreen(api: MuvoApi) {
         }
     }
 
+    /**
+     * Ação rápida (marcar pago, feito ou valor gasto): a mudança aparece na hora, a gravação segue no fundo
+     * e a lista é sincronizada em silêncio. Se a gravação falhar, mostra o erro e volta ao que está no servidor.
+     */
+    fun optimistic(atualiza: () -> Unit, grava: () -> Unit) {
+        atualiza()
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { grava() }
+                error = null
+            } catch (e: Exception) {
+                error = e.message ?: "Erro ao salvar. Tente novamente."
+            }
+            reload(month)
+        }
+    }
+
     LaunchedEffect(month) {
         loading = true
         reload(month)
@@ -167,6 +184,8 @@ fun PlanoScreen(api: MuvoApi) {
     val variavelPlanejado = itens.filter { it.type != "fixo" }.sumOf { it.planned }
     val sobra = renda - gasto
     val sobraPlanejada = renda - planejado
+    // Itens agrupados uma vez por mudança de dados, em vez de filtrar a lista inteira para cada grupo.
+    val itensPorGrupo = remember(itens) { itens.groupBy { it.groupId } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         MonthHeader(
@@ -264,7 +283,7 @@ fun PlanoScreen(api: MuvoApi) {
             }
 
             items(groups, key = { it.id }) { group ->
-                val groupItems = itens.filter { it.groupId == group.id }
+                val groupItems = itensPorGrupo[group.id].orEmpty()
                 GroupCard(
                     group = group,
                     month = month,
@@ -274,17 +293,37 @@ fun PlanoScreen(api: MuvoApi) {
                         collapsed = if (group.id in collapsed) collapsed - group.id else collapsed + group.id
                     },
                     onToggleDone = {
-                        val done = month in group.doneMonths
-                        mutate { api.setPlanGroupDone(group.id, month, !done) }
+                        val mes = month
+                        val feitoAgora = mes !in group.doneMonths
+                        optimistic(
+                            atualiza = {
+                                groups = groups.map { g ->
+                                    if (g.id != group.id) g
+                                    else g.copy(doneMonths = if (feitoAgora) g.doneMonths + mes else g.doneMonths - mes)
+                                }
+                                // O site marca todos os itens do grupo como pagos (ou desmarca) junto com o grupo.
+                                itens = itens.map { if (it.groupId == group.id) it.copy(paid = feitoAgora) else it }
+                            },
+                            grava = { api.setPlanGroupDone(group.id, mes, feitoAgora) },
+                        )
                     },
                     onAddItem = { dialog = PlanDialog.NewItem(group.id) },
                     onEdit = { dialog = PlanDialog.EditGroup(group) },
                     onDelete = { dialog = PlanDialog.ConfirmDeleteGroup(group) },
-                    onTogglePaid = { item -> mutate { api.setPlanItemPaid(item.id, !item.paid) } },
+                    onTogglePaid = { item ->
+                        val novoPago = !item.paid
+                        optimistic(
+                            atualiza = { itens = itens.map { if (it.id == item.id) it.copy(paid = novoPago) else it } },
+                            grava = { api.setPlanItemPaid(item.id, novoPago) },
+                        )
+                    },
                     onSaveActual = { item, value ->
-                        mutate {
-                            api.updatePlanItem(item.id, item.groupId, item.name, item.type, item.planned, value)
-                        }
+                        optimistic(
+                            atualiza = { itens = itens.map { if (it.id == item.id) it.copy(actual = value) else it } },
+                            grava = {
+                                api.updatePlanItem(item.id, item.groupId, item.name, item.type, item.planned, value)
+                            },
+                        )
                     },
                     onEditItem = { item -> dialog = PlanDialog.EditItem(item) },
                     onDeleteItem = { item -> dialog = PlanDialog.ConfirmDeleteItem(item) },
