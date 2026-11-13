@@ -1,6 +1,11 @@
 package com.muvo.app.ui
 
 import com.muvo.app.ui.icons.Lucide
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Arrangement
@@ -55,9 +60,117 @@ import kotlinx.coroutines.withContext
 
 private fun rotuloPerfil(p: String): String = p.replaceFirstChar { it.titlecase() }
 
-/** Aba Mais: conta, assinatura, perfil de investidor, senha, WhatsApp e sair. */
+/**
+ * Aba Mais, igual à folha "Todas as páginas" do PWA: as páginas agrupadas em grade de 2 colunas.
+ * Configurações abre a conta (perfil, WhatsApp, senha e sair), como a página /configuracoes do site.
+ */
 @Composable
-fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: () -> Unit, onOpenParcelamentos: () -> Unit, onOpenAvisos: () -> Unit) {
+fun MoreScreen(
+    api: MuvoApi,
+    name: String,
+    onLogout: () -> Unit,
+    onAbrirAba: (Tab) -> Unit,
+    onOpenVideos: () -> Unit,
+    onOpenParcelamentos: () -> Unit,
+    onOpenAvisos: () -> Unit,
+) {
+    var emConfiguracoes by remember { mutableStateOf(false) }
+    if (emConfiguracoes) {
+        ConfiguracoesScreen(api = api, name = name, onLogout = onLogout, onVoltar = { emConfiguracoes = false })
+        return
+    }
+
+    val grupos = listOf(
+        GrupoPaginas("INÍCIO", listOf(Pagina("Dashboard", Lucide.Home) { onAbrirAba(Tab.Inicio) })),
+        GrupoPaginas(
+            "FINANÇAS",
+            listOf(
+                Pagina("Planejamento", Lucide.CalendarDays) { onAbrirAba(Tab.Plano) },
+                Pagina("Parcelamentos", Lucide.Receipt, onOpenParcelamentos),
+                Pagina("Relatórios", Lucide.LineChart, null),
+            ),
+        ),
+        GrupoPaginas(
+            "INVESTIMENTOS",
+            listOf(
+                Pagina("Investir", Lucide.TrendingUp) { onAbrirAba(Tab.Investir) },
+                Pagina("Metas", Lucide.Target) { onAbrirAba(Tab.Metas) },
+                Pagina("Proventos", Lucide.CalendarCheck, null),
+                Pagina("Imposto de Renda", Lucide.Landmark, null),
+            ),
+        ),
+        GrupoPaginas(
+            "APRENDA E SIMULE",
+            listOf(
+                Pagina("Vídeos", Lucide.PlayCircle, onOpenVideos),
+                Pagina("Simular", Lucide.Calculator) { onAbrirAba(Tab.Investir) },
+            ),
+        ),
+        GrupoPaginas(
+            "SISTEMA",
+            listOf(
+                Pagina("Avisos", Lucide.Bell, onOpenAvisos),
+                Pagina("Configurações", Lucide.SlidersHorizontal) { emConfiguracoes = true },
+            ),
+        ),
+    )
+
+    LazyColumn(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { Text("Todas as páginas", style = SiteHeading) }
+        grupos.forEach { grupo ->
+            item(key = "titulo-${grupo.titulo}") {
+                Text(grupo.titulo, style = SiteGroupTitle, color = SITE_MUTED)
+            }
+            items(grupo.paginas.chunked(2), key = { linha -> linha.joinToString("|") { it.rotulo } }) { linha ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    linha.forEach { pagina -> CelulaPagina(pagina, Modifier.weight(1f)) }
+                    if (linha.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private class Pagina(val rotulo: String, val icone: ImageVector, val acao: (() -> Unit)?)
+
+private class GrupoPaginas(val titulo: String, val paginas: List<Pagina>)
+
+/** Célula da grade, como o botão do PWA: borda fina, ícone e nome. Sem tela no app, mostra "Em breve". */
+@Composable
+private fun CelulaPagina(pagina: Pagina, modifier: Modifier = Modifier) {
+    val forma = RoundedCornerShape(12.dp)
+    val disponivel = pagina.acao != null
+    Row(
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .clip(forma)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .then(pagina.acao?.let { acao -> Modifier.clickable(onClick = acao) } ?: Modifier)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            pagina.icone,
+            contentDescription = null,
+            tint = if (disponivel) SITE_FOREGROUND.copy(alpha = 0.8f) else SITE_MUTED,
+            modifier = Modifier.size(16.dp),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(pagina.rotulo, style = SiteSub, fontWeight = FontWeight.SemiBold, color = if (disponivel) SITE_FOREGROUND else SITE_MUTED, maxLines = 1)
+            if (!disponivel) Text("Em breve", style = SiteTiny, color = SITE_MUTED)
+        }
+    }
+}
+
+/** Configurações: conta, assinatura, perfil de investidor, WhatsApp, senha e sair. */
+@Composable
+private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onVoltar: () -> Unit) {
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<AccountInfo?>(null) }
     var profile by remember { mutableStateOf<String?>(null) }
@@ -86,7 +199,17 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
         contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item { Text("Mais", style = SiteHeading) }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onVoltar).heightIn(min = 44.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Lucide.ArrowLeft, contentDescription = "Voltar", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+                Text("Todas as páginas", style = SiteSub, color = SITE_MUTED)
+            }
+        }
+        item { Text("Configurações", style = SiteHeading) }
 
         message?.let { text ->
             item { Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -164,15 +287,6 @@ fun MoreScreen(api: MuvoApi, name: String, onLogout: () -> Unit, onOpenVideos: (
 
         item {
             SiteRow("Trocar senha", Lucide.Pencil) { changingPassword = true }
-        }
-        item {
-            SiteRow("Vídeos", Lucide.PlayCircle, onClick = onOpenVideos)
-        }
-        item {
-            SiteRow("Parcelamentos", Lucide.Receipt, onClick = onOpenParcelamentos)
-        }
-        item {
-            SiteRow("Avisos", Lucide.Bell, onClick = onOpenAvisos)
         }
         item {
             SiteRow("Sair", Lucide.LogOut, color = SITE_DESTRUCTIVE, onClick = onLogout)

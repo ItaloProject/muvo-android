@@ -142,7 +142,15 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
             }
             when (tab) {
                 Tab.Videos -> VideosScreen()
-                Tab.Mais -> MoreScreen(api, name, onLogout, onOpenVideos = { tab = Tab.Videos }, onOpenParcelamentos = { parcelamentosOpen = true }, onOpenAvisos = { avisosOpen = true })
+                Tab.Mais -> MoreScreen(
+                    api = api,
+                    name = name,
+                    onLogout = onLogout,
+                    onAbrirAba = { tab = it },
+                    onOpenVideos = { tab = Tab.Videos },
+                    onOpenParcelamentos = { parcelamentosOpen = true },
+                    onOpenAvisos = { avisosOpen = true },
+                )
                 else -> Unit
             }
         }
