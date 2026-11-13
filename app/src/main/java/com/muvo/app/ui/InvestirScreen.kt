@@ -79,6 +79,7 @@ import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.goalAnalysis
+import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.updateAccountBalance
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.stockTrades
@@ -411,6 +412,14 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             item {
                 val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
                 LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
+            }
+
+            item {
+                val ativosVisao = netQuantity(trades).filterValues { it > 0.0001 }.size
+                LiveVisaoGeral(
+                    caixinhas = calcularCaixinhas(view, accounts, investments, ativosVisao),
+                    rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
+                )
             }
 
             // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
