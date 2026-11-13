@@ -595,8 +595,7 @@ private fun LazyListScope.GroupCardItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                .background(SITE_CARD_BG)
+                .background(SITE_CARD_BG, RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                 .bordaCartao(topo = true, base = false),
         ) {
             Row(
@@ -611,7 +610,7 @@ private fun LazyListScope.GroupCardItems(
                 Spacer(Modifier.width(6.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
+                        Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             group.name.uppercase(),
@@ -697,8 +696,7 @@ private fun LazyListScope.GroupCardItems(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(12.dp)
-                    .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
-                    .background(SITE_CARD_BG)
+                    .background(SITE_CARD_BG, RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
                     .bordaCartao(topo = false, base = true),
             )
         }
@@ -770,7 +768,7 @@ private fun ItemRow(
         IconButton(onClick = onTogglePaid) {
             CheckMark(checked = item.paid)
         }
-        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(typeColor))
+        Box(modifier = Modifier.size(6.dp).background(typeColor, CircleShape))
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -803,8 +801,7 @@ private fun ItemRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(36.dp)
-                        .clip(fieldShape)
-                        .background(Color(0x4D1F1F1F))
+                        .background(Color(0x4D1F1F1F), fieldShape)
                         .border(1.dp, Color(0x66262626), fieldShape)
                         .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.CenterEnd,
@@ -816,7 +813,7 @@ private fun ItemRow(
             },
         )
         Box(
-            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onEdit),
+            modifier = Modifier.size(44.dp).clickable(onClick = onEdit),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Lucide.Pencil, contentDescription = "Editar ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
@@ -825,7 +822,7 @@ private fun ItemRow(
             Spacer(Modifier.width(44.dp))
         } else {
             Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onDelete),
+                modifier = Modifier.size(44.dp).clickable(onClick = onDelete),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Lucide.Trash2, contentDescription = "Excluir ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))

@@ -191,8 +191,7 @@ fun SiteCard(modifier: Modifier = Modifier, padding: Dp = 24.dp, content: @Compo
     val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(SITE_CARD_BG)
+            .background(SITE_CARD_BG, shape)
             .border(1.dp, SITE_CARD_BORDER, shape)
             .padding(padding),
         verticalArrangement = Arrangement.spacedBy(4.dp),

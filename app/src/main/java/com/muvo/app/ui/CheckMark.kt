@@ -23,7 +23,6 @@ fun CheckMark(checked: Boolean, size: Dp = 20.dp) {
     Box(
         modifier = Modifier
             .size(size)
-            .clip(CircleShape)
             .border(2.dp, color, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
