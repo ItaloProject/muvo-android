@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,7 +111,7 @@ private val TextoSubtitulo = TextStyle(fontFamily = DmSans, fontSize = 11.sp, li
 
 /** Assistente em tela cheia. A conversa fica só enquanto o app estiver aberto. */
 @Composable
-fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: () -> Unit) {
+fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: () -> Unit, perguntaInicial: String? = null) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var lines by remember { mutableStateOf<List<ChatLine>>(emptyList()) }
@@ -137,6 +138,11 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                 busy = false
             }
         }
+    }
+
+    // Pergunta vinda de outra tela (ex.: a taxa do simulador): é enviada uma vez, ao abrir o assistente.
+    LaunchedEffect(perguntaInicial) {
+        perguntaInicial?.let { send(it) }
     }
 
     val podeEnviar = !busy && input.isNotBlank()

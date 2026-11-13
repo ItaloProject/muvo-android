@@ -95,7 +95,7 @@ private const val PRICE_BATCH = 40
 
 /** Aba Investir: resumo, carteira, contas e catálogo com cotações. */
 @Composable
-fun InvestirScreen(api: MuvoApi) {
+fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var accounts by remember { mutableStateOf<List<InvestmentAccount>>(emptyList()) }
@@ -270,7 +270,7 @@ fun InvestirScreen(api: MuvoApi) {
                 }
             } else if (secao == "simular") {
                 if (view != null) {
-                    item { LiveSimulador(view.totalInvested, cdi) }
+                    item { LiveSimulador(view.totalInvested, cdi, onPerguntarBot) }
                 } else {
                     item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
                 }

@@ -85,6 +85,8 @@ private class KeptTabs {
 fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
+    // Pergunta que abre o assistente pronta (vem do simulador); nula quando o assistente é aberto normalmente.
+    var perguntaBot by remember { mutableStateOf<String?>(null) }
     var parcelamentosOpen by remember { mutableStateOf(false) }
     var avisosOpen by remember { mutableStateOf(false) }
 
@@ -110,7 +112,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                     .clip(CircleShape)
                     .background(Color.White)
                     .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                    .clickable { botOpen = true },
+                    .clickable { perguntaBot = null; botOpen = true },
             ) {
                 Image(
                     painter = painterResource(R.drawable.muvo_bot),
@@ -133,7 +135,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                         when (t) {
                             Tab.Inicio -> HomeScreen(api, name)
                             Tab.Plano -> PlanoScreen(api)
-                            Tab.Investir -> InvestirScreen(api)
+                            Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
                             Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
                             else -> Unit
                         }
@@ -180,14 +182,15 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
 
     if (botOpen) {
         Dialog(
-            onDismissRequest = { botOpen = false },
+            onDismissRequest = { botOpen = false; perguntaBot = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
                 BotScreen(
                     api = api,
                     tela = tab.label,
-                    onClose = { botOpen = false },
+                    perguntaInicial = perguntaBot,
+                    onClose = { botOpen = false; perguntaBot = null },
                     onOpenInvestir = {
                         botOpen = false
                         tab = Tab.Investir

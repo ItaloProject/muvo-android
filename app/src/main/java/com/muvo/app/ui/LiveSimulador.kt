@@ -45,7 +45,7 @@ private data class PontoSim(val mes: Int, val valor: Double, val aportado: Doubl
  * Projeção hipotética: não altera a carteira nem o saldo.
  */
 @Composable
-fun LiveSimulador(patrimonio: Double, cdiAnual: Double) {
+fun LiveSimulador(patrimonio: Double, cdiAnual: Double, onPerguntarTaxa: ((String) -> Unit)? = null) {
     var inicialManual by remember { mutableStateOf<Double?>(null) }
     var mensal by remember { mutableDoubleStateOf(300.0) }
     var meses by remember { mutableIntStateOf(24) }
@@ -157,6 +157,14 @@ fun LiveSimulador(patrimonio: Double, cdiAnual: Double) {
                     )
                 }
             }
+        }
+
+        // Pergunta ao Muvo se a taxa está boa: abre o assistente já com a pergunta, como no site.
+        onPerguntarTaxa?.let { perguntar ->
+            OutlinedButton(
+                onClick = { perguntar("Essa taxa de ${pctCampo(taxaMensal)} ao mês está boa para investir?") },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Perguntar ao Muvo se essa taxa está boa") }
         }
 
         // Resultado: patrimônio final em destaque, retorno e os dois totais.
