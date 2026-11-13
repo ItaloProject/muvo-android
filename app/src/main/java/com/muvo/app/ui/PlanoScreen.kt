@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -204,15 +207,21 @@ fun PlanoScreen(api: MuvoApi) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             error?.let { message ->
                 item {
-                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
                 }
             }
 
             item {
+                Box(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
                 BudgetCard(
                     renda = renda,
                     gasto = gasto,
@@ -226,10 +235,11 @@ fun PlanoScreen(api: MuvoApi) {
                     incomes = incomes,
                     onOpenIncomes = { dialog = PlanDialog.Incomes },
                 )
+                }
             }
 
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
                         Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -254,7 +264,7 @@ fun PlanoScreen(api: MuvoApi) {
             }
 
             item {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "${groups.size} ${if (groups.size == 1) "GRUPO" else "GRUPOS"}",
                         style = MaterialTheme.typography.labelSmall,
@@ -278,13 +288,14 @@ fun PlanoScreen(api: MuvoApi) {
                         "Crie um grupo, como Casa ou Viagem, e adicione os itens do mês.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 12.dp),
                     )
                 }
             }
 
-            items(groups, key = { it.id }) { group ->
+            groups.forEach { group ->
                 val groupItems = itensPorGrupo[group.id].orEmpty()
-                GroupCard(
+                GroupCardItems(
                     group = group,
                     month = month,
                     groupItems = groupItems,
@@ -544,8 +555,11 @@ private fun StatTile(label: String, value: String, hint: String, accent: Color?,
     }
 }
 
-@Composable
-private fun GroupCard(
+/**
+ * Grupo do planejamento como itens da lista: cabeçalho, uma linha por item e rodapé.
+ * Assim só as linhas visíveis são montadas; antes, o grupo inteiro era montado de uma vez e a rolagem travava.
+ */
+private fun LazyListScope.GroupCardItems(
     group: PlanGroup,
     month: String,
     groupItems: List<PlanItem>,
@@ -563,10 +577,16 @@ private fun GroupCard(
     val actual = groupItems.sumOf { it.actual }
     val planned = groupItems.sumOf { it.planned }
     val done = month in group.doneMonths
-    val color = remember(group.color) { parseGroupColor(group.color) }
+    val color = parseGroupColor(group.color)
 
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Column {
+    item(key = "grupo-${group.id}-topo") {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                .background(SITE_CARD_BG)
+                .bordaCartao(topo = true, base = false),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleCollapsed).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -619,31 +639,97 @@ private fun GroupCard(
                 )
             }
 
-            if (!collapsed) {
-                if (groupItems.isEmpty()) {
-                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp)) {
+        }
+    }
+
+        if (!collapsed) {
+            if (groupItems.isEmpty()) {
+                item(key = "grupo-${group.id}-vazio") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SITE_CARD_BG)
+                            .bordaCartao(topo = false, base = false)
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp),
+                    ) {
                         EstadoVazioTracejado(
                             titulo = "Nenhum item neste grupo",
                             texto = "Toque para adicionar o primeiro item.",
                             modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onAddItem),
                         )
                     }
-                } else {
-                    Column(modifier = Modifier.padding(bottom = 8.dp)) {
-                        groupItems.forEach { item ->
-                            ItemRow(
-                                item = item,
-                                onTogglePaid = { onTogglePaid(item) },
-                                onSaveActual = { value -> onSaveActual(item, value) },
-                                onEdit = { onEditItem(item) },
-                                onDelete = { onDeleteItem(item) },
-                            )
-                        }
+                }
+            } else {
+                items(groupItems, key = { "item-${it.id}" }) { item ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SITE_CARD_BG)
+                            .bordaCartao(topo = false, base = false),
+                    ) {
+                        ItemRow(
+                            item = item,
+                            onTogglePaid = { onTogglePaid(item) },
+                            onSaveActual = { value -> onSaveActual(item, value) },
+                            onEdit = { onEditItem(item) },
+                            onDelete = { onDeleteItem(item) },
+                        )
                     }
                 }
             }
         }
+
+        // Rodapé fecha o cartão com a borda de baixo e um pouco de respiro dentro dele.
+        item(key = "grupo-${group.id}-rodape") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                    .background(SITE_CARD_BG)
+                    .bordaCartao(topo = false, base = true),
+            )
+        }
+        // Espaço entre um grupo e o próximo.
+        item(key = "grupo-${group.id}-espaco") {
+            Spacer(Modifier.fillMaxWidth().height(12.dp))
+        }
+}
+
+/**
+ * Borda de um pedaço do cartão do grupo. Topo, meio e base desenham cada um o seu trecho,
+ * e juntos formam o mesmo cartão com cantos arredondados que o site usa.
+ */
+private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawBehind {
+    val r = 10.dp.toPx()
+    val w = size.width
+    val h = size.height
+    val caminho = Path()
+    when {
+        topo -> {
+            caminho.moveTo(0f, h)
+            caminho.lineTo(0f, r)
+            caminho.arcTo(Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+            caminho.lineTo(w - r, 0f)
+            caminho.arcTo(Rect(w - 2 * r, 0f, w, 2 * r), 270f, 90f, false)
+            caminho.lineTo(w, h)
+        }
+        base -> {
+            caminho.moveTo(0f, 0f)
+            caminho.lineTo(0f, h - r)
+            caminho.arcTo(Rect(0f, h - 2 * r, 2 * r, h), 180f, -90f, false)
+            caminho.lineTo(w - r, h)
+            caminho.arcTo(Rect(w - 2 * r, h - 2 * r, w, h), 90f, -90f, false)
+            caminho.lineTo(w, 0f)
+        }
+        else -> {
+            caminho.moveTo(0f, 0f)
+            caminho.lineTo(0f, h)
+            caminho.moveTo(w, 0f)
+            caminho.lineTo(w, h)
+        }
     }
+    drawPath(caminho, SITE_CARD_BORDER, style = Stroke(width = 1.dp.toPx()))
 }
 
 @Composable
