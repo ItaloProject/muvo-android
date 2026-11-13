@@ -87,3 +87,62 @@ fun LiveVisaoGeral(caixinhas: Caixinhas, rendaMensal: Double, onAbrirCarteira: (
         }
     }
 }
+
+private val FORMATO_VENCIMENTO = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
+/**
+ * Vencimentos das aplicações com data (títulos e CDBs): o que vence nos próximos 12 meses e os próximos
+ * cinco, com a data, os dias que faltam e o saldo. Turbo não tem vencimento, então não entra.
+ */
+@Composable
+fun LiveVencimentos(accounts: List<com.muvo.app.data.InvestmentAccount>, investments: List<com.muvo.app.data.Investment>) {
+    val hoje = java.time.LocalDate.now()
+    val itens = accounts
+        .filter { !it.isTurbo }
+        .mapNotNull { conta ->
+            val data = conta.maturity?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
+            data?.let { conta to it }
+        }
+        .sortedBy { it.second }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("VENCIMENTOS", style = SiteLabel, color = SITE_MUTED)
+        if (itens.isEmpty()) {
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Text("Nenhuma aplicação com vencimento cadastrado.", style = SiteSub, color = SITE_MUTED)
+                Text("Quando um título tiver data de vencimento, ele aparece aqui.", style = SiteMicro, color = SITE_MUTED)
+            }
+        } else {
+            val limite = hoje.plusMonths(12)
+            val proximos12 = itens.filter { !it.second.isBefore(hoje) && !it.second.isAfter(limite) }
+            val totalProximos = proximos12.sumOf { com.muvo.app.data.accountBalance(investments, it.first.id) }
+            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                Text("Vence nos próximos 12 meses", style = SiteSub, color = SITE_MUTED)
+                Text(moeda(totalProximos), style = SiteStat)
+                Text(
+                    if (proximos12.isEmpty()) "Nenhum vencimento nos próximos 12 meses."
+                    else "${proximos12.size} ${if (proximos12.size == 1) "aplicação" else "aplicações"}",
+                    style = SiteMicro,
+                    color = SITE_MUTED,
+                )
+            }
+            itens.take(5).forEach { (conta, data) ->
+                val dias = java.time.temporal.ChronoUnit.DAYS.between(hoje, data)
+                val prazo = when {
+                    dias < 0 -> "Vencido em ${data.format(FORMATO_VENCIMENTO)}"
+                    dias == 0L -> "Vence hoje"
+                    else -> "Vence em ${data.format(FORMATO_VENCIMENTO)} · faltam $dias ${if (dias == 1L) "dia" else "dias"}"
+                }
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(conta.name, style = SiteBodyStrong, maxLines = 1)
+                            Text(prazo, style = SiteMicro, color = SITE_MUTED)
+                        }
+                        Text(moeda(com.muvo.app.data.accountBalance(investments, conta.id)), style = SiteBodyStrong)
+                    }
+                }
+            }
+        }
+    }
+}

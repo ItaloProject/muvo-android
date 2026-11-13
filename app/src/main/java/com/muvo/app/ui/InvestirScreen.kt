@@ -422,6 +422,8 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 )
             }
 
+            item { LiveVencimentos(accounts, investments) }
+
             // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
             if (tab == 0) {
                 val ativosRaiz = netQuantity(trades).filterValues { it > 0.0001 }.size

@@ -11,6 +11,10 @@ data class InvestmentAccount(
     val currentBalance: Double,
     val isTurbo: Boolean,
     val cdiPercent: Double?,
+    /** Vencimento do título (aaaa-mm-dd), quando a aplicação tem data. Turbo e caixinhas sem data ficam null. */
+    val maturity: String? = null,
+    val rateIndex: String? = null,
+    val rateValue: Double? = null,
 )
 
 /** Aplicação, resgate ou rendimento lançado numa conta. */
@@ -52,6 +56,9 @@ fun MuvoApi.investmentAccounts(): List<InvestmentAccount> = request("GET", "/api
             currentBalance = a.optDouble("current_balance", 0.0),
             isTurbo = a.optBoolean("is_turbo", false),
             cdiPercent = if (a.isNull("cdi_percent")) null else a.optDouble("cdi_percent"),
+            maturity = if (a.isNull("maturity")) null else a.optString("maturity").ifBlank { null },
+            rateIndex = if (a.isNull("rate_index")) null else a.optString("rate_index").ifBlank { null },
+            rateValue = if (a.isNull("rate_value")) null else a.optDouble("rate_value"),
         )
     }
 
