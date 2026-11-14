@@ -384,7 +384,13 @@ fun PlanoScreen(api: MuvoApi) {
             confirmLabel = "Excluir",
             onConfirm = {
                 dialog = null
-                mutate { api.deletePlanGroup(d.group.id) }
+                optimistic(
+                    atualiza = {
+                        groups = groups.filter { it.id != d.group.id }
+                        itens = itens.filter { it.groupId != d.group.id }
+                    },
+                    grava = { api.deletePlanGroup(d.group.id) },
+                )
             },
             onDismiss = { dialog = null },
         )
@@ -416,7 +422,10 @@ fun PlanoScreen(api: MuvoApi) {
             confirmLabel = "Excluir",
             onConfirm = {
                 dialog = null
-                mutate { api.deletePlanItem(d.item.id) }
+                optimistic(
+                    atualiza = { itens = itens.filter { it.id != d.item.id } },
+                    grava = { api.deletePlanItem(d.item.id) },
+                )
             },
             onDismiss = { dialog = null },
         )
@@ -426,7 +435,12 @@ fun PlanoScreen(api: MuvoApi) {
             onAdd = { description, amount ->
                 mutate { api.addPlanIncome(month, description, amount) }
             },
-            onDelete = { income -> mutate { api.deletePlanIncome(income.id) } },
+            onDelete = { income ->
+                optimistic(
+                    atualiza = { incomes = incomes.filter { it.id != income.id } },
+                    grava = { api.deletePlanIncome(income.id) },
+                )
+            },
             onCopyPrevious = {
                 mutate { api.copyPlanIncomes(month, YearMonth.parse(month).minusMonths(1).toString()) }
             },
