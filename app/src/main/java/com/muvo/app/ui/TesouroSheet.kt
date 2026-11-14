@@ -75,7 +75,7 @@ fun TesouroSheet(onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Uni
 
     val atual = taxas
     val data = atual?.date
-    SiteSheet(
+    PaginaInvestir(
         titulo = "Tesouro Direto",
         descricao = if (data != null) {
             "Taxas de compra de $data, publicadas pelo Tesouro Nacional. Só informação, não é recomendação."

@@ -65,7 +65,7 @@ fun AplicarTituloSheet(
         instituicao.isNotBlank() &&
         dataIso != null && !vencimentoInvalido
 
-    SiteSheet(
+    PaginaInvestir(
         titulo = titulo.nome,
         descricao = "Registra a aplicação na sua carteira. Faça a compra no banco ou no Tesouro Direto e registre o valor aqui.",
         onDismiss = onDismiss,

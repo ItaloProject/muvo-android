@@ -159,7 +159,7 @@ fun HubInvestir(
     onTesouro: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    SiteSheet(titulo = "Investir", onDismiss = onDismiss) {
+    PaginaInvestir(titulo = "Investir", onDismiss = onDismiss) {
         val forma = RoundedCornerShape(8.dp)
         Row(
             modifier = Modifier
@@ -212,7 +212,7 @@ fun HubInvestir(
 @Composable
 fun RendaFixaSheet(grupo: String, onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Unit) {
     val titulos = RENDA_FIXA_CDB_LCI_LCA.filter { it.grupo == grupo }
-    SiteSheet(
+    PaginaInvestir(
         titulo = grupo,
         descricao = "Taxas de referência de $RENDA_FIXA_REFERENCIA. A taxa de hoje pode ser outra: confira no banco antes de aplicar.",
         onDismiss = onDismiss,
