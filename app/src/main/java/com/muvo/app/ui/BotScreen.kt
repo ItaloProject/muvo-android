@@ -314,7 +314,7 @@ private fun AvatarBot(tamanho: Dp, anel: Boolean = false, modifier: Modifier = M
     ) {
         Image(
             painter = painterResource(R.drawable.muvo_bot),
-            contentDescription = null,
+            contentDescription = "Muvo",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
@@ -394,7 +394,7 @@ private fun ItemLista(marcador: String, conteudo: String) {
 private fun ChipBot(rotulo: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(BRANCO_6)
             .border(1.dp, BRANCO_15, CircleShape)

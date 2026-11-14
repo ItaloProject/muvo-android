@@ -340,7 +340,7 @@ private fun BuscaVideos(query: String, onQuery: (String) -> Unit) {
         )
         if (query.isNotEmpty()) {
             Box(
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).clickable { onQuery("") },
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).clickable { onQuery("") },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Lucide.X, contentDescription = "Limpar pesquisa", tint = SITE_MUTED, modifier = Modifier.size(16.dp))

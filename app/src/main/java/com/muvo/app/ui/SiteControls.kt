@@ -144,7 +144,7 @@ private fun SiteChipBase(
     val forma = CircleShape
     Row(
         modifier = modifier
-            .heightIn(min = 32.dp)
+            .heightIn(min = 44.dp)
             .background(if (selected) SITE_FOREGROUND else Color.Transparent, forma)
             .border(1.dp, if (selected) SITE_FOREGROUND else SITE_CARD_BORDER, forma)
             .clickable(enabled = enabled, onClick = onClick)

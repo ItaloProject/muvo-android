@@ -96,7 +96,7 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
             )
             Text(
                 "GESTÃO FINANCEIRA INTELIGENTE",
-                style = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp),
+                style = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.2.sp),
                 color = SITE_MUTED,
                 modifier = Modifier.padding(top = 12.dp),
             )

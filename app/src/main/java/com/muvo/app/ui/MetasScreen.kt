@@ -431,7 +431,7 @@ private fun MetaHero(
                             val sel = showNominal == nominal
                             Box(
                                 modifier = Modifier
-                                    .heightIn(min = 32.dp)
+                                    .heightIn(min = 44.dp)
                                     .clip(CircleShape)
                                     .background(if (sel) SITE_FOREGROUND else Color.Transparent)
                                     .clickable { onToggle(nominal) }
@@ -447,7 +447,7 @@ private fun MetaHero(
                 }
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 32.dp)
+                        .heightIn(min = 44.dp)
                         .clip(CircleShape)
                         .border(1.dp, SITE_CARD_BORDER, CircleShape)
                         .clickable(onClick = onExplain)
@@ -630,7 +630,7 @@ private fun InsightCard(ins: PlanInsight, onIrInvestir: () -> Unit) {
                 .background(cor)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         ) {
-            Text(rotulo, fontSize = 10.sp, fontWeight = FontWeight.Black, color = SITE_BACKGROUND)
+            Text(rotulo, fontSize = 11.sp, fontWeight = FontWeight.Black, color = SITE_BACKGROUND)
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -777,7 +777,7 @@ private fun CartaoFonte(f: FonteRenda) {
             Text(f.tipo.uppercase(), style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
             Text(
                 if (registrado) "Registrado" else "Estimado",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (registrado) SITE_GREEN_400 else SITE_MUTED,
                 modifier = Modifier

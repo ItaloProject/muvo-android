@@ -854,12 +854,18 @@ private fun GroupDialog(
                     GROUP_COLORS.forEach { hex ->
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(parseGroupColor(hex))
-                                .then(if (hex == color) Modifier.border(2.dp, Color.White, CircleShape) else Modifier)
+                                .size(44.dp)
                                 .clickable { color = hex },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(parseGroupColor(hex))
+                                    .then(if (hex == color) Modifier.border(2.dp, Color.White, CircleShape) else Modifier),
+                            )
+                        }
                     }
                 }
             }

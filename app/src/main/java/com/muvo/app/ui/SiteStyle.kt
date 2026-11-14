@@ -54,9 +54,9 @@ val SiteValue = TextStyle(fontFamily = DmSans, fontSize = 24.sp, lineHeight = 32
 val SiteSub = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
 
 // Planejamento do site: rótulos `text-[10px] font-bold uppercase tracking-[0.18em]`, números `font-display font-black`.
-val SiteLabel = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+val SiteLabel = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
 val SiteGroupTitle = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 1.98.sp)
-val SiteTiny = TextStyle(fontFamily = DmSans, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
+val SiteTiny = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Normal)
 val SiteMicro = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal, fontFeatureSettings = "tnum")
 // CardTitle do site: text-2xl font-semibold leading-none tracking-tight.
 val SiteCardTitle = TextStyle(fontFamily = DmSans, fontSize = 24.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.6).sp)
@@ -105,7 +105,7 @@ fun SitePillButton(label: String, onClick: () -> Unit, modifier: Modifier = Modi
             .clip(CircleShape)
             .border(1.dp, SITE_CARD_BORDER, CircleShape)
             .clickable(enabled = enabled, onClick = onClick)
-            .heightIn(min = 32.dp)
+            .heightIn(min = 44.dp)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -133,7 +133,7 @@ fun SiteSegmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
                     .clip(CircleShape)
                     .background(if (ativo) SITE_FOREGROUND else Color.Transparent)
                     .clickable(enabled = enabled[i]) { onSelect(i) }
-                    .heightIn(min = 28.dp)
+                    .heightIn(min = 44.dp)
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
