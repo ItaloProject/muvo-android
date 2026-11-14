@@ -989,7 +989,13 @@ private fun CatalogRow(entry: CatalogEntry, price: Double?, onComprar: () -> Uni
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(entry.name + if (entry.group.isNotBlank()) " · ${entry.group}" else "", style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+                Text(
+                    entry.name + if (entry.group.isNotBlank()) " · ${entry.group}" else "",
+                    style = SiteMicro,
+                    color = SITE_MUTED,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (price == null) {
                 Text("Sem cotação", style = SiteMicro, color = SITE_MUTED)
