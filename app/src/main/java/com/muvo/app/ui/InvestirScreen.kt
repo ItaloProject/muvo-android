@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.CircularProgressIndicator
@@ -212,8 +213,13 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var alturaListaPx by remember { mutableIntStateOf(0) }
     var alturaCabecalhoPx by remember { mutableIntStateOf(0) }
 
+    // Cada aba começa do topo: sem isso a rolagem da Carteira continua valendo nas ações, FIIs, ETFs e BDRs.
+    val listaEstado = rememberLazyListState()
+    LaunchedEffect(tab, secao, caixinha) { listaEstado.scrollToItem(0) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
+            state = listaEstado,
             modifier = Modifier.fillMaxSize().onSizeChanged { alturaListaPx = it.height },
             contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -429,20 +435,23 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     }
                 }
             } else {
-            item {
-                val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
-                LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
-            }
+            // Resumo da Carteira só na aba Carteira: Ações, FIIs, ETFs, BDRs, contas e movimentações abrem como página própria.
+            if (tab == 0) {
+                item {
+                    val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
+                    LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
+                }
 
-            item {
-                val ativosVisao = netQuantity(trades).filterValues { it > 0.0001 }.size
-                LiveVisaoGeral(
-                    caixinhas = calcularCaixinhas(view, accounts, investments, ativosVisao),
-                    rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
-                )
-            }
+                item {
+                    val ativosVisao = netQuantity(trades).filterValues { it > 0.0001 }.size
+                    LiveVisaoGeral(
+                        caixinhas = calcularCaixinhas(view, accounts, investments, ativosVisao),
+                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
+                    )
+                }
 
-            item { LiveVencimentos(accounts, investments) }
+                item { LiveVencimentos(accounts, investments) }
+            }
 
             // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
             if (tab == 0) {
