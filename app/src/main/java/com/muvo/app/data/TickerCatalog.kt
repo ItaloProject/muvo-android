@@ -304,7 +304,7 @@ val BDR_GROUPS: List<String> = listOf("Tecnologia", "Consumo e varejo", "Outros 
 val BDR_CATALOG: List<CatalogEntry> = listOf(
     CatalogEntry("AAPL34", "Apple", "Tecnologia", true),
     CatalogEntry("MSFT34", "Microsoft", "Tecnologia", true),
-    CatalogEntry("GOOGL34", "Alphabet (Google)", "Tecnologia", true),
+    CatalogEntry("GOGL34", "Alphabet (Google) classe A", "Tecnologia", true),
     CatalogEntry("NVDC34", "NVIDIA", "Tecnologia", false),
     CatalogEntry("AMZO34", "Amazon", "Consumo e varejo", true),
     CatalogEntry("MELI34", "MercadoLibre", "Consumo e varejo", false),
