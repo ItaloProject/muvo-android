@@ -82,6 +82,8 @@ import com.muvo.app.data.investments
 import com.muvo.app.data.marketCdi
 import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
+import com.muvo.app.data.ResultadoConta
+import com.muvo.app.data.resultadoConta
 import com.muvo.app.data.goalAnalysis
 import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.updateAccountBalance
@@ -363,7 +365,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     }
                     items(contas, key = { it.id }) { conta ->
                         Box(modifier = Modifier.clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
-                            AccountRow(conta, accountBalance(investments, conta.id))
+                            AccountRow(conta, accountBalance(investments, conta.id), resultadoConta(investments, conta.id))
                         }
                     }
                 } else if (grupo == "investimentos") {
@@ -403,7 +405,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         items(contas, key = { it.id }) { conta ->
                             val saldo = if (conta.isTurbo) conta.currentBalance else accountBalance(investments, conta.id)
                             Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { contaOpcoes = conta; dialog = "opcoes_conta" }) {
-                                AccountRow(conta, saldo)
+                                AccountRow(conta, saldo, if (conta.isTurbo) null else resultadoConta(investments, conta.id))
                             }
                         }
                         item {
@@ -487,7 +489,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     }
                     items(accounts, key = { it.id }) { account ->
                         val balance = if (account.isTurbo) account.currentBalance else accountBalance(investments, account.id)
-                        AccountRow(account, balance)
+                        AccountRow(account, balance, if (account.isTurbo) null else resultadoConta(investments, account.id))
                     }
                 }
                 3 -> {
@@ -913,7 +915,7 @@ private fun PositionRow(ticker: String, quantity: Double, price: Double?, onOpen
 }
 
 @Composable
-private fun AccountRow(account: InvestmentAccount, balance: Double) {
+private fun AccountRow(account: InvestmentAccount, balance: Double, resultado: ResultadoConta? = null) {
     SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
         Row(
             modifier = Modifier.heightIn(min = 56.dp).padding(14.dp),
@@ -929,6 +931,25 @@ private fun AccountRow(account: InvestmentAccount, balance: Double) {
                 }
                 if (sub.isNotBlank()) {
                     Text(sub, style = SiteMicro, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // Como o Nubank: valor aplicado e valorização da aplicação, com o percentual.
+                if (resultado != null && resultado.aplicado > 0) {
+                    val pct = resultado.percentual?.let { String.format(java.util.Locale("pt", "BR"), "%.2f", it) } ?: "0,00"
+                    val sinal = if (resultado.valorizacao >= 0) "+" else ""
+                    Text(
+                        "Aplicado ${moeda(resultado.aplicado)}",
+                        style = SiteMicro,
+                        color = SITE_MUTED,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "Valorização $sinal${moeda(resultado.valorizacao)} ($pct%)",
+                        style = SiteMicro,
+                        color = if (resultado.valorizacao >= 0) SITE_GREEN_400 else SITE_DESTRUCTIVE,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             Text(moeda(balance), style = SiteBodyStrong)

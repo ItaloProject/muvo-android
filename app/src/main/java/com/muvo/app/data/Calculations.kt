@@ -249,3 +249,17 @@ fun patrimony(
         passive = passiveIncome(accounts, investments, trades, cdiAnual),
     )
 }
+
+/** Resultado de uma conta: o que foi aplicado (depósitos menos retiradas) e o quanto ela valorizou (rendimentos). */
+data class ResultadoConta(val aplicado: Double, val valorizacao: Double) {
+    /** Valorização em % sobre o aplicado; null quando nada foi aplicado. */
+    val percentual: Double? get() = if (aplicado > 0) valorizacao / aplicado * 100 else null
+}
+
+fun resultadoConta(investments: List<Investment>, accountId: String): ResultadoConta {
+    val lancamentos = investments.filter { it.accountId == accountId }
+    val aplicado = lancamentos.filter { it.type == "deposito" }.sumOf { it.amount } -
+        lancamentos.filter { it.type == "retirada" }.sumOf { it.amount }
+    val valorizacao = lancamentos.filter { it.type == "rendimento" }.sumOf { it.amount }
+    return ResultadoConta(aplicado, valorizacao)
+}
