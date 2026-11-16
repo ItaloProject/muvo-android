@@ -66,7 +66,7 @@ fun AvisosScreen(api: MuvoApi, onClose: () -> Unit) {
         }
 
         if (loading) {
-            item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 12.dp)) }
+            item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
         } else if (lista.isEmpty() && error == null) {
             item {
                 Text("Nenhum aviso agora. Tudo certo com a sua carteira.", color = SITE_MUTED)

@@ -112,7 +112,7 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
         }
 
         if (loading) {
-            item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 12.dp)) }
+            item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
         } else if (lista.isEmpty()) {
             item { Text("Nenhum parcelamento cadastrado.", color = SITE_MUTED, style = SiteSub) }
         }

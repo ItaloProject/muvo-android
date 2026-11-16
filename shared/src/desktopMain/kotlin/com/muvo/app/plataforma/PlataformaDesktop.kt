@@ -38,3 +38,7 @@ actual fun mostrarAviso(texto: String) {
 }
 
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.IO
+
+actual fun registrarLog(mensagem: String) {
+    println(mensagem)
+}

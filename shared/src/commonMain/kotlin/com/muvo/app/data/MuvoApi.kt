@@ -7,6 +7,7 @@ import com.muvo.app.plataforma.DispatcherIO
 import com.muvo.app.json.JSONArray
 import com.muvo.app.json.JSONObject
 import com.muvo.app.plataforma.Armazenamento
+import com.muvo.app.plataforma.registrarLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -27,6 +28,9 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private val CACHE_TTL = 60.seconds
+
+/** Liga um log com o tempo de cada chamada (aparece no Logcat como System.out e no console do desktop). */
+private const val LOG_REDE = false
 
 /** Mesmo servidor do site: o app usa as rotas /api que já existem. */
 const val BASE_URL = "https://ibank-rho.vercel.app"
@@ -175,6 +179,7 @@ class MuvoApi(private val armazenamento: Armazenamento) {
     }
 
     private fun send(method: String, path: String, body: JSONObject?, readTimeoutSeconds: Long?): String = runBlocking {
+        val inicio = TimeSource.Monotonic.markNow()
         val token = session ?: throw IllegalStateException("Não autenticado")
         val needsBody = method == "POST" || method == "PUT" || method == "PATCH"
         val response = http.request("$BASE_URL$path") {
@@ -189,6 +194,7 @@ class MuvoApi(private val armazenamento: Armazenamento) {
             }
         }
         val text = response.bodyAsText()
+        if (LOG_REDE) registrarLog("MUVO_REDE $method $path ${inicio.elapsedNow().inWholeMilliseconds}ms ${response.status.value} ${text.length}b")
         if (response.status.value == 401) {
             session = null
             throw IllegalStateException("Sessão expirada. Entre novamente.")

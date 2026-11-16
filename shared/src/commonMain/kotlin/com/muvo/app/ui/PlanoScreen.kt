@@ -202,7 +202,7 @@ fun PlanoScreen(api: MuvoApi) {
 
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+                CarregandoRato()
             }
             return@Column
         }

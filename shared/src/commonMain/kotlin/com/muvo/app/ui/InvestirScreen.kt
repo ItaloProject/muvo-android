@@ -295,18 +295,18 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         }
                     }
                 } else {
-                    item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+                    item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
                 }
             } else if (secao == "simular") {
                 if (view != null) {
                     item { LiveSimulador(view.totalInvested, cdi, onPerguntarBot) }
                 } else {
-                    item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+                    item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
                 }
             } else if (secao != "investimentos") {
                 item { LiveEmBreve("Simulador") }
             } else if (view == null) {
-                item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+                item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
             } else if (caixinha != null) {
                 val grupo: String = caixinha ?: "investimentos"
                 val ativosCx = netQuantity(trades).filterValues { it > 0.0001 }.size

@@ -4,7 +4,7 @@ import com.muvo.app.plataforma.DispatcherIO
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
+import com.muvo.app.ui.CarregandoRato
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +62,7 @@ fun MuvoApp(api: MuvoApi) {
 
     when (val current = screen) {
         Screen.Checking -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            CarregandoRato()
         }
         Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
         is Screen.Home -> AppShell(api, current.name) {

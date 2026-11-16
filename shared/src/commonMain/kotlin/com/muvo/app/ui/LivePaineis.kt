@@ -127,7 +127,7 @@ private fun CartaoSite(conteudo: @Composable () -> Unit) {
 @Composable
 private fun PlaceholderCarregando() {
     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        CarregandoRato(tamanho = 80.dp, comBarra = false)
     }
 }
 

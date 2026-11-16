@@ -24,3 +24,6 @@ expect fun mostrarAviso(texto: String)
 
 /** Onde rodam as chamadas de rede (bloqueantes) e outras tarefas pesadas, fora da thread principal. */
 expect val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher
+
+/** Escreve uma linha no log do sistema (Logcat no Android, console no iOS e no desktop). */
+expect fun registrarLog(mensagem: String)

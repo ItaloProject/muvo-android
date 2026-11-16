@@ -225,7 +225,7 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
                     Text("CONTA", style = SiteLabel, color = SITE_MUTED)
                     Text((info?.name ?: name).ifBlank { "investidor" }, style = SiteStat)
                     if (loading) {
-                        CircularProgressIndicator(modifier = Modifier.padding(vertical = 4.dp))
+                        CarregandoRato(tamanho = 56.dp, comBarra = false)
                     } else {
                         val assinatura = when {
                             info?.subscriptionActive == true && formatData(info?.paidUntil).isNotEmpty() -> "Assinatura ativa até ${formatData(info?.paidUntil)}"

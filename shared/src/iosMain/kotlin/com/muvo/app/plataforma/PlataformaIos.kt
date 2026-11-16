@@ -78,3 +78,7 @@ actual fun mostrarAviso(texto: String) {
 
 // No iOS não há um pool separado para I/O; as chamadas de rede bloqueantes rodam no pool padrão.
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.Default
+
+actual fun registrarLog(mensagem: String) {
+    platform.Foundation.NSLog("%s", mensagem)
+}

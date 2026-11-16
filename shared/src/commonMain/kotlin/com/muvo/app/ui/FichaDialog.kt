@@ -136,7 +136,7 @@ fun FichaDialog(
             }
 
             if (loading) {
-                item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp)) }
+                item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), tamanho = 96.dp) }
             } else {
                 fii?.let { f ->
                     item {

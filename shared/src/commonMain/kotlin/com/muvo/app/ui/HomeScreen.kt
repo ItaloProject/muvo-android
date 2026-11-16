@@ -172,7 +172,7 @@ fun HomeScreen(api: MuvoApi, name: String) {
         }
 
         if (d == null) {
-            CircularProgressIndicator(modifier = Modifier.padding(vertical = 24.dp))
+            CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
         } else {
             KpiStack(d)
             RendaPassivaCard(d.patrimonio)

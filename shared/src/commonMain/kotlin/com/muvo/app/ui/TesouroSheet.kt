@@ -87,7 +87,7 @@ fun TesouroSheet(onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Uni
         onDismiss = onDismiss,
     ) {
         if (carregando) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
         } else if (atual == null || atual.rates.isEmpty()) {
             Text("Não consegui carregar as taxas agora.", style = SiteSub, color = SITE_MUTED)
             OutlinedButton(onClick = { tentativa++ }) { Text("Tentar de novo") }

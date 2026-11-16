@@ -50,3 +50,7 @@ actual fun mostrarAviso(texto: String) {
 }
 
 actual val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO
+
+actual fun registrarLog(mensagem: String) {
+    android.util.Log.i("Muvo", mensagem)
+}

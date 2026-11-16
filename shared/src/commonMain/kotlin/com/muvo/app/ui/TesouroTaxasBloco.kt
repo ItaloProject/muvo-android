@@ -67,7 +67,7 @@ fun BlocoTaxasTesouro() {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("TAXAS DO TESOURO HOJE", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
             when {
-                carregando -> CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                carregando -> CarregandoRato(tamanho = 64.dp, comBarra = false)
                 atual == null || atual.rates.isEmpty() -> {
                     Text("Não consegui carregar as taxas agora.", style = SiteSub, color = SITE_MUTED)
                     OutlinedButton(onClick = { tentativa++ }) { Text("Tentar de novo") }

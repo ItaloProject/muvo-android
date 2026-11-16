@@ -228,7 +228,7 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
         }
 
         if (loading) {
-            item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
+            item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
         } else if (a == null) {
             item {
                 Text(
