@@ -14,6 +14,8 @@ data class AccountInfo(
     val trialDaysLeft: Int = 0,
     /** Conta criada com o Google (sem senha). */
     val loginGoogle: Boolean = false,
+    /** Conta de teste que não assinou: dia (aaaa-mm-dd...) em que os dados serão apagados. */
+    val dataExclusao: String? = null,
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -30,6 +32,7 @@ fun MuvoApi.accountInfo(): AccountInfo {
         trialActive = user.optBoolean("trialActive", false),
         trialDaysLeft = user.optInt("trialDaysLeft", 0),
         loginGoogle = user.optBoolean("loginGoogle", false),
+        dataExclusao = if (user.isNull("dataExclusao")) null else user.optString("dataExclusao").ifBlank { null },
     )
 }
 

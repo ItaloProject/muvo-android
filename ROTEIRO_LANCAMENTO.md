@@ -212,3 +212,42 @@ Testado: 460 testes, `tsc`, tokens falsos, de outro app e vencidos recusados, us
 - E-mail ao final do teste (dia 2) e depois dele; sem e-mail o usuário só descobre quando o app bloqueia.
 - iOS: a Apple exige também "Entrar com a Apple" quando há login de terceiros; por isso o botão do Google não aparece no iOS ainda.
 - Abuso do teste: cada conta Google ganha um teste, mas dá para criar várias contas Google. Acompanhar os cadastros e, se preciso, limitar por aparelho ou exigir um número de telefone.
+
+## 15. Decisões tomadas (16/11/2026)
+
+| Tema | Decisão | Como ficou |
+|---|---|---|
+| Guarda dos dados de quem não assinou | **1 semana e meia** (usei **10 dias**; 1,5 semana são 10,5) | Rotina diária (`/api/cron/limpar-testes`, 03:00 de Brasília) apaga a conta e os dados 10 dias depois do fim do teste. Só pega plano `teste`, sem data de assinatura e fora da administração: quem já pagou nunca é apagado. A tela de teste acabado e a política de privacidade avisam o dia exato. Para mudar o prazo: `RETENCAO_DIAS` em `src/lib/trial.ts` |
+| Cobrança | **Teste controlado por nós; Google Play Billing só para pagar** | O teste de 72 h continua no nosso servidor. O pagamento dentro do app passa pelo Billing (ainda por fazer, ver abaixo) |
+| Conta de desenvolvedor | **Pessoal** | Exige teste fechado com **12 testadores por 14 dias seguidos** antes de pedir a produção |
+
+### Google Play Billing: o que falta construir
+
+1. No Play Console: criar o app, as **assinaturas** (ex.: `muvo_assinante` R$ 30/mês e `muvo_completo` R$ 45/mês, com o Bot), e uma conta de serviço com acesso à API de publicação.
+2. No app: Google Play Billing Library (`BillingClient`): listar o preço, abrir a compra, devolver o `purchaseToken`. O app só chama o servidor; quem decide o acesso é o servidor.
+3. No servidor: `POST /api/billing/google-play` recebe o token, **verifica na Google Play Developer API**, grava `paid_until` e `plan` (como o painel de administração faz hoje) e **confirma a compra (acknowledge)** em até 3 dias, ou o Google devolve o dinheiro.
+4. Renovações e cancelamentos chegam por **notificações do Google (RTDN, via Pub/Sub)**: um endpoint que atualiza `paid_until`. Sem isso, quem cancela continua com acesso até o fim do período e quem renova não é estendido.
+5. Vincular a compra à conta (`obfuscatedAccountId`) para uma assinatura nunca liberar outra pessoa.
+6. A cobrança pelo WhatsApp continua valendo no site/PWA. Só não pode aparecer dentro do app da Play.
+7. Teste com contas de licença do Play Console antes de abrir ao público.
+
+### Linha do tempo realista para a Play Store (conta pessoal)
+
+| Quando | O quê |
+|---|---|
+| Agora | criar a conta de desenvolvedor (taxa única de US$ 25; verificação de identidade), reunir **12 pessoas** com Gmail e um grupo do Google para convidá-las ao teste fechado |
+| Antes de subir o primeiro app | AGP e `targetSdk` 36; assinatura de release e R8; ícone, capturas de tela e textos; política e termos (feito em parte); IDs do Google Cloud |
+| Dia 0 | enviar o **.aab** ao teste fechado e convidar os 12 testadores (todos precisam aceitar e ficar inscritos) |
+| Dia 0 a 14 | os 12 ficam no teste **sem sair**; o Billing e o Google login podem ser terminados nesse período |
+| Dia 14 | pedir o acesso à produção no Play Console; a revisão leva alguns dias |
+| Depois | publicação, acompanhamento de falhas e primeiras avaliações |
+
+Total realista: **3 a 4 semanas** a partir do momento em que o primeiro .aab estiver pronto. A conta de organização (com CNPJ) elimina os 14 dias, mas exige outros documentos.
+
+### Próximos passos, em ordem
+
+1. **AGP e API 36** (bloqueia publicar).
+2. **Google Cloud** (IDs do Web e do Android) para testar o login com Google.
+3. **Play Billing**: app, endpoint de verificação e RTDN.
+4. Assinatura de release, R8, ícone e capturas.
+5. Conta do Play Console e os 12 testadores.

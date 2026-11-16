@@ -98,6 +98,7 @@ fun MuvoApp(api: MuvoApi) {
                     nome = current.name,
                     teste = conta?.plan == "teste",
                     loginGoogle = conta?.loginGoogle == true,
+                    dataExclusao = conta?.dataExclusao,
                     onSair = ::sair,
                 )
             } else {

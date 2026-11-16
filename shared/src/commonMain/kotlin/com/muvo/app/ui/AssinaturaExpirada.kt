@@ -35,6 +35,8 @@ fun AssinaturaExpiradaScreen(
     nome: String,
     teste: Boolean,
     loginGoogle: Boolean,
+    /** Quando os dados de uma conta de teste sem assinatura são apagados (aaaa-mm-dd...), se houver. */
+    dataExclusao: String? = null,
     onSair: () -> Unit,
 ) {
     var excluindo by remember { mutableStateOf(false) }
@@ -61,7 +63,8 @@ fun AssinaturaExpiradaScreen(
                 if (nome.isNotBlank()) append(", $nome")
                 append(". ")
                 append(if (teste) "Os 3 dias de teste acabaram. " else "Seu acesso expirou. ")
-                append("Seus dados continuam guardados.")
+                val dia = dataExclusao?.take(10)?.let { runCatching { com.muvo.app.tempo.LocalDate.parse(it).formatBr() }.getOrNull() }
+                append(if (teste && dia != null) "Seus dados ficam guardados até $dia; depois disso são apagados." else "Seus dados continuam guardados.")
             },
             style = SiteBody,
             color = SITE_MUTED,
