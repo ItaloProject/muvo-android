@@ -1,8 +1,6 @@
 package com.muvo.app.ui
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import com.muvo.app.plataforma.abrirLink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,17 +76,12 @@ private fun semAcento(texto: String): String =
 private fun naAba(video: Video, resumo: Boolean): Boolean =
     (durationSeconds(video.duration) <= QUICK_MAX_SECONDS) == resumo
 
-private fun abrirLink(context: Context, url: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-}
-
 /** Aba Vídeos: a mesma curadoria do site, com resumos (até 10 min), aulas completas, busca e agrupamento. */
 @Composable
 fun VideosScreen() {
     var resumo by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var agrupar by remember { mutableStateOf(Agrupar.TEMA) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listaEstado = rememberLazyListState()
 
@@ -219,8 +212,8 @@ fun VideosScreen() {
             items(grupos, key = { it.id }) { grupo ->
                 GrupoBloco(
                     grupo = grupo,
-                    onAbrirVideo = { youtubeId -> abrirLink(context, "https://www.youtube.com/watch?v=$youtubeId") },
-                    onAbrirCanal = { url -> abrirLink(context, url) },
+                    onAbrirVideo = { youtubeId -> abrirLink("https://www.youtube.com/watch?v=$youtubeId") },
+                    onAbrirCanal = { url -> abrirLink(url) },
                 )
             }
         }

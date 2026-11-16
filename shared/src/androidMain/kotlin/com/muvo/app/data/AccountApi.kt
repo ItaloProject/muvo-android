@@ -1,6 +1,6 @@
 package com.muvo.app.data
 
-import org.json.JSONObject
+import com.muvo.app.json.JSONObject
 
 /** Dados da conta e da assinatura (GET /api/auth/me). */
 data class AccountInfo(

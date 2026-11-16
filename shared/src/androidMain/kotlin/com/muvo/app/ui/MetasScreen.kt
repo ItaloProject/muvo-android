@@ -73,14 +73,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import java.time.LocalDate
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.FileProvider
+import com.muvo.app.plataforma.abrirPdf
+import com.muvo.app.plataforma.mostrarAviso
 import com.muvo.app.data.FonteRenda
 import com.muvo.app.data.fontesDeRenda
 import com.muvo.app.data.rendimentosPorMes
-import java.io.File
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Spacer
 import com.muvo.app.data.alocacaoRelevante
@@ -108,22 +105,15 @@ private val PT_BR = Locale("pt", "BR")
 @Composable
 fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     // Baixa o relatório (o mesmo PDF do site) e abre com um visualizador de PDF do aparelho.
     fun abrirRelatorio() {
         scope.launch {
             try {
                 val pdf = withContext(Dispatchers.IO) { api.downloadBytes("/api/report/pdf") }
-                val arquivo = File(context.cacheDir, "relatorio-muvo.pdf").apply { writeBytes(pdf) }
-                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
-                context.startActivity(
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "application/pdf")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
-                )
+                abrirPdf(pdf, "relatorio-muvo.pdf")
             } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "Não foi possível abrir o PDF.", Toast.LENGTH_LONG).show()
+                mostrarAviso(e.message ?: "Não foi possível abrir o PDF.")
             }
         }
     }

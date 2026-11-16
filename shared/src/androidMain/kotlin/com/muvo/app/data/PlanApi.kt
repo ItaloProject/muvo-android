@@ -1,7 +1,7 @@
 package com.muvo.app.data
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.muvo.app.json.JSONArray
+import com.muvo.app.json.JSONObject
 
 /** Grupo do planejamento. `doneMonths` são os meses em que o grupo foi marcado como feito. */
 data class PlanGroup(

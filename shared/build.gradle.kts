@@ -12,6 +12,11 @@ kotlin {
     }
 
     sourceSets {
+        commonMain.dependencies {
+            implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+            implementation("io.ktor:ktor-client-core:3.2.3")
+        }
         androidMain.dependencies {
             val composeBom = project.dependencies.platform("androidx.compose:compose-bom:2024.10.01")
             api(composeBom)
@@ -21,7 +26,7 @@ kotlin {
             api("androidx.activity:activity-compose:1.9.3")
             api("androidx.core:core-ktx:1.15.0")
             api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-            api("com.squareup.okhttp3:okhttp:4.12.0")
+            implementation("io.ktor:ktor-client-okhttp:3.2.3")
             api("io.coil-kt:coil-compose:2.7.0")
         }
     }

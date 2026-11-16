@@ -15,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.plataforma.Armazenamento
+import com.muvo.app.plataforma.PlataformaAndroid
 import com.muvo.app.ui.AppShell
 import com.muvo.app.ui.LoginScreen
 import com.muvo.app.ui.theme.MuvoTheme
@@ -25,10 +27,11 @@ import androidx.compose.runtime.LaunchedEffect
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlataformaAndroid.iniciar(applicationContext)
         setContent {
             MuvoTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    MuvoApp(MuvoApi(applicationContext))
+                    MuvoApp(MuvoApi(Armazenamento("muvo")))
                 }
             }
         }

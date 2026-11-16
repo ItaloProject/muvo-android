@@ -1,6 +1,6 @@
 package com.muvo.app.data
 
-import org.json.JSONObject
+import com.muvo.app.json.JSONObject
 
 /** Aviso da carteira: queda de preço, dinheiro parado, vencimento ou Imposto de Renda. */
 data class Alerta(

@@ -1,6 +1,6 @@
 package com.muvo.app.data
 
-import org.json.JSONObject
+import com.muvo.app.json.JSONObject
 
 /** Lançamento numa conta: "deposito" (aplicar), "retirada" (resgatar) ou "rendimento". */
 fun MuvoApi.addInvestment(accountId: String, type: String, amount: Double, description: String, date: String) {

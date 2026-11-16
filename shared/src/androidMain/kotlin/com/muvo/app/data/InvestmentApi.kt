@@ -1,7 +1,7 @@
 package com.muvo.app.data
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.muvo.app.json.JSONArray
+import com.muvo.app.json.JSONObject
 
 /** Conta de investimento (inclui as caixinhas TURBO). */
 data class InvestmentAccount(

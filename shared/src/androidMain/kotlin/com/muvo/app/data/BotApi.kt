@@ -1,7 +1,7 @@
 package com.muvo.app.data
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.muvo.app.json.JSONArray
+import com.muvo.app.json.JSONObject
 
 /** Mensagem da conversa com o assistente. `role` é "user" ou "assistant". */
 data class BotMessage(val role: String, val content: String)

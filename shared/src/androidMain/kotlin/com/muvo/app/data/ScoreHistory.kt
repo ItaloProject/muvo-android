@@ -1,7 +1,7 @@
 package com.muvo.app.data
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.muvo.app.json.JSONArray
+import com.muvo.app.json.JSONObject
 
 /** Um ponto do histórico de score: a nota da carteira num dia (GET /api/score-history). */
 data class ScorePonto(val date: String, val score: Double)

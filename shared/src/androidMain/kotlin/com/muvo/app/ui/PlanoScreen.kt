@@ -93,8 +93,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
-import android.content.Context
-import androidx.compose.ui.platform.LocalContext
+import com.muvo.app.plataforma.Armazenamento
 
 private val COLOR_FIXO = Color(0xFF3B82F6)
 private val COLOR_VARIAVEL = Color(0xFFFB923C)
@@ -116,15 +115,14 @@ private sealed class PlanDialog {
 @Composable
 fun PlanoScreen(api: MuvoApi) {
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("plano", Context.MODE_PRIVATE) }
+    val prefs = remember { Armazenamento("plano") }
     // O mês escolhido fica salvo: ao reabrir o app a tela volta para ele (como o ?mes= da versão web).
     var month by remember {
         mutableStateOf(
-            prefs.getString("mes", null)?.takeIf { runCatching { YearMonth.parse(it) }.isSuccess } ?: YearMonth.now().toString(),
+            prefs.ler("mes")?.takeIf { runCatching { YearMonth.parse(it) }.isSuccess } ?: YearMonth.now().toString(),
         )
     }
-    LaunchedEffect(month) { prefs.edit().putString("mes", month).apply() }
+    LaunchedEffect(month) { prefs.gravar("mes", month) }
     var groups by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
     var itens by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
     var incomes by remember { mutableStateOf<List<Income>>(emptyList()) }
