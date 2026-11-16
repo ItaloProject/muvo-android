@@ -1,0 +1,40 @@
+package com.muvo.app.plataforma
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import java.awt.Desktop
+import java.io.File
+import java.net.URI
+import java.util.prefs.Preferences
+import javax.swing.JOptionPane
+
+/** Guarda textos pequenos nas preferências do usuário do sistema (no Windows, o registro). */
+actual class Armazenamento actual constructor(nome: String) {
+    private val prefs: Preferences = Preferences.userRoot().node("com/muvo/desktop/$nome")
+
+    actual fun ler(chave: String): String? = prefs.get(chave, null)
+
+    actual fun gravar(chave: String, valor: String?) {
+        if (valor == null) prefs.remove(chave) else prefs.put(chave, valor)
+        prefs.flush()
+    }
+}
+
+actual fun abrirLink(url: String) {
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+        Desktop.getDesktop().browse(URI(url))
+    }
+}
+
+actual fun abrirPdf(bytes: ByteArray, nome: String) {
+    val arquivo = File(System.getProperty("java.io.tmpdir"), nome).apply { writeBytes(bytes) }
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+        Desktop.getDesktop().open(arquivo)
+    }
+}
+
+actual fun mostrarAviso(texto: String) {
+    JOptionPane.showMessageDialog(null, texto)
+}
+
+actual val DispatcherIO: CoroutineDispatcher = Dispatchers.IO

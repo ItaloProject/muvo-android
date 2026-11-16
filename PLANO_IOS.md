@@ -74,3 +74,14 @@ testes comuns no simulador, o framework `Shared` e o build do app no Xcode. Iten
 - **Notificações push**: no iOS precisam de APNs, que exige a conta Apple. Fica para depois da fase 6.
 - **Chamadas de rede bloqueantes** (`runBlocking` no Ktor): rodam fora da thread principal, como no Android. No iOS o pool é o `Dispatchers.Default`.
 - **Tamanho do app**: o runtime do Compose pesa mais no iOS. Medir na fase 5.
+
+## Ver o app no computador
+
+O módulo `shared` tem um alvo desktop (`desktopMain`) que abre o mesmo app (`MuvoRoot`) numa janela do tamanho de um celular.
+Usa o mesmo motor de desenho (Skia) do iOS, então serve para conferir layout, fontes e fluxo sem celular nem simulador.
+Teclado, área do notch e a folha de compartilhar são coisas do aparelho e não aparecem aqui.
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat :shared:run
+```

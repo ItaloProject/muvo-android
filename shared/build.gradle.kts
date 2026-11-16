@@ -12,6 +12,11 @@ kotlin {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
     }
 
+    // Alvo desktop: abre o app numa janela do Windows/Mac/Linux para conferir o visual sem celular nem simulador.
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+
     // Alvos do iOS: só compilam em macOS. No Windows o Gradle os ignora (kotlin.native.ignoreDisabledTargets).
     listOf(iosArm64(), iosSimulatorArm64()).forEach { alvo ->
         alvo.binaries.framework {
@@ -42,6 +47,13 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
             implementation("io.ktor:ktor-client-okhttp:3.1.3")
         }
+        val desktopMain by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+                implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2")
+                implementation("io.ktor:ktor-client-okhttp:3.1.3")
+            }
+        }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:3.1.3")
         }
@@ -52,6 +64,13 @@ compose.resources {
     packageOfResClass = "com.muvo.app.recursos"
     publicResClass = false
     generateResClass = always
+}
+
+// Janela de conferência no computador: ./gradlew :shared:run
+compose.desktop {
+    application {
+        mainClass = "com.muvo.app.DesktopMainKt"
+    }
 }
 
 android {
