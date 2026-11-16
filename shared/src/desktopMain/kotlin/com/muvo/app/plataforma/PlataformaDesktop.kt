@@ -51,3 +51,7 @@ actual class ArmazenamentoSeguro actual constructor(nome: String) {
 
     actual fun gravar(chave: String, valor: String?) = base.gravar(chave, valor)
 }
+
+actual fun loginGoogleDisponivel(): Boolean = false
+
+actual suspend fun entrarComGoogle(): ResultadoGoogle = ResultadoGoogle.Erro("Entrar com o Google não está disponível na versão de conferência.")

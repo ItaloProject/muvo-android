@@ -10,6 +10,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PlataformaAndroid.iniciar(applicationContext)
+        PlataformaAndroid.configurarGoogle(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+        PlataformaAndroid.definirAtividade(this)
         setContent { MuvoRoot() }
+    }
+
+    override fun onDestroy() {
+        PlataformaAndroid.definirAtividade(null)
+        super.onDestroy()
     }
 }

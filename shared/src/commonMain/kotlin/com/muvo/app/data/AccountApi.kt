@@ -9,6 +9,11 @@ data class AccountInfo(
     val subscriptionActive: Boolean,
     val paidUntil: String?,
     val investmentProfile: String?,
+    /** Teste grátis em andamento e quantos dias faltam (0 se não há teste ou acabou). */
+    val trialActive: Boolean = false,
+    val trialDaysLeft: Int = 0,
+    /** Conta criada com o Google (sem senha). */
+    val loginGoogle: Boolean = false,
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -22,6 +27,9 @@ fun MuvoApi.accountInfo(): AccountInfo {
         subscriptionActive = user.optBoolean("subscriptionActive", false),
         paidUntil = if (user.isNull("paidUntil")) null else user.optString("paidUntil").ifBlank { null },
         investmentProfile = if (user.isNull("investmentProfile")) null else user.optString("investmentProfile").ifBlank { null },
+        trialActive = user.optBoolean("trialActive", false),
+        trialDaysLeft = user.optInt("trialDaysLeft", 0),
+        loginGoogle = user.optBoolean("loginGoogle", false),
     )
 }
 
@@ -50,3 +58,13 @@ fun MuvoApi.whatsappStatus(): WhatsappStatus? = runCatching {
         phone = if (s.isNull("phone")) null else s.optString("phone").ifBlank { null },
     )
 }.getOrNull()
+
+/**
+ * Exclui a conta e todos os dados (exigência da Google Play e da App Store).
+ * Contas com senha precisam mandar a senha; contas do Google confirmam só com a palavra EXCLUIR.
+ */
+fun MuvoApi.deleteAccount(senha: String?) {
+    val body = JSONObject().put("confirmacao", "EXCLUIR")
+    if (!senha.isNullOrEmpty()) body.put("senha", senha)
+    request("DELETE", "/api/account", body)
+}

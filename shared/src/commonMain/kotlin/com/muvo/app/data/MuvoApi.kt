@@ -82,13 +82,29 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
 
     fun isLoggedIn(): Boolean = session != null
 
-    fun login(username: String, password: String, force: Boolean): LoginResult = runBlocking {
+    /**
+     * Chamado quando o servidor responde 402: o teste grátis acabou ou a assinatura venceu.
+     * O app troca a tela por um aviso, em vez de mostrar erros soltos em cada tela.
+     */
+    var aoExpirarAssinatura: (() -> Unit)? = null
+
+    fun login(username: String, password: String, force: Boolean): LoginResult {
         val body = JSONObject()
             .put("username", username)
             .put("password", password)
         if (force) body.put("force", true)
+        return entrar("/api/auth/login", body)
+    }
 
-        val response = http.request("$BASE_URL/api/auth/login") {
+    /** Entrar com o Google: manda o ID token para o servidor, que cria a conta (com 3 dias de teste) ou entra na existente. */
+    fun loginGoogle(idToken: String, force: Boolean): LoginResult {
+        val body = JSONObject().put("idToken", idToken)
+        if (force) body.put("force", true)
+        return entrar("/api/auth/google", body)
+    }
+
+    private fun entrar(caminho: String, body: JSONObject): LoginResult = runBlocking {
+        val response = http.request("$BASE_URL$caminho") {
             method = HttpMethod.Post
             contentType(ContentType.Application.Json)
             setBody(body.toString())
@@ -198,6 +214,10 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
         if (response.status.value == 401) {
             session = null
             throw IllegalStateException("Sessão expirada. Entre novamente.")
+        }
+        if (response.status.value == 402) {
+            aoExpirarAssinatura?.invoke()
+            throw IllegalStateException("Assinatura necessária.")
         }
         if (!response.status.isSuccess()) {
             val message = runCatching { JSONObject(text).optString("error") }.getOrNull().orEmpty()

@@ -14,10 +14,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // ID de cliente OAuth (tipo Web) do Google Cloud, de gradle.properties (local) ou -PgoogleWebClientId=... Vazio = sem "Entrar com o Google".
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${project.findProperty("googleWebClientId") ?: ""}\"")
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {

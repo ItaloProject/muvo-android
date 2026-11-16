@@ -161,3 +161,54 @@ Ainda falta:
 - CSP, revisão de CORS e renovação do token (JWT de 7 dias sem renovar).
 - Aviso de bloqueio no app (hoje mostra a mensagem do servidor) e e-mail ao dono da conta quando há muitas falhas.
 - Limite parecido nas rotas caras (`bot`, `market-quotes`) e em `/api/auth/setup`.
+
+## 14. Teste de 3 dias, login com Google e Play Store (16/11/2026)
+
+### O que ficou pronto (commits locais, sem deploy)
+
+| Peça | Estado |
+|---|---|
+| `POST /api/auth/google` | confere o ID token do Google (assinatura, emissor, validade, público e e-mail verificado); entra na conta ligada ou cria uma com 72 h de teste; não liga sozinho a uma conta existente com o mesmo e-mail |
+| Teste de 3 dias | colunas `trial_ends_at`, `google_sub` (único) e `terms_accepted_at`; plano `teste`; `/api/auth/me` devolve `trialActive`, `trialDaysLeft`, `trialEndsAt` |
+| Bloqueio no servidor | antes só a tela do site bloqueava; agora a API responde `402 ASSINATURA_EXPIRADA` a quem está sem assinatura e sem teste |
+| Excluir conta | `DELETE /api/account` apaga a conta e os dados de todas as tabelas com `user_id`; botão em Configurações no app; página pública `/excluir-conta` |
+| App Android | botão "Continuar com o Google" (Credential Manager), faixa "Teste grátis: faltam N dias", tela de teste acabado, excluir conta |
+| Site | botão do Google (GIS), faixa do teste, texto do bloqueio |
+
+Testado: 460 testes, `tsc`, tokens falsos, de outro app e vencidos recusados, usuário temporário com teste ativo (200) e vencido (402) e exclusão. O login com o Google de ponta a ponta **ainda não foi testado**: precisa dos IDs do Google Cloud.
+
+### O que só você pode fazer: Google Cloud
+
+1. Em console.cloud.google.com, criar o projeto "Muvo" e configurar a **tela de consentimento OAuth** (usuário externo, nome, e-mail de suporte, URL da política de privacidade e domínio). Publicar em **produção**: em modo de teste só 100 usuários entram.
+2. Criar um **ID de cliente OAuth do tipo Web**, com a origem `https://ibank-rho.vercel.app` (e o domínio próprio, quando houver).
+3. Criar um **ID de cliente OAuth do tipo Android**: pacote `com.muvo.app` e a impressão digital **SHA-1** de cada chave que assinar o app (debug para testar, a chave de upload e a chave de assinatura do Play App Signing, que o Play Console mostra). Sem o SHA-1 certo o seletor de contas falha.
+4. Na Vercel, definir `GOOGLE_CLIENT_IDS` (o ID Web) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (o mesmo). No app, definir `googleWebClientId=<ID Web>` em `~/.gradle/gradle.properties` ou `-PgoogleWebClientId=...`. Sem isso o botão do Google não aparece.
+
+### Play Store: o que muda (conferido em 16/11/2026)
+
+| Tema | O que vale | Impacto no Muvo |
+|---|---|---|
+| **Versão alvo do Android** | desde 31/08/2026, apps novos e atualizações precisam mirar o Android 16 (API 36) ([política do Google](https://support.google.com/googleplay/android-developer/answer/11926878)) | hoje o app mira a 35: **não dá para publicar assim**. Subir `targetSdk`/`compileSdk` para 36 exige AGP 8.9 ou mais novo. Com a 36, a trava de orientação deixa de valer em telas grandes (tablets e dobráveis): o layout precisa se adaptar |
+| **Conta de desenvolvedor** | conta pessoal criada depois de 13/11/2023 precisa de teste fechado com **12 testadores por 14 dias seguidos** antes de pedir produção ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)); contas de organização, ao que indicam as fontes, ficam isentas | o lançamento tem pelo menos 14 dias de espera, ou o cadastro como empresa |
+| **Pagamento** | assinatura de conteúdo digital dentro do app passa pelo Google Play Billing; o Brasil ainda não tem programa de cobrança alternativa confirmado ([Google](https://support.google.com/googleplay/answer/11174377), [PagBrasil](https://www.pagbrasil.com/blog/markets/gaming/google-play-alternative-billing-in-brazil-a-guide-to-d2c-monetization-on-android/)); as fontes divergem, confirme no Play Console | **o site manda pagar pelo WhatsApp; isso não pode estar no app da Play**. A tela de teste acabado do app já não tem botão de pagamento. Falta decidir e ligar o Play Billing (com verificação no servidor) |
+| **Exclusão de conta** | quem cria conta no app precisa oferecer exclusão no app **e** um link na web, declarado no formulário "Segurança dos dados" ([Google](https://support.google.com/googleplay/android-developer/answer/13327111)) | feito: botão no app e página `/excluir-conta` (informar essa URL no formulário) |
+| **Formulário "Segurança dos dados"** | declarar tudo que é coletado e compartilhado | e-mail, nome, ID do Google, dados financeiros digitados, notificações; revisar com o texto da política de privacidade |
+| **Acesso para revisão** | o revisor precisa de uma conta funcional | criar uma conta de demonstração com usuário e senha e assinatura ativa (o login só com Google não serve ao revisor) |
+| **Funções financeiras** | declaração de funções financeiras e classificação etária | responder com cuidado; o app mostra sugestões de investimento |
+
+### Decisões que ficam com você
+
+1. **Quem cobra e como:** Google Play Billing com a oferta de teste grátis de 3 dias do próprio Google (o Google controla o teste por conta e a renovação) **ou** teste controlado por nós (como está agora) e Play Billing só para pagar. Recomendo o segundo agora e o Play Billing depois, mas nos dois casos o pagamento dentro do app precisa do Billing.
+2. **Conta de organização** (com CNPJ, evita os 14 dias de teste fechado) ou pessoal.
+3. **Quanto tempo guardar os dados de quem não assinou** depois do teste (sugestão: 30 dias e depois apagar, com aviso por e-mail).
+4. **Ligar conta antiga ao Google:** hoje quem já tem usuário e senha e entra com o Google com o mesmo e-mail recebe um aviso e usa a senha. Dá para criar a ligação por dentro da conta, se quiser.
+
+### Outros pontos para a Play Store
+
+- **Android App Bundle (.aab)** e assinatura do Play App Signing; chave de upload guardada em dois lugares.
+- Ícone de 512x512, imagem de destaque 1024x500, capturas de tela em retrato, descrição curta e longa em português, categoria "Finanças".
+- Política de privacidade e termos atualizados com: login pelo Google (dados recebidos), teste grátis de 72 h, exclusão de conta e retenção.
+- Prévia no Play Console (teste interno primeiro), taxa de falhas e travamentos acompanhada nas primeiras semanas.
+- E-mail ao final do teste (dia 2) e depois dele; sem e-mail o usuário só descobre quando o app bloqueia.
+- iOS: a Apple exige também "Entrar com a Apple" quando há login de terceiros; por isso o botão do Google não aparece no iOS ainda.
+- Abuso do teste: cada conta Google ganha um teste, mas dá para criar várias contas Google. Acompanhar os cadastros e, se preciso, limitar por aparelho ou exigir um número de telefone.

@@ -94,3 +94,8 @@ actual class ArmazenamentoSeguro actual constructor(nome: String) {
 
     actual fun gravar(chave: String, valor: String?) = base.gravar(chave, valor)
 }
+
+// "Entrar com o Google" no iOS fica para depois: a Apple exige também "Entrar com a Apple" quando há login de terceiros.
+actual fun loginGoogleDisponivel(): Boolean = false
+
+actual suspend fun entrarComGoogle(): ResultadoGoogle = ResultadoGoogle.Erro("Entrar com o Google ainda não está disponível neste aparelho.")

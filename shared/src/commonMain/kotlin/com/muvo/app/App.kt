@@ -17,9 +17,12 @@ import androidx.compose.ui.Modifier
 import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
+import com.muvo.app.data.AccountInfo
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.data.accountInfo
 import com.muvo.app.plataforma.ArmazenamentoSeguro
 import com.muvo.app.ui.AppShell
+import com.muvo.app.ui.AssinaturaExpiradaScreen
 import com.muvo.app.ui.LoginScreen
 import com.muvo.app.ui.theme.MuvoTheme
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +54,13 @@ fun MuvoRoot() {
 @Composable
 fun MuvoApp(api: MuvoApi) {
     var screen by remember { mutableStateOf<Screen>(Screen.Checking) }
+    /** Dados da conta depois de entrar: teste grátis, assinatura e tipo de login. */
+    var conta by remember { mutableStateOf<AccountInfo?>(null) }
+    /** Teste acabou ou assinatura venceu: a tela de bloqueio assume. */
+    var expirada by remember { mutableStateOf(false) }
+
+    // Qualquer chamada que o servidor recuse por falta de assinatura (402) leva à tela de bloqueio.
+    LaunchedEffect(api) { api.aoExpirarAssinatura = { expirada = true } }
 
     // Ao abrir o app, confere se a sessão salva ainda vale.
     LaunchedEffect(Unit) {
@@ -60,14 +70,38 @@ fun MuvoApp(api: MuvoApi) {
         screen = if (name != null) Screen.Home(name) else Screen.Login
     }
 
+    // Depois de entrar, lê a situação da conta: mostra a faixa do teste ou o bloqueio.
+    LaunchedEffect(screen) {
+        if (screen is Screen.Home) {
+            val info = withContext(DispatcherIO) { runCatching { api.accountInfo() }.getOrNull() }
+            conta = info
+            if (info != null && !info.subscriptionActive) expirada = true
+        }
+    }
+
+    fun sair() {
+        api.logout()
+        conta = null
+        expirada = false
+        screen = Screen.Login
+    }
+
     when (val current = screen) {
         Screen.Checking -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CarregandoRato()
         }
         Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
-        is Screen.Home -> AppShell(api, current.name) {
-            api.logout()
-            screen = Screen.Login
-        }
+        is Screen.Home ->
+            if (expirada) {
+                AssinaturaExpiradaScreen(
+                    api = api,
+                    nome = current.name,
+                    teste = conta?.plan == "teste",
+                    loginGoogle = conta?.loginGoogle == true,
+                    onSair = ::sair,
+                )
+            } else {
+                AppShell(api, current.name, onLogout = ::sair, diasDeTeste = if (conta?.trialActive == true) conta?.trialDaysLeft ?: 0 else 0)
+            }
     }
 }

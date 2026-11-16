@@ -11,8 +11,24 @@ import java.io.File
 object PlataformaAndroid {
     private var contextoApp: Context? = null
 
+    /** Tela em primeiro plano: o seletor de conta do Google precisa de uma Activity, não só do contexto da aplicação. */
+    @Volatile
+    internal var atividade: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    /** ID de cliente OAuth do tipo "Web" do Google Cloud. Vazio = "Entrar com o Google" desligado. */
+    @Volatile
+    internal var googleClientId: String = ""
+
     fun iniciar(context: Context) {
         contextoApp = context.applicationContext
+    }
+
+    fun definirAtividade(activity: android.app.Activity?) {
+        atividade = activity?.let { java.lang.ref.WeakReference(it) }
+    }
+
+    fun configurarGoogle(clientId: String) {
+        googleClientId = clientId.trim()
     }
 
     internal val contexto: Context

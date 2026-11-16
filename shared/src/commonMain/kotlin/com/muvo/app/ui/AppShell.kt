@@ -79,7 +79,7 @@ private class KeptTabs {
 }
 
 @Composable
-fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
+fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit, diasDeTeste: Int = 0) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
     // Pergunta que abre o assistente pronta (vem do simulador); nula quando o assistente é aberto normalmente.
@@ -88,6 +88,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var avisosOpen by remember { mutableStateOf(false) }
 
     Scaffold(
+        topBar = { if (diasDeTeste > 0) FaixaTeste(diasDeTeste) },
         bottomBar = {
             NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
                 Tab.entries.filter { it != Tab.Videos }.forEach { item ->

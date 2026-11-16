@@ -44,6 +44,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.core:core-ktx:1.15.0")
+            // Entrar com o Google (Credential Manager)
+            implementation("androidx.credentials:credentials:1.3.0")
+            implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+            implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
             implementation("io.ktor:ktor-client-okhttp:3.1.3")
         }

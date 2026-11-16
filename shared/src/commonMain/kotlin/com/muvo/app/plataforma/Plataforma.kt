@@ -38,3 +38,20 @@ expect class ArmazenamentoSeguro(nome: String) {
     /** Valor nulo apaga a chave. */
     fun gravar(chave: String, valor: String?)
 }
+
+/** Resultado de "Entrar com o Google". */
+sealed class ResultadoGoogle {
+    /** ID token do Google: o app o manda ao servidor, que confere a assinatura. */
+    data class Ok(val idToken: String) : ResultadoGoogle()
+
+    /** A pessoa fechou a tela do Google sem escolher uma conta. */
+    data object Cancelado : ResultadoGoogle()
+
+    data class Erro(val mensagem: String) : ResultadoGoogle()
+}
+
+/** Esta plataforma tem "Entrar com o Google" configurado? (No Android depende do ID de cliente do Google Cloud.) */
+expect fun loginGoogleDisponivel(): Boolean
+
+/** Abre a escolha de conta do Google e devolve o ID token. */
+expect suspend fun entrarComGoogle(): ResultadoGoogle

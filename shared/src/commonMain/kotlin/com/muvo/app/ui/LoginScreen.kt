@@ -1,6 +1,10 @@
 package com.muvo.app.ui
 
 import com.muvo.app.plataforma.DispatcherIO
+import com.muvo.app.plataforma.ResultadoGoogle
+import com.muvo.app.plataforma.abrirLink
+import com.muvo.app.plataforma.entrarComGoogle
+import com.muvo.app.plataforma.loginGoogleDisponivel
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muvo.app.data.BASE_URL
 import com.muvo.app.data.LoginResult
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.ui.icons.Lucide
@@ -67,12 +72,47 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
     /** Conta já conectada em outro aparelho: pergunta antes de desconectar o outro. */
     var conflictDevice by remember { mutableStateOf<String?>(null) }
 
+    /** Token do Google guardado enquanto a pessoa decide se desconecta o outro aparelho. */
+    var googleToken by remember { mutableStateOf<String?>(null) }
+
     fun attempt(force: Boolean) {
+        googleToken = null
         scope.launch {
             busy = true
             error = null
             val result = withContext(DispatcherIO) {
                 runCatching { api.login(username.trim(), password, force) }
+                    .getOrElse { LoginResult.Error("Sem conexão com o servidor. Verifique a internet.") }
+            }
+            busy = false
+            when (result) {
+                is LoginResult.Ok -> onLoggedIn(result.name)
+                is LoginResult.SessionActive -> conflictDevice = result.device
+                is LoginResult.Error -> error = result.message
+            }
+        }
+    }
+
+    /** Entrar com o Google: abre a escolha de conta, manda o token ao servidor (conta nova ganha 3 dias de teste). */
+    fun tentarGoogle(force: Boolean = false, tokenGuardado: String? = null) {
+        scope.launch {
+            busy = true
+            error = null
+            val idToken = tokenGuardado ?: when (val r = entrarComGoogle()) {
+                is ResultadoGoogle.Ok -> r.idToken
+                ResultadoGoogle.Cancelado -> {
+                    busy = false
+                    return@launch
+                }
+                is ResultadoGoogle.Erro -> {
+                    busy = false
+                    error = r.mensagem
+                    return@launch
+                }
+            }
+            googleToken = idToken
+            val result = withContext(DispatcherIO) {
+                runCatching { api.loginGoogle(idToken, force) }
                     .getOrElse { LoginResult.Error("Sem conexão com o servidor. Verifique a internet.") }
             }
             busy = false
@@ -194,6 +234,45 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
             }
         }
 
+        if (loginGoogleDisponivel()) {
+            Text("ou", style = SiteSub, color = SITE_MUTED.copy(alpha = 0.5f), modifier = Modifier.padding(top = 16.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .padding(top = 12.dp)
+                    .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(12.dp))
+                    .clickable(enabled = !busy) { tentarGoogle() },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Continuar com o Google", style = SiteBodyStrong.copy(fontWeight = FontWeight.Bold), color = SITE_FOREGROUND)
+            }
+            Text(
+                "Novo por aqui? Entre com o Google e ganhe 3 dias grátis.",
+                style = SiteSub,
+                color = SITE_MUTED,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+            Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Text("Ao continuar, você aceita os ", style = SiteTiny, color = SITE_MUTED)
+                Text(
+                    "Termos",
+                    style = SiteTiny,
+                    color = SITE_FOREGROUND,
+                    modifier = Modifier.heightIn(min = 44.dp).clickable { abrirLink("$BASE_URL/termos-de-uso") }.padding(vertical = 12.dp),
+                )
+                Text(" e a ", style = SiteTiny, color = SITE_MUTED)
+                Text(
+                    "Privacidade",
+                    style = SiteTiny,
+                    color = SITE_FOREGROUND,
+                    modifier = Modifier.heightIn(min = 44.dp).clickable { abrirLink("$BASE_URL/politica-privacidade") }.padding(vertical = 12.dp),
+                )
+            }
+        }
+
         Text(
             "Seus dados são privados e armazenados com segurança.",
             style = SiteSub,
@@ -214,7 +293,8 @@ fun LoginScreen(api: MuvoApi, onLoggedIn: (String) -> Unit) {
                 Button(
                     onClick = {
                         conflictDevice = null
-                        attempt(force = true)
+                        val guardado = googleToken
+                        if (guardado != null) tentarGoogle(force = true, tokenGuardado = guardado) else attempt(force = true)
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text("Entrar aqui") }

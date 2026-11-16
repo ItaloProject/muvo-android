@@ -182,6 +182,7 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     var changingPassword by remember { mutableStateOf(false) }
+    var excluindoConta by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         try {
@@ -228,6 +229,10 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
                         CarregandoRato(tamanho = 56.dp, comBarra = false)
                     } else {
                         val assinatura = when {
+                            info?.trialActive == true -> {
+                                val dias = info?.trialDaysLeft ?: 0
+                                if (dias <= 1) "Teste grátis: último dia" else "Teste grátis: faltam $dias dias"
+                            }
                             info?.subscriptionActive == true && formatData(info?.paidUntil).isNotEmpty() -> "Assinatura ativa até ${formatData(info?.paidUntil)}"
                             info?.subscriptionActive == true -> "Assinatura ativa"
                             else -> "Assinatura inativa"
@@ -289,12 +294,27 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
             }
         }
 
-        item {
-            SiteRow("Trocar senha", Lucide.Pencil) { changingPassword = true }
+        // Quem entrou com o Google não tem senha para trocar.
+        if (info?.loginGoogle != true) {
+            item {
+                SiteRow("Trocar senha", Lucide.Pencil) { changingPassword = true }
+            }
         }
         item {
             SiteRow("Sair", Lucide.LogOut, color = SITE_DESTRUCTIVE, onClick = onLogout)
         }
+        item {
+            SiteRow("Excluir minha conta", Lucide.Trash2, color = SITE_DESTRUCTIVE) { excluindoConta = true }
+        }
+    }
+
+    if (excluindoConta) {
+        ExcluirContaSheet(
+            api = api,
+            loginGoogle = info?.loginGoogle == true,
+            onExcluida = onLogout,
+            onDismiss = { excluindoConta = false },
+        )
     }
 
     if (changingPassword) {
