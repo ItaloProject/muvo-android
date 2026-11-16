@@ -27,3 +27,14 @@ expect val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher
 
 /** Escreve uma linha no log do sistema (Logcat no Android, console no iOS e no desktop). */
 expect fun registrarLog(mensagem: String)
+
+/**
+ * Guarda segredos curtos (a sessão) cifrados no aparelho. No Android usa o Android Keystore.
+ * Quem já tinha a sessão em texto puro no [Armazenamento] com o mesmo nome é migrado na primeira leitura.
+ */
+expect class ArmazenamentoSeguro(nome: String) {
+    fun ler(chave: String): String?
+
+    /** Valor nulo apaga a chave. */
+    fun gravar(chave: String, valor: String?)
+}

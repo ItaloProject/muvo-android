@@ -82,3 +82,15 @@ actual val DispatcherIO: CoroutineDispatcher = Dispatchers.Default
 actual fun registrarLog(mensagem: String) {
     platform.Foundation.NSLog("%s", mensagem)
 }
+
+/**
+ * Por enquanto igual ao [Armazenamento] (NSUserDefaults). Antes de publicar no iOS, trocar pelo Keychain
+ * (SecItemAdd / SecItemCopyMatching), que precisa ser testado em um Mac.
+ */
+actual class ArmazenamentoSeguro actual constructor(nome: String) {
+    private val base = Armazenamento("${nome}-seguro")
+
+    actual fun ler(chave: String): String? = base.ler(chave)
+
+    actual fun gravar(chave: String, valor: String?) = base.gravar(chave, valor)
+}

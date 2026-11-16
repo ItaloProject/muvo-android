@@ -42,3 +42,12 @@ actual val DispatcherIO: CoroutineDispatcher = Dispatchers.IO
 actual fun registrarLog(mensagem: String) {
     println(mensagem)
 }
+
+/** Versão de conferência no computador: usa as preferências do usuário do sistema, sem cifra extra. */
+actual class ArmazenamentoSeguro actual constructor(nome: String) {
+    private val base = Armazenamento(nome)
+
+    actual fun ler(chave: String): String? = base.ler(chave)
+
+    actual fun gravar(chave: String, valor: String?) = base.gravar(chave, valor)
+}

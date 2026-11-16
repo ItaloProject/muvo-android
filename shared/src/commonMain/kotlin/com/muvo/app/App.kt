@@ -18,7 +18,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.muvo.app.data.MuvoApi
-import com.muvo.app.plataforma.Armazenamento
+import com.muvo.app.plataforma.ArmazenamentoSeguro
 import com.muvo.app.ui.AppShell
 import com.muvo.app.ui.LoginScreen
 import com.muvo.app.ui.theme.MuvoTheme
@@ -40,7 +40,7 @@ fun MuvoRoot() {
             .components { add(KtorNetworkFetcherFactory()) }
             .build()
     }
-    val api = remember { MuvoApi(Armazenamento("muvo")) }
+    val api = remember { MuvoApi(ArmazenamentoSeguro("muvo")) }
     MuvoTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             MuvoApp(api)

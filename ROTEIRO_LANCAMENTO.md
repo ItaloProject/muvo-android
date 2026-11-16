@@ -137,3 +137,27 @@ Ainda falta: conferir no iPhone (mistura "screen" sobre o fundo) e usar o ratinh
 - A chave de assinatura do Android é insubstituível: guardar em dois lugares.
 - Cada rodada de CI no macOS custa 10 vezes uma de Linux em repositório privado.
 - O que foi dito aqui sobre as regras das lojas e a lei deve ser conferido com quem faz a publicação e com um advogado; as regras mudam.
+
+## 13. Andamento da segurança (16/11/2026)
+
+Feito, testado e commitado (ainda sem deploy):
+
+- **Login com bloqueio:** 5 falhas por usuário ou 20 por origem em 15 min bloqueiam por 15 min (`429` com `Retry-After`). Estado na tabela `login_attempts`, só com hashes. Usuário inexistente gasta o mesmo tempo de bcrypt.
+- **Troca de senha:** mesmo bloqueio, mínimo de 8 caracteres, nova senha diferente da atual.
+- **Erros genéricos:** 40 rotas deixaram de devolver o erro interno.
+- **Cabeçalhos:** `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`.
+- **`scripts/migrate.mjs`:** sem URL no código; usa `DATABASE_URL`.
+- **Sessão do app Android:** guardada cifrada no Android Keystore (AES-GCM). Quem já estava logado é migrado sem entrar de novo e a cópia em texto é apagada.
+
+Ainda depende de você (só o painel de cada serviço permite):
+
+- Trocar a **senha do banco** e rotacionar a **chave secreta** do Supabase, e atualizar `DATABASE_URL` na Vercel e no `.env.local`.
+- Trocar a senha da conta `italo`.
+- Opcional: limpar do histórico do git a URL antiga que estava em `scripts/migrate.mjs` (reescrever histórico exige `force push`; como a credencial será trocada, o risco já cai).
+
+Ainda falta:
+
+- Sessão do iOS no Keychain (hoje igual ao Android antigo; precisa de um Mac para testar).
+- CSP, revisão de CORS e renovação do token (JWT de 7 dias sem renovar).
+- Aviso de bloqueio no app (hoje mostra a mensagem do servidor) e e-mail ao dono da conta quando há muitas falhas.
+- Limite parecido nas rotas caras (`bot`, `market-quotes`) e em `/api/auth/setup`.

@@ -6,7 +6,7 @@ import com.muvo.app.plataforma.DispatcherIO
 
 import com.muvo.app.json.JSONArray
 import com.muvo.app.json.JSONObject
-import com.muvo.app.plataforma.Armazenamento
+import com.muvo.app.plataforma.ArmazenamentoSeguro
 import com.muvo.app.plataforma.registrarLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
@@ -75,7 +75,7 @@ internal fun clienteHttp(): HttpClient = http
  * As chamadas são bloqueantes de propósito: as telas já as executam fora da thread principal
  * (`withContext(DispatcherIO)`), e assim o código das telas é o mesmo no Android e no iOS.
  */
-class MuvoApi(private val armazenamento: Armazenamento) {
+class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
     private var session: String?
         get() = armazenamento.ler(SESSION_COOKIE)
         set(value) = armazenamento.gravar(SESSION_COOKIE, value)
