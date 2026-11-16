@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -271,4 +273,4 @@ private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss:
     }
 }
 
-private fun numeroCurto(v: Double): String = String.format(java.util.Locale("pt", "BR"), "%.2f", v).trimEnd('0').trimEnd(',')
+private fun numeroCurto(v: Double): String = formatarDecimal(v, 2).trimEnd('0').trimEnd(',')

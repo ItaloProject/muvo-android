@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import com.muvo.app.ui.theme.DmSans
 import com.muvo.app.ui.theme.FunnelDisplay
 import androidx.compose.animation.core.Animatable
@@ -72,7 +74,7 @@ import com.muvo.app.data.scoreHistory
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
-import java.time.LocalDate
+import com.muvo.app.tempo.LocalDate
 import com.muvo.app.plataforma.abrirPdf
 import com.muvo.app.plataforma.mostrarAviso
 import com.muvo.app.data.FonteRenda
@@ -97,9 +99,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
-private val PT_BR = Locale("pt", "BR")
 
 /** Aba Metas: a meta de renda, quanto falta e o cenário conservador. Mesma conta e mesmo CSS do site. */
 @Composable
@@ -865,7 +865,7 @@ private fun AlocacaoAtual(plano: PlanoCarteira) {
                             Text(b.label, style = SiteBodyStrong)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${String.format("%.1f", b.pct)}%", style = SiteBodyStrong, color = cor)
+                            Text("${formatarDecimal(b.pct, 1)}%", style = SiteBodyStrong, color = cor)
                             Text("alvo ${b.alvoPct.toInt()}%", style = SiteMicro, color = SITE_MUTED)
                         }
                     }
@@ -1077,7 +1077,7 @@ private fun InfoCard(title: String, value: String, hint: String, modifier: Modif
             .border(1.dp, SITE_CARD_BORDER, forma)
             .padding(12.dp),
     ) {
-        Text(title.uppercase(Locale("pt", "BR")), style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.4.sp), color = SITE_MUTED)
+        Text(title.uppercase(), style = SiteLabel.copy(fontWeight = FontWeight.Black, letterSpacing = 1.4.sp), color = SITE_MUTED)
         Text(value, style = SiteNumberMd.copy(fontWeight = FontWeight.Black), modifier = Modifier.padding(top = 4.dp))
         Text(hint, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED, modifier = Modifier.padding(top = 2.dp))
     }
@@ -1099,7 +1099,7 @@ private fun GoalDialog(
     val prazoValue = prazo.trim().toIntOrNull()
     val valid = rendaValue != null && rendaValue > 0 && aporteValue != null && aporteValue >= 0 &&
         (prazo.isBlank() || (prazoValue != null && prazoValue > 2000))
-    val anoSugerido = java.time.Year.now().value + 10
+    val anoSugerido = com.muvo.app.tempo.LocalDate.now().year + 10
 
     SiteSheet(titulo = "Meta de renda", onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1199,4 +1199,4 @@ private fun formatMonths(meses: Int): String {
 }
 
 private fun pctText(value: Double): String =
-    String.format(PT_BR, "%.2f", value).trimEnd('0').trimEnd(',')
+    formatarDecimal(value, 2).trimEnd('0').trimEnd(',')

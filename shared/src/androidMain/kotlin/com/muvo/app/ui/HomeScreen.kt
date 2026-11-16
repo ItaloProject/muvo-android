@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,8 +63,7 @@ import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
-import java.util.Locale
+import com.muvo.app.tempo.YearMonth
 
 // Cores de categoria do site (src/lib/investment-colors.ts) e dos gráficos da Início.
 private val COR_TURBO = Color(0xFFF5C425)
@@ -256,7 +257,7 @@ private fun KpiStack(d: DadosInicio) {
                 modifier = Modifier.padding(top = 8.dp),
             )
             Text(
-                "em ${YearMonth.now().month.getDisplayName(java.time.format.TextStyle.FULL, PT_BR)}",
+                "em ${YearMonth.now().nomeMes()}",
                 style = SiteSub,
                 color = SITE_MUTED,
                 modifier = Modifier.padding(top = 4.dp),
@@ -265,7 +266,6 @@ private fun KpiStack(d: DadosInicio) {
     }
 }
 
-private val PT_BR = Locale("pt", "BR")
 
 /** Cor da fonte de renda, com a mesma regra de src/app/page.tsx (categoria, depois o detalhe). */
 private fun corDaFonte(label: String, detalhe: String): Color = when (label) {
@@ -390,7 +390,7 @@ private fun Distribuicao(d: DadosInicio) {
                             Box(modifier = Modifier.size(10.dp).background(cor, androidx.compose.foundation.shape.CircleShape))
                             Text(nome, style = SiteBody, modifier = Modifier.weight(1f), maxLines = 1)
                             Text(moeda(valor), style = SiteBodyStrong)
-                            Text("${String.format(PT_BR, "%.1f", pct)}%", style = SiteSub, color = SITE_MUTED, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
+                            Text("${formatarDecimal(pct, 1)}%", style = SiteSub, color = SITE_MUTED, modifier = Modifier.width(44.dp), textAlign = TextAlign.End)
                         }
                         LinearProgressIndicator(
                             progress = { (pct / 100).toFloat() },
@@ -443,8 +443,8 @@ private fun PlanejamentoPorGrupo(d: DadosInicio) {
     val totalGasto = plano?.totalActual ?: 0.0
     val totalPlanejado = plano?.totalPlanned ?: 0.0
     val excedeu = totalPlanejado > 0 && totalGasto > totalPlanejado
-    val mesLabel = YearMonth.now().month.getDisplayName(java.time.format.TextStyle.FULL, PT_BR)
-        .replaceFirstChar { it.titlecase(PT_BR) } + " " + YearMonth.now().year
+    val mesLabel = YearMonth.now().nomeMes()
+        .replaceFirstChar { it.titlecase() } + " " + YearMonth.now().year
 
     SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -594,7 +594,7 @@ private fun ContasDeInvestimento(d: DadosInicio) {
             escala.forEach { frac ->
                 val y = base - (altura * frac).toFloat()
                 drawContext.canvas.nativeCanvas.drawLine(eixo, y, size.width, y, grade)
-                val rotulo = "R$${(maximo * frac / 1000).let { String.format(PT_BR, "%.0f", it) }}k"
+                val rotulo = "R$${(maximo * frac / 1000).let { formatarDecimal(it, 0) }}k"
                 drawContext.canvas.nativeCanvas.drawText(rotulo, 0f, y + 4.dp.toPx(), texto)
             }
             val n = saldos.size

@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -94,7 +96,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
+import com.muvo.app.tempo.YearMonth
 
 private val GREEN = Color(0xFF34D399)
 private const val MOST_TRADED = "Mais negociados"
@@ -943,7 +945,7 @@ private fun AccountRow(account: InvestmentAccount, balance: Double, resultado: R
                 }
                 // Como o Nubank: valor aplicado e valorização da aplicação, com o percentual.
                 if (resultado != null && resultado.aplicado > 0) {
-                    val pct = resultado.percentual?.let { String.format(java.util.Locale("pt", "BR"), "%.2f", it) } ?: "0,00"
+                    val pct = resultado.percentual?.let { formatarDecimal(it, 2) } ?: "0,00"
                     val sinal = if (resultado.valorizacao >= 0) "+" else ""
                     Text(
                         "Aplicado ${moeda(resultado.aplicado)}",
@@ -1141,4 +1143,4 @@ private fun LinhaLancamento(
 private fun dataExibida(iso: String): String = iso.take(10).split("-").reversed().joinToString("/")
 
 private fun quantityText(value: Double): String =
-    if (value == value.toLong().toDouble()) value.toLong().toString() else String.format(java.util.Locale("pt", "BR"), "%.4f", value).trimEnd('0').trimEnd(',')
+    if (value == value.toLong().toDouble()) value.toLong().toString() else formatarDecimal(value, 4).trimEnd('0').trimEnd(',')

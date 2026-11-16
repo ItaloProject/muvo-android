@@ -41,11 +41,8 @@ import com.muvo.app.data.installments
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import com.muvo.app.tempo.YearMonth
 
-private val PT_BR_LOCALE = Locale("pt", "BR")
 
 /** Link "← Início" do topo dos painéis (BackLink do site). */
 @Composable
@@ -73,8 +70,8 @@ private fun TituloPainel(titulo: String, icone: androidx.compose.ui.graphics.vec
 @Composable
 private fun NavegacaoMes(mes: YearMonth, onMudar: (YearMonth) -> Unit) {
     val forma = RoundedCornerShape(12.dp)
-    val nome = mes.format(DateTimeFormatter.ofPattern("MMMM yyyy", PT_BR_LOCALE))
-        .replaceFirstChar { it.titlecase(PT_BR_LOCALE) }
+    val nome = (mes.nomeMes() + " " + mes.year)
+        .replaceFirstChar { it.titlecase() }
     Row(
         modifier = Modifier
             .fillMaxWidth()

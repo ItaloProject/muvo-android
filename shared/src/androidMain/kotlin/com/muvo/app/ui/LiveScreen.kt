@@ -475,7 +475,7 @@ fun MuvoApi.ajustarSaldoEmConta(novo: Double) {
         if (delta > 0) "deposito" else "retirada",
         kotlin.math.abs(delta),
         "Ajuste de saldo via Live",
-        java.time.LocalDate.now().toString(),
+        com.muvo.app.tempo.LocalDate.now().toString(),
     )
 }
 

@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +24,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import java.util.Locale
 
 /** Cores de cada classe na barra de distribuição. */
 private val COR_RENDA_FIXA = Color(0xFF38BDF8)
@@ -32,7 +33,7 @@ private val COR_ACOES = Color(0xFF14B8A6)
 private val COR_CONTA = Color(0xFFA3A3A3)
 
 private fun percentual(valor: Double, total: Double): String =
-    String.format(Locale("pt", "BR"), "%.1f%%", if (total > 0) valor / total * 100 else 0.0)
+    formatarDecimal(if (total > 0) valor / total * 100 else 0.0, 1) + "%"
 
 /**
  * Visão geral da carteira: como o patrimônio está dividido entre as classes, com o peso de cada uma,
@@ -88,7 +89,6 @@ fun LiveVisaoGeral(caixinhas: Caixinhas, rendaMensal: Double, onAbrirCarteira: (
     }
 }
 
-private val FORMATO_VENCIMENTO = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /**
  * Vencimentos das aplicações com data (títulos e CDBs): o que vence nos próximos 12 meses e os próximos
@@ -96,11 +96,11 @@ private val FORMATO_VENCIMENTO = java.time.format.DateTimeFormatter.ofPattern("d
  */
 @Composable
 fun LiveVencimentos(accounts: List<com.muvo.app.data.InvestmentAccount>, investments: List<com.muvo.app.data.Investment>) {
-    val hoje = java.time.LocalDate.now()
+    val hoje = com.muvo.app.tempo.LocalDate.now()
     val itens = accounts
         .filter { !it.isTurbo }
         .mapNotNull { conta ->
-            val data = conta.maturity?.let { runCatching { java.time.LocalDate.parse(it.take(10)) }.getOrNull() }
+            val data = conta.maturity?.let { runCatching { com.muvo.app.tempo.LocalDate.parse(it.take(10)) }.getOrNull() }
             data?.let { conta to it }
         }
         .sortedBy { it.second }
@@ -127,11 +127,11 @@ fun LiveVencimentos(accounts: List<com.muvo.app.data.InvestmentAccount>, investm
                 )
             }
             itens.take(5).forEach { (conta, data) ->
-                val dias = java.time.temporal.ChronoUnit.DAYS.between(hoje, data)
+                val dias = hoje.diasAte(data)
                 val prazo = when {
-                    dias < 0 -> "Vencido em ${data.format(FORMATO_VENCIMENTO)}"
+                    dias < 0 -> "Vencido em ${data.formatBr()}"
                     dias == 0L -> "Vence hoje"
-                    else -> "Vence em ${data.format(FORMATO_VENCIMENTO)} · faltam $dias ${if (dias == 1L) "dia" else "dias"}"
+                    else -> "Vence em ${data.formatBr()} · faltam $dias ${if (dias == 1L) "dia" else "dias"}"
                 }
                 SiteCard(modifier = Modifier.fillMaxWidth(), padding = 14.dp) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

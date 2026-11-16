@@ -52,7 +52,7 @@ import com.muvo.app.data.setInstallmentPaid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
+import com.muvo.app.tempo.LocalDate
 
 /** Parcelamentos: pagar parcelas, criar e excluir. A edição completa fica no site. */
 @Composable

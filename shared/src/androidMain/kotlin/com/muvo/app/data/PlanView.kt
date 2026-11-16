@@ -1,9 +1,9 @@
 package com.muvo.app.data
 
+import com.muvo.app.formato.formatarMoeda
+
 import com.muvo.app.json.JSONArray
 import com.muvo.app.json.JSONObject
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -86,7 +86,7 @@ fun planScore(p: PlanoCarteira): Int {
 }
 
 private fun brlInteiro(valor: Double): String =
-    NumberFormat.getCurrencyInstance(Locale("pt", "BR")).apply { maximumFractionDigits = 0 }.format(valor)
+    formatarMoeda(valor, 0)
 
 private fun insightDeSugestao(s: PlanSuggestion, p: PlanoCarteira): PlanInsight {
     if (s.id == "reserva") {
@@ -126,7 +126,7 @@ fun planInsights(p: PlanoCarteira): List<PlanInsight> {
 }
 
 fun planMoves(p: PlanoCarteira): List<PlanMove> {
-    val perfil = profileLabel(p.profile).lowercase(Locale("pt", "BR"))
+    val perfil = profileLabel(p.profile).lowercase()
     return p.plano.mapIndexed { i, a ->
         val b = p.buckets.find { it.id == a.bucket }
         val razao = when {

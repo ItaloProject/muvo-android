@@ -7,8 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.muvo.app.data.taxaTitulo
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import com.muvo.app.tempo.LocalDate
 
 /** Título que pode ser aplicado: nome, instituição sugerida, indexador e taxa de referência. */
 data class TituloAplicavel(
@@ -32,11 +31,10 @@ data class AplicacaoTitulo(
     val data: String,
 )
 
-private val FORMATO_BR: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
 /** dd/mm/aaaa → aaaa-mm-dd, ou null se a data não existir. */
 fun dataIsoDeBr(texto: String): String? = runCatching {
-    LocalDate.parse(texto.trim(), FORMATO_BR).toString()
+    LocalDate.parseBr(texto).toString()
 }.getOrNull()
 
 /**
@@ -53,7 +51,7 @@ fun AplicarTituloSheet(
     var taxa by remember { mutableStateOf(numeroEditavel(titulo.taxa)) }
     var instituicao by remember { mutableStateOf(titulo.instituicao) }
     var vencimento by remember { mutableStateOf("") }
-    var data by remember { mutableStateOf(LocalDate.now().format(FORMATO_BR)) }
+    var data by remember { mutableStateOf(LocalDate.now().formatBr()) }
 
     val valorNum = parseMoeda(valor)
     val taxaNum = parseMoeda(taxa)

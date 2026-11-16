@@ -1,6 +1,7 @@
 package com.muvo.app.data
 
-import java.util.Locale
+import com.muvo.app.formato.formatarDecimal
+
 
 /** Data das taxas de referência do catálogo, como no site. As taxas mudam todo dia. */
 const val RENDA_FIXA_REFERENCIA = "25/09/2026"
@@ -38,7 +39,7 @@ val RENDA_FIXA_CDB_LCI_LCA: List<RendaFixaTitulo> = listOf(
 
 /** Número com vírgula e sem zeros à direita: 14,5 → "14,5%", 105 → "105%". */
 private fun percentual(valor: Double, casas: Int): String {
-    val texto = String.format(Locale("pt", "BR"), "%.${casas}f", valor)
+    val texto = formatarDecimal(valor, casas)
     val limpo = if (texto.contains(',')) texto.trimEnd('0').trimEnd(',') else texto
     return "$limpo%"
 }

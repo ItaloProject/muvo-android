@@ -70,7 +70,7 @@ private class GrupoVideos(
 
 /** Texto sem acento e em minúsculas: a busca não depende de acento nem de maiúscula, como no site. */
 private fun semAcento(texto: String): String =
-    java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase()
+    com.muvo.app.formato.semAcentos(texto).lowercase()
 
 /** Resumo (até 10 min) ou aula completa, conforme a aba. */
 private fun naAba(video: Video, resumo: Boolean): Boolean =

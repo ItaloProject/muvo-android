@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,10 +27,7 @@ import com.muvo.app.data.TesouroTaxas
 import com.muvo.app.data.tesouroTaxas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
-import java.util.Locale
+import com.muvo.app.tempo.LocalDate
 
 /** Títulos mostrados no bloco: id da rota /api/tesouro-rates, nome e como a taxa se lê. */
 private val TITULOS_TESOURO = listOf(
@@ -39,15 +38,14 @@ private val TITULOS_TESOURO = listOf(
     Triple("educa-2030", "Tesouro Educa+ 2030", "IPCA + {v}% a.a."),
 )
 
-private val FORMATO_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val AVISO_AMBAR = Color(0xFFFBBF24)
 
 /** Taxas de compra são de dias úteis: acima de três dias sem atualização, avisa que podem estar velhas. */
 private fun dataAntiga(data: String): Boolean = runCatching {
-    ChronoUnit.DAYS.between(LocalDate.parse(data, FORMATO_DATA), LocalDate.now()) > 3
+    LocalDate.parseBr(data).diasAte(LocalDate.now()) > 3
 }.getOrDefault(false)
 
-private fun taxaTexto(v: Double): String = String.format(Locale("pt", "BR"), "%.2f", v)
+private fun taxaTexto(v: Double): String = formatarDecimal(v, 2)
 
 /** Bloco "Taxas do Tesouro hoje" da subpágina Tesouro. É só informação: não é recomendação. */
 @Composable

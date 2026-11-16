@@ -16,6 +16,10 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             implementation("io.ktor:ktor-client-core:3.2.3")
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         androidMain.dependencies {
             val composeBom = project.dependencies.platform("androidx.compose:compose-bom:2024.10.01")

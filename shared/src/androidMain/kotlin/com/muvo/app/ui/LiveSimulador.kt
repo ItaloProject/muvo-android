@@ -1,5 +1,7 @@
 package com.muvo.app.ui
 
+import com.muvo.app.formato.formatarDecimal
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -308,7 +310,7 @@ private fun GraficoEvolucao(pontos: List<PontoSim>) {
 private fun round2(n: Double): Double = Math.round(n * 100) / 100.0
 
 /** Valor em reais no campo digitável, com separador de milhar e duas casas, como o site (pt-BR). */
-private fun brlCampo(v: Double): String = String.format(java.util.Locale("pt", "BR"), "%,.2f", v)
+private fun brlCampo(v: Double): String = formatarDecimal(v, 2, true)
 
 /** Percentual com duas casas e o sinal de % (nos campos e nas réguas). */
-private fun pctCampo(v: Double): String = String.format(java.util.Locale("pt", "BR"), "%.2f", v) + "%"
+private fun pctCampo(v: Double): String = formatarDecimal(v, 2) + "%"

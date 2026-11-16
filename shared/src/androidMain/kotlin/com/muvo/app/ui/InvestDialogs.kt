@@ -35,7 +35,7 @@ import com.muvo.app.data.RENDA_FIXA_CDB_LCI_LCA
 import com.muvo.app.data.RENDA_FIXA_REFERENCIA
 import com.muvo.app.data.taxaTitulo
 import com.muvo.app.ui.icons.Lucide
-import java.time.LocalDate
+import com.muvo.app.tempo.LocalDate
 
 private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
 private val TICKER = Regex("""[A-Z0-9]{4,7}""")
