@@ -251,3 +251,18 @@ Total realista: **3 a 4 semanas** a partir do momento em que o primeiro .aab est
 3. **Play Billing**: app, endpoint de verificação e RTDN.
 4. Assinatura de release, R8, ícone e capturas.
 5. Conta do Play Console e os 12 testadores.
+
+## 16. Andamento (16/11/2026)
+
+| Item | Estado |
+|---|---|
+| AGP 8.10.1 / compileSdk e targetSdk 36 | Pronto |
+| Play Billing no app (planos, compra, restaurar, gerenciar) | Pronto |
+| Play Billing no servidor (verificação, RTDN) | Pronto no código; **inativo até configurar** conta de serviço, Pub/Sub e produtos no Play Console |
+| Assinatura de release, R8, .aab, ícone, capturas e textos da loja | Pronto (conferido em aparelho real) |
+| Investir/Plano abrem na hora (cache em disco, atualiza por trás) | Pronto e conferido no aparelho |
+| Limite de uso em rotas caras (cotações) e renovação do token | Pronto, **ainda não publicado** no servidor |
+| Login com Google ponta a ponta | Bloqueado: faltam os IDs do Google Cloud (Web e Android com SHA-1) |
+| iOS: guardar sessão no Keychain | Pendente: precisa de execuções no macOS do GitHub (minutos pagos) |
+
+Cuidados com a chave de upload: ela fica em `~/.android/muvo-upload.jks` e as senhas em `~/.gradle/gradle.properties`. Faça cópia em local seguro; sem ela, atualizar o app na Play Store exige um processo de redefinição com o Google.
