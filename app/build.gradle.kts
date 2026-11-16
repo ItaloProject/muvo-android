@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.muvo.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.muvo.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         // ID de cliente OAuth (tipo Web) do Google Cloud, de gradle.properties (local) ou -PgoogleWebClientId=... Vazio = sem "Entrar com o Google".

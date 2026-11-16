@@ -79,7 +79,7 @@ compose.desktop {
 
 android {
     namespace = "com.muvo.shared"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 26
