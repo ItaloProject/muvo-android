@@ -9,66 +9,68 @@ em vez de reescrever. Caminho escolhido: **Compose Multiplatform** (Kotlin compa
   **GitHub Actions (runner macOS)**. No Windows o Gradle ignora os alvos iOS e o Android continua compilando normal.
 - Rodar no iPhone, usar TestFlight e publicar exigem conta **Apple Developer** (US$ 99/ano). Sem ela dá para
   compilar no CI e usar o simulador, mas não instalar no aparelho.
+- Minutos de macOS no GitHub custam 10x os de Linux em repositório privado; o workflow só roda sob demanda ou na branch `ios-kmp`.
 - Enquanto o app iOS não existe, o **PWA** atende o iPhone (Safari → Compartilhar → Adicionar à Tela de Início).
 
-## Versões (conferidas no Maven Central em 15/11/2026)
+## Versões
 
-| Peça | Versão |
-|---|---|
-| Compose Multiplatform | 1.12.2 |
-| Kotlin | 2.3.21 (plugin do Compose na mesma versão) |
-| Ktor client | 3.6.1 |
-| Coil 3 (multiplataforma) | 3.6.3 |
-| kotlinx-serialization-json | 1.13.0 |
-| kotlinx-datetime | 0.8.0 |
+| Peça | Versão | Por quê |
+|---|---|---|
+| Kotlin | 2.1.21 | o que o Compose Multiplatform 1.8.2 usa; plugin do Compose na mesma versão |
+| Compose Multiplatform | 1.8.2 | iOS estável desde a 1.8. A 1.12 exige AGP 9.1 e compileSdk 37, o que forçaria migrar o app Android |
+| Android Gradle Plugin | 8.7.3 | mantido; compileSdk 35 |
+| Ktor client | 3.1.3 | usa OkHttp 4.12 (as versões novas exigem OkHttp 5 e compileSdk 37) |
+| kotlinx-serialization-json | 1.8.1 | compatível com Kotlin 2.1 |
+| kotlinx-datetime | 0.6.2 | compatível com Kotlin 2.1 |
+| Coil 3 | 3.2.0 | compileSdk 35 |
+
+Quando o app Android migrar para AGP 9 e compileSdk 37, dá para subir tudo junto (Kotlin 2.3+, Compose Multiplatform 1.12+).
 
 ## Arquitetura
 
 ```
 muvo-android/
-  shared/            módulo Kotlin Multiplatform (commonMain, androidMain, iosMain)
-    commonMain/        dados, cálculos e toda a UI em Compose
+  shared/            módulo Kotlin Multiplatform
+    commonMain/        telas (Compose), dados, rede (Ktor), JSON, datas, formatação, recursos
     androidMain/       o que só existe no Android (armazenamento, PDF, abrir links)
-    iosMain/           o equivalente no iOS
+    iosMain/           o equivalente no iOS e o MainViewController
+    commonTest/        testes que rodam no Android e no iOS
   app/               só o app Android: MainActivity, manifesto, FileProvider
-  iosApp/            projeto Xcode (gerado com XcodeGen) que hospeda a tela do Compose
+  iosApp/            projeto Xcode (gerado com XcodeGen a partir de project.yml): casca em SwiftUI
 ```
 
 Regra: tudo o que puder fica em `commonMain`. O que depende da plataforma entra por `expect/actual`, com uma
-interface pequena (ex.: `Armazenamento`, `AbrirLink`, `CompartilharArquivo`).
+interface pequena em `com.muvo.app.plataforma`: `Armazenamento`, `abrirLink`, `abrirPdf`, `mostrarAviso`, `DispatcherIO`.
 
-## Código preso ao Android (levantado no projeto atual)
-
-| Peça atual | Onde | Troca multiplataforma |
-|---|---|---|
-| `org.json` | 13 arquivos em `data/` e `ui/` | `kotlinx-serialization-json` |
-| OkHttp | `MuvoApi.kt`, `TesouroRates.kt` | Ktor client (OkHttp no Android, Darwin no iOS) |
-| `SharedPreferences` | sessão em `MuvoApi`, mês do Plano | interface `Armazenamento` |
-| `java.time` | ~10 arquivos | `kotlinx-datetime` |
-| `Locale` / `NumberFormat` | formatação de moeda e data | formatador próprio em pt-BR |
-| Coil 2 | `AsyncImage` em Vídeos | Coil 3 |
-| `Context`, `Intent`, `Toast`, `FileProvider` | `MetasScreen` (PDF), `VideosScreen` (links), `MainActivity` | `expect/actual` |
-| Fontes e imagens em `res/` | tema, avatar do bot | recursos do Compose Multiplatform |
-| `AtomicInteger`, `ConcurrentHashMap` | `MuvoApi` | `kotlinx-atomicfu` ou `Mutex` |
-
-Telas (Material 3, ~28 arquivos), cálculos e ícones Lucide já são Kotlin/Compose puros e passam quase sem mudança.
+Bibliotecas próprias em Kotlin comum, com os nomes que o código já usava:
+`com.muvo.app.json` (JSONObject e JSONArray), `com.muvo.app.tempo` (LocalDate, YearMonth), `com.muvo.app.formato` (números e moeda em pt-BR).
 
 ## Fases
 
-Cada fase termina com o Android compilando e testado no celular, e com um commit próprio.
+Cada fase termina com o Android compilando e testado, e com um commit próprio.
 
-1. **PWA no iPhone.** Ajustes de Safari (ícone da tela inicial, status bar). Feito: ícone de 180x180 correto.
-2. **Módulo compartilhado.** Criar `shared`, mover `data/` e `ui/` para `commonMain` sem trocar nenhuma
-   biblioteca ainda. O Android continua igual.
-3. **Trocar as bibliotecas presas ao Android**, uma por commit: JSON, rede, datas e formatação, armazenamento,
-   imagens, recursos, PDF e links.
-4. **CI de iOS.** Workflow no GitHub Actions que compila o framework iOS e roda os testes comuns no macOS.
-5. **App iOS.** Projeto Xcode (`iosApp`) com XcodeGen, ícones e tela de abertura. Rodar no simulador no CI.
-6. **Distribuição.** Assinatura, TestFlight e publicação. Depende da conta Apple Developer.
+| Fase | Estado |
+|---|---|
+| 1. PWA no iPhone (ícone da tela inicial de 180x180) | feito |
+| 2. Módulo `shared` | feito |
+| 3. Código em Kotlin comum (JSON, rede, datas, formatação, plataforma, recursos, fontes, Coil 3) | feito; `compileCommonMainKotlinMetadata`, build do Android e 13 testes passam |
+| 4. CI do iOS (`.github/workflows/ios.yml`) | escrito, ainda não rodou |
+| 5. App iOS: projeto Xcode, ícone e tela de abertura, simulador | casca escrita (`iosApp/`), falta validar no macOS |
+| 6. Distribuição: assinatura, TestFlight, App Store | depende da conta Apple Developer |
+
+## O que só o macOS vai confirmar
+
+O código de `iosMain` e a compilação do `commonMain` para Kotlin/Native não rodam no Windows. O CI valida:
+testes comuns no simulador, o framework `Shared` e o build do app no Xcode. Itens a olhar no simulador:
+
+- fontes variáveis (DM Sans e Funnel Display) com os pesos certos;
+- teclado, área segura (notch) e rolagem;
+- relatório em PDF pela folha de compartilhar;
+- miniaturas de vídeo (Coil com Ktor/Darwin).
 
 ## Riscos e como lidar
 
-- **Visual diferente no iOS** (fontes, toque, teclado, área segura): conferir no simulador e depois no aparelho.
+- **Sessão no iOS** fica no `NSUserDefaults`. Antes de publicar, mover para o Keychain.
 - **Notificações push**: no iOS precisam de APNs, que exige a conta Apple. Fica para depois da fase 6.
-- **Tamanho do app**: o runtime do Compose pesa mais no iOS. Aceitável, medir na fase 5.
-- **Versões**: o Compose Multiplatform exige o plugin do Compose na mesma versão do Kotlin. Atualizar os dois juntos.
+- **Chamadas de rede bloqueantes** (`runBlocking` no Ktor): rodam fora da thread principal, como no Android. No iOS o pool é o `Dispatchers.Default`.
+- **Tamanho do app**: o runtime do Compose pesa mais no iOS. Medir na fase 5.

@@ -5,3 +5,8 @@ build/
 local.properties
 .DS_Store
 /app/build/
+
+# iOS: o projeto Xcode é gerado a partir de iosApp/project.yml
+iosApp/Muvo.xcodeproj/
+*.xcworkspace/
+xcuserdata/

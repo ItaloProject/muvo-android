@@ -1,0 +1,56 @@
+name: iOS
+
+# O iOS só compila em macOS. Roda sob demanda e quando o código compartilhado ou o projeto Xcode mudam
+# na branch ios-kmp. Minutos de macOS custam 10x os de Linux em repositório privado.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-kmp]
+    paths:
+      - "shared/**"
+      - "iosApp/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/ios.yml"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Testes comuns no simulador de iOS
+        run: ./gradlew :shared:iosSimulatorArm64Test
+
+      - name: Compilar o framework Kotlin para o simulador
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Instalar o XcodeGen
+        run: brew install xcodegen
+
+      - name: Gerar o projeto Xcode
+        run: xcodegen generate
+        working-directory: iosApp
+
+      - name: Compilar o app para o simulador
+        run: >
+          xcodebuild
+          -project iosApp/Muvo.xcodeproj
+          -scheme Muvo
+          -sdk iphonesimulator
+          -destination "generic/platform=iOS Simulator"
+          -configuration Debug
+          CODE_SIGNING_ALLOWED=NO
+          build
