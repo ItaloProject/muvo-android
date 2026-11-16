@@ -157,6 +157,12 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
             session = null
             return@runBlocking null
         }
+        // O servidor renova o token (7 dias a partir de agora) quando ele passa de 1 dia: guardar o novo mantém quem usa o app logado.
+        response.headers.getAll("Set-Cookie").orEmpty()
+            .firstOrNull { it.startsWith("$SESSION_COOKIE=") }
+            ?.substringAfter("=")?.substringBefore(";")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { session = it }
         val user = JSONObject(response.bodyAsText()).optJSONObject("user") ?: return@runBlocking null
         user.optString("name")
     }
