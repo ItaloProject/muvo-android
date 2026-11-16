@@ -33,6 +33,8 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
+        # O módulo Kotlin só tem os alvos iosArm64 e iosSimulatorArm64: sem simulador Intel.
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
     preBuildScripts:
       - name: Compilar e embutir o módulo Kotlin (shared)
         basedOnDependencyAnalysis: false
