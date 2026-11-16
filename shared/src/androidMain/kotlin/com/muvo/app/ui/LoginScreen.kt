@@ -42,7 +42,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.muvo.app.R
+import com.muvo.shared.R
 import com.muvo.app.data.LoginResult
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.ui.icons.Lucide

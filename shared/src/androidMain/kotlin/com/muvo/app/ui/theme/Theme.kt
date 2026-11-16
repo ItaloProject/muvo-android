@@ -11,7 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import com.muvo.app.R
+import com.muvo.shared.R
 
 /** DM Sans (texto), a mesma fonte do site. Fonte variável: o peso vem do FontVariation. */
 private fun dmSans(weight: Int, fontWeight: FontWeight) = Font(

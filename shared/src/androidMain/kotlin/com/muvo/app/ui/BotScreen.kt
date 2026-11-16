@@ -63,7 +63,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.muvo.app.R
+import com.muvo.shared.R
 import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
