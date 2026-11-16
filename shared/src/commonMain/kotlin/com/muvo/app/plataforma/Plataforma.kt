@@ -55,3 +55,31 @@ expect fun loginGoogleDisponivel(): Boolean
 
 /** Abre a escolha de conta do Google e devolve o ID token. */
 expect suspend fun entrarComGoogle(): ResultadoGoogle
+
+/** Plano vendido pela loja, com o preço já formatado pela loja (a Google Play decide moeda e arredondamento). */
+data class PlanoDaLoja(val produtoId: String, val titulo: String, val preco: String)
+
+/** Resultado de uma compra feita na loja. */
+sealed class ResultadoCompra {
+    /** Comprou: o token é o que o servidor confere na Google Play antes de liberar o acesso. */
+    data class Ok(val produtoId: String, val purchaseToken: String) : ResultadoCompra()
+
+    data object Cancelada : ResultadoCompra()
+
+    /** Pagamento ainda em análise (boleto, Pix pendente): o acesso só libera quando o Google confirmar. */
+    data object Pendente : ResultadoCompra()
+
+    data class Erro(val mensagem: String) : ResultadoCompra()
+}
+
+/** A loja (Google Play Billing) está disponível neste aparelho? */
+expect fun lojaDisponivel(): Boolean
+
+/** Planos e preços como a loja mostra. Lista vazia se a loja não responder. */
+expect suspend fun planosDaLoja(produtoIds: List<String>): List<PlanoDaLoja>
+
+/** Abre a compra na loja. `contaId` é o identificador da conta que o servidor confere depois. */
+expect suspend fun comprarPlano(produtoId: String, contaId: String): ResultadoCompra
+
+/** Assinaturas ativas deste aparelho na loja (para restaurar a compra depois de reinstalar o app). */
+expect suspend fun comprasAtivasDaLoja(): List<ResultadoCompra.Ok>

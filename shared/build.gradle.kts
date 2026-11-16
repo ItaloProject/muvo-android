@@ -44,6 +44,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.core:core-ktx:1.15.0")
+            // Assinaturas pela Google Play
+            implementation("com.android.billingclient:billing-ktx:8.3.0")
             // Entrar com o Google (Credential Manager)
             implementation("androidx.credentials:credentials:1.3.0")
             implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
@@ -88,5 +90,15 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+// Algumas bibliotecas (Play Billing, Credential Manager) trazem um kotlin-stdlib mais novo que o compilador (2.1.21),
+// que não lê o formato dele. Fixa o stdlib na versão do compilador em todos os alvos.
+configurations.all {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-stdlib")) {
+            useVersion("2.1.21")
+        }
     }
 }

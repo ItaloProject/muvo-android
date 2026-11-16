@@ -16,6 +16,10 @@ data class AccountInfo(
     val loginGoogle: Boolean = false,
     /** Conta de teste que não assinou: dia (aaaa-mm-dd...) em que os dados serão apagados. */
     val dataExclusao: String? = null,
+    /** Identificador que a compra na Google Play leva, para o servidor ligar a compra a esta conta. */
+    val billingAccountId: String? = null,
+    /** O servidor já aceita compras pela Google Play. */
+    val billingDisponivel: Boolean = false,
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -33,6 +37,8 @@ fun MuvoApi.accountInfo(): AccountInfo {
         trialDaysLeft = user.optInt("trialDaysLeft", 0),
         loginGoogle = user.optBoolean("loginGoogle", false),
         dataExclusao = if (user.isNull("dataExclusao")) null else user.optString("dataExclusao").ifBlank { null },
+        billingAccountId = if (user.isNull("billingAccountId")) null else user.optString("billingAccountId").ifBlank { null },
+        billingDisponivel = user.optBoolean("billingDisponivel", false),
     )
 }
 
@@ -70,4 +76,16 @@ fun MuvoApi.deleteAccount(senha: String?) {
     val body = JSONObject().put("confirmacao", "EXCLUIR")
     if (!senha.isNullOrEmpty()) body.put("senha", senha)
     request("DELETE", "/api/account", body)
+}
+
+/** Produtos de assinatura criados na Google Play (o mesmo que o servidor aceita). */
+val PRODUTOS_ASSINATURA = listOf("muvo_assinante", "muvo_completo")
+
+/**
+ * Entrega ao servidor o token de uma compra feita na Google Play. O servidor confere a compra com o Google
+ * e só então libera o acesso; devolve o plano liberado.
+ */
+fun MuvoApi.confirmarCompraPlay(purchaseToken: String, produtoId: String): String {
+    val resposta = request("POST", "/api/billing/google-play", JSONObject().put("purchaseToken", purchaseToken).put("productId", produtoId))
+    return JSONObject(resposta).optString("plan")
 }

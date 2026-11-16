@@ -1,5 +1,8 @@
 package com.muvo.app.ui
 
+import com.muvo.app.plataforma.abrirLink
+import com.muvo.app.plataforma.lojaDisponivel
+
 import com.muvo.app.plataforma.DispatcherIO
 
 import com.muvo.app.ui.icons.Lucide
@@ -294,6 +297,14 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
             }
         }
 
+        // Assinatura pela Google Play: quem assinou pelo app gerencia (cancela, troca a forma de pagamento) na loja.
+        if (lojaDisponivel() && info?.billingDisponivel == true && info?.trialActive != true && info?.plan != "teste") {
+            item {
+                SiteRow("Gerenciar assinatura na Google Play", Lucide.ExternalLink) {
+                    abrirLink("https://play.google.com/store/account/subscriptions?package=com.muvo.app")
+                }
+            }
+        }
         // Quem entrou com o Google não tem senha para trocar.
         if (info?.loginGoogle != true) {
             item {

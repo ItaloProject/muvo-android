@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +59,8 @@ fun MuvoApp(api: MuvoApi) {
     var conta by remember { mutableStateOf<AccountInfo?>(null) }
     /** Teste acabou ou assinatura venceu: a tela de bloqueio assume. */
     var expirada by remember { mutableStateOf(false) }
+    /** Sobe quando uma compra é confirmada: a conta é relida e a tela de bloqueio sai. */
+    var recarregar by remember { mutableIntStateOf(0) }
 
     // Qualquer chamada que o servidor recuse por falta de assinatura (402) leva à tela de bloqueio.
     LaunchedEffect(api) { api.aoExpirarAssinatura = { expirada = true } }
@@ -71,11 +74,11 @@ fun MuvoApp(api: MuvoApi) {
     }
 
     // Depois de entrar, lê a situação da conta: mostra a faixa do teste ou o bloqueio.
-    LaunchedEffect(screen) {
+    LaunchedEffect(screen, recarregar) {
         if (screen is Screen.Home) {
             val info = withContext(DispatcherIO) { runCatching { api.accountInfo() }.getOrNull() }
             conta = info
-            if (info != null && !info.subscriptionActive) expirada = true
+            if (info != null) expirada = !info.subscriptionActive
         }
     }
 
@@ -99,6 +102,9 @@ fun MuvoApp(api: MuvoApi) {
                     teste = conta?.plan == "teste",
                     loginGoogle = conta?.loginGoogle == true,
                     dataExclusao = conta?.dataExclusao,
+                    billingAccountId = conta?.billingAccountId,
+                    billingDisponivel = conta?.billingDisponivel == true,
+                    onAssinou = { recarregar++ },
                     onSair = ::sair,
                 )
             } else {

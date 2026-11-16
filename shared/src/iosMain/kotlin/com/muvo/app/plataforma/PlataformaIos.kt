@@ -99,3 +99,12 @@ actual class ArmazenamentoSeguro actual constructor(nome: String) {
 actual fun loginGoogleDisponivel(): Boolean = false
 
 actual suspend fun entrarComGoogle(): ResultadoGoogle = ResultadoGoogle.Erro("Entrar com o Google ainda não está disponível neste aparelho.")
+
+// Assinatura no iOS (StoreKit) fica para quando o app for para a App Store.
+actual fun lojaDisponivel(): Boolean = false
+
+actual suspend fun planosDaLoja(produtoIds: List<String>): List<PlanoDaLoja> = emptyList()
+
+actual suspend fun comprarPlano(produtoId: String, contaId: String): ResultadoCompra = ResultadoCompra.Erro("Compra indisponível neste aparelho.")
+
+actual suspend fun comprasAtivasDaLoja(): List<ResultadoCompra.Ok> = emptyList()
