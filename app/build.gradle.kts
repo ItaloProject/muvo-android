@@ -28,9 +28,27 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Chave de upload da Play Store: fica fora do repositório (em ~/.gradle/gradle.properties).
+    // Sem ela o build de release sai sem assinatura (serve para conferir o app, não para publicar).
+    val chaveUpload = project.findProperty("MUVO_UPLOAD_STORE_FILE") as String?
+    signingConfigs {
+        if (!chaveUpload.isNullOrBlank()) {
+            create("upload") {
+                storeFile = file(chaveUpload)
+                storePassword = project.property("MUVO_UPLOAD_STORE_PASSWORD") as String
+                keyAlias = project.property("MUVO_UPLOAD_KEY_ALIAS") as String
+                keyPassword = project.property("MUVO_UPLOAD_KEY_PASSWORD") as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: encolhe e ofusca o código. As regras que protegem o que usa reflexão estão em proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
         }
     }
 }
