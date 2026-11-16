@@ -181,6 +181,12 @@ fun PlanoScreen(api: MuvoApi) {
         reload(month)
     }
 
+    // A rede trouxe dados diferentes dos que a tela mostrou do disco: recarrega em silêncio.
+    val versaoDados = api.versaoDados
+    LaunchedEffect(versaoDados) {
+        if (versaoDados > 0 && !loading) reload(month, limparErro = false)
+    }
+
     val renda = incomes.sumOf { it.amount }
     val gasto = itens.sumOf { it.actual }
     val planejado = itens.sumOf { it.planned }

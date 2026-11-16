@@ -143,7 +143,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var query by remember { mutableStateOf("") }
     var catalogPrices by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
 
-    LaunchedEffect(reloadTick) {
+    LaunchedEffect(reloadTick, api.versaoDados) {
         try {
             val data = withContext(DispatcherIO) {
                 val acc = async { api.investmentAccounts() }

@@ -8,6 +8,15 @@ import com.muvo.app.json.JSONArray
 import com.muvo.app.json.JSONObject
 import com.muvo.app.plataforma.ArmazenamentoSeguro
 import com.muvo.app.plataforma.registrarLog
+import com.muvo.app.tempo.agoraMs
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.timeout
@@ -28,6 +37,15 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 private val CACHE_TTL = 60.seconds
+
+/** Leituras das telas de dados que também ficam guardadas no disco (cifrado) para abrir a tela na hora. */
+private val PREFIXOS_COM_DISCO = listOf(
+    "/api/investment-accounts", "/api/investments", "/api/stock-trades", "/api/market-rates", "/api/market-quotes",
+    "/api/plan-groups", "/api/plan-items", "/api/plan-income", "/api/plan-salary",
+)
+
+/** Depois de um dia a cópia em disco não é mais usada. */
+private const val VALIDADE_DISCO_MS = 24L * 60 * 60 * 1000
 
 /** Liga um log com o tempo de cada chamada (aparece no Logcat como System.out e no console do desktop). */
 private const val LOG_REDE = false
@@ -124,7 +142,7 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
             ?.substringBefore(";")
             ?: return@runBlocking LoginResult.Error("Não foi possível iniciar a sessão.")
         session = token
-        cache.store(emptyMap())
+        clearCache()
         val name = data?.optJSONObject("user")?.optString("name").orEmpty()
         LoginResult.Ok(name)
     }
@@ -156,27 +174,96 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
     private val cache = AtomicReference<Map<String, Cached>>(emptyMap())
 
     /** Qualquer escrita (POST/PUT/PATCH/DELETE) invalida tudo: o que a tela recarrega vem fresco. */
-    fun clearCache() = cache.store(emptyMap())
+    fun clearCache() {
+        cache.store(emptyMap())
+        limparDisco()
+    }
 
     private val writes = AtomicInt(0)
 
     /** Sobe a cada escrita: as abas mantidas vivas usam isso para saber que os dados envelheceram. */
     val writeVersion: Int get() = writes.load()
 
+    /*
+     * Cópia em disco (cifrada) das leituras das telas de dados. Abrir uma tela mostra na hora o que foi visto da
+     * última vez e a rede atualiza por trás; quando chega algo diferente, `versaoDados` sobe e a tela recarrega em silêncio.
+     * Escritas e a saída da conta apagam essa cópia, para nunca mostrar dado velho depois de uma mudança nem dados de outra pessoa.
+     */
+    private val disco = ArmazenamentoSeguro("cache")
+    private val trancaDisco = Mutex()
+    private val segundoPlano = CoroutineScope(SupervisorJob() + DispatcherIO)
+    private val atualizando = AtomicReference<Set<String>>(emptySet())
+
+    /** Sobe quando a rede trouxe dados diferentes dos que a tela mostrou do disco. */
+    var versaoDados by mutableIntStateOf(0)
+        private set
+
+    private fun usaDisco(path: String) = PREFIXOS_COM_DISCO.any { path.startsWith(it) }
+
+    private fun <T> comTranca(bloco: () -> T): T = runBlocking { trancaDisco.withLock { bloco() } }
+
+    private fun lerDisco(path: String): String? = comTranca {
+        val bruto = disco.ler("c:$path") ?: return@comTranca null
+        val corte = bruto.indexOf('|')
+        val quando = if (corte > 0) bruto.substring(0, corte).toLongOrNull() else null
+        if (quando == null || agoraMs() - quando > VALIDADE_DISCO_MS) null else bruto.substring(corte + 1)
+    }
+
+    private fun gravarDisco(path: String, texto: String) = comTranca {
+        disco.gravar("c:$path", "${agoraMs()}|$texto")
+        val indice = disco.ler("indice").orEmpty().split('\n').filter { it.isNotEmpty() }.toMutableSet()
+        if (indice.add(path)) disco.gravar("indice", indice.joinToString("\n"))
+    }
+
+    private fun limparDisco() = comTranca {
+        disco.ler("indice").orEmpty().split('\n').filter { it.isNotEmpty() }.forEach { disco.gravar("c:$it", null) }
+        disco.gravar("indice", null)
+    }
+
+    /** Busca na rede o que a tela já mostrou do disco; se o conteúdo mudou, avisa as telas. Descarta o resultado se houve escrita no meio. */
+    private fun atualizarPorTras(path: String, antigo: String) {
+        if (path in atualizando.load()) return
+        atualizando.store(atualizando.load() + path)
+        val escritasAoComecar = writes.load()
+        segundoPlano.launch {
+            try {
+                val novo = send("GET", path, null, null)
+                if (writes.load() == escritasAoComecar) {
+                    cache.store(cache.load() + (path to Cached(TimeSource.Monotonic.markNow(), novo)))
+                    gravarDisco(path, novo)
+                    if (novo != antigo) versaoDados++
+                }
+            } catch (_: Exception) {
+                // Sem rede agora: a tela continua com o que já mostrou.
+            } finally {
+                atualizando.store(atualizando.load() - path)
+            }
+        }
+    }
+
     /**
      * Chamada autenticada genérica. Erros da API viram exceções com a mensagem do servidor.
-     * Leituras (GET) repetidas em até [CACHE_TTL] vêm da memória; escritas limpam o cache.
+     * Leituras (GET) repetidas em até [CACHE_TTL] vêm da memória; as das telas de dados também vêm do disco
+     * (e são atualizadas por trás); escritas limpam tudo.
      */
     fun request(method: String, path: String, body: JSONObject? = null, readTimeoutSeconds: Long? = null): String {
         if (method != "GET") {
             val text = send(method, path, body, readTimeoutSeconds)
             writes.fetchAndAdd(1)
             cache.store(emptyMap())
+            limparDisco()
             return text
         }
         cache.load()[path]?.let { if (it.marca.elapsedNow() < CACHE_TTL) return it.text }
+        if (usaDisco(path)) {
+            lerDisco(path)?.let { velho ->
+                atualizarPorTras(path, velho)
+                return velho
+            }
+        }
         val text = send(method, path, body, readTimeoutSeconds)
         cache.store(cache.load() + (path to Cached(TimeSource.Monotonic.markNow(), text)))
+        if (usaDisco(path)) gravarDisco(path, text)
         return text
     }
 
@@ -230,7 +317,7 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
 
     fun logout() {
         session = null
-        cache.store(emptyMap())
+        clearCache()
     }
 }
 
