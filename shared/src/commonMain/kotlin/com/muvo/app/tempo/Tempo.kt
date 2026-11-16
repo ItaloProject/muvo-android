@@ -1,12 +1,11 @@
 package com.muvo.app.tempo
 
+import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 /*
  * Datas do app em Kotlin puro (kotlinx-datetime), com os nomes que o código já usava de java.time.
@@ -23,7 +22,7 @@ class DataInvalida(texto: String) : IllegalArgumentException("Data inválida: $t
 class LocalDate private constructor(private val data: kotlinx.datetime.LocalDate) : Comparable<LocalDate> {
     val year: Int get() = data.year
     val monthValue: Int get() = data.month.ordinal + 1
-    val dayOfMonth: Int get() = data.day
+    val dayOfMonth: Int get() = data.dayOfMonth
 
     fun withDayOfMonth(dia: Int): LocalDate = LocalDate(kotlinx.datetime.LocalDate(year, monthValue, dia))
 
@@ -52,7 +51,6 @@ class LocalDate private constructor(private val data: kotlinx.datetime.LocalDate
     override fun toString(): String = data.toString()
 
     companion object {
-        @OptIn(ExperimentalTime::class)
         fun now(): LocalDate = LocalDate(Clock.System.todayIn(TimeZone.currentSystemDefault()))
 
         /** aaaa-mm-dd. */
@@ -122,3 +120,6 @@ class YearMonth(val year: Int, val monthValue: Int) : Comparable<YearMonth> {
     }
 }
 
+
+/** Instante atual em milissegundos desde 1970. */
+fun agoraMs(): Long = Clock.System.now().toEpochMilliseconds()

@@ -21,3 +21,6 @@ expect fun abrirPdf(bytes: ByteArray, nome: String)
 
 /** Aviso curto na tela. */
 expect fun mostrarAviso(texto: String)
+
+/** Onde rodam as chamadas de rede (bloqueantes) e outras tarefas pesadas, fora da thread principal. */
+expect val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher

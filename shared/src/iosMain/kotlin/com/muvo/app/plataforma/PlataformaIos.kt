@@ -1,0 +1,80 @@
+package com.muvo.app.plataforma
+
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import platform.Foundation.NSData
+import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.NSURL
+import platform.Foundation.NSUserDefaults
+import platform.Foundation.create
+import platform.Foundation.writeToFile
+import platform.UIKit.UIActivityViewController
+import platform.UIKit.UIAlertAction
+import platform.UIKit.UIAlertActionStyleDefault
+import platform.UIKit.UIAlertController
+import platform.UIKit.UIAlertControllerStyleAlert
+import platform.UIKit.UIApplication
+import platform.UIKit.UIViewController
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
+
+/** Guarda textos pequenos no aparelho com o NSUserDefaults. O nome vira prefixo da chave. */
+actual class Armazenamento actual constructor(private val nome: String) {
+    private val padrao = NSUserDefaults.standardUserDefaults
+
+    private fun chaveCompleta(chave: String) = "$nome.$chave"
+
+    actual fun ler(chave: String): String? = padrao.stringForKey(chaveCompleta(chave))
+
+    actual fun gravar(chave: String, valor: String?) {
+        if (valor == null) padrao.removeObjectForKey(chaveCompleta(chave)) else padrao.setObject(valor, forKey = chaveCompleta(chave))
+    }
+}
+
+/** Controlador que está na frente, para apresentar folhas e alertas por cima do app. */
+private fun controladorDoTopo(): UIViewController? {
+    var controlador = UIApplication.sharedApplication.keyWindow?.rootViewController
+    while (controlador?.presentedViewController != null) {
+        controlador = controlador.presentedViewController
+    }
+    return controlador
+}
+
+private fun naThreadPrincipal(bloco: () -> Unit) {
+    dispatch_async(dispatch_get_main_queue()) { bloco() }
+}
+
+actual fun abrirLink(url: String) {
+    val alvo = NSURL.URLWithString(url) ?: return
+    naThreadPrincipal {
+        UIApplication.sharedApplication.openURL(alvo, options = emptyMap<Any?, Any>(), completionHandler = null)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+actual fun abrirPdf(bytes: ByteArray, nome: String) {
+    if (bytes.isEmpty()) return
+    val caminho = NSTemporaryDirectory().trimEnd('/') + "/" + nome
+    val dados = bytes.usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong()) }
+    dados.writeToFile(caminho, atomically = true)
+    val arquivo = NSURL.fileURLWithPath(caminho)
+    naThreadPrincipal {
+        // A folha de compartilhar oferece "Abrir no Livros", "Salvar em Arquivos", imprimir e enviar.
+        val folha = UIActivityViewController(activityItems = listOf(arquivo), applicationActivities = null)
+        controladorDoTopo()?.presentViewController(folha, animated = true, completion = null)
+    }
+}
+
+actual fun mostrarAviso(texto: String) {
+    naThreadPrincipal {
+        val alerta = UIAlertController.alertControllerWithTitle(title = null, message = texto, preferredStyle = UIAlertControllerStyleAlert)
+        alerta.addAction(UIAlertAction.actionWithTitle(title = "OK", style = UIAlertActionStyleDefault, handler = null))
+        controladorDoTopo()?.presentViewController(alerta, animated = true, completion = null)
+    }
+}
+
+// No iOS não há um pool separado para I/O; as chamadas de rede bloqueantes rodam no pool padrão.
+actual val DispatcherIO: CoroutineDispatcher = Dispatchers.Default

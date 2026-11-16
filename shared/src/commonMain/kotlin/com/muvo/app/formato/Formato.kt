@@ -58,3 +58,6 @@ fun semAcentos(texto: String): String = buildString(texto.length) {
 
 private const val COM_ACENTO = "áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ"
 private const val SEM_ACENTO = "aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN"
+
+/** Arredonda para o inteiro mais próximo, com a metade para cima (igual a `Math.round` do Java). */
+fun arredondar(valor: Double): Long = floor(valor + 0.5).toLong()

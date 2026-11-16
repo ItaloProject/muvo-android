@@ -48,3 +48,5 @@ actual fun abrirPdf(bytes: ByteArray, nome: String) {
 actual fun mostrarAviso(texto: String) {
     Toast.makeText(PlataformaAndroid.contexto, texto, Toast.LENGTH_LONG).show()
 }
+
+actual val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO
