@@ -38,7 +38,7 @@ class JsonTest {
             .put("username", "italo")
             .put("force", true)
             .put("prazo", null as String?)
-            .put("anos", JSONObject.NULL)
+            .put("anos", JSONObject.NULO)
             .put("lista", JSONArray().put("x").put(2))
         val volta = JSONObject(o.toString())
         assertEquals("italo", volta.optString("username"))

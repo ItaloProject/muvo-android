@@ -18,7 +18,7 @@ import kotlinx.serialization.json.longOrNull
 
 class JSONException(message: String) : Exception(message)
 
-/** Valor nulo do JSON, para `put("campo", valor ?: JSONObject.NULL)`. */
+/** Valor nulo do JSON, para `put("campo", valor ?: JSONObject.NULO)`. */
 private object NuloJson
 
 private fun parse(texto: String): JsonElement =
@@ -73,8 +73,8 @@ class JSONObject private constructor(private val campos: LinkedHashMap<String, J
     )
 
     companion object {
-        /** Valor nulo, como `org.json.JSONObject.NULL`. */
-        val NULL: Any = NuloJson
+        /** Valor nulo do JSON (no org.json se chamava NULL, nome que colide com a macro NULL do C no iOS). */
+        val NULO: Any = NuloJson
     }
 
     internal fun elemento(): JsonObject = JsonObject(campos)

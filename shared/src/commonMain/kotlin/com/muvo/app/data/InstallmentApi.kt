@@ -38,7 +38,7 @@ fun MuvoApi.addInstallment(description: String, totalAmount: Double, installment
         .put("total_amount", totalAmount)
         .put("installments", installments)
         .put("paid_installments", paid)
-        .put("start_date", startDate ?: JSONObject.NULL)
+        .put("start_date", startDate ?: JSONObject.NULO)
     request("POST", "/api/parcelamentos", body)
 }
 

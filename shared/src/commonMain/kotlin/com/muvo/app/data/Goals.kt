@@ -132,7 +132,7 @@ fun MuvoApi.savedGoal(): SavedGoal {
 fun MuvoApi.saveGoal(target: Double, deadlineYear: Int?, monthlyContribution: Double) {
     val body = JSONObject()
         .put("goal_target", target)
-        .put("goal_deadline_year", deadlineYear ?: JSONObject.NULL)
+        .put("goal_deadline_year", deadlineYear ?: JSONObject.NULO)
         .put("goal_monthly_contribution", monthlyContribution)
     request("POST", "/api/goals", body)
 }

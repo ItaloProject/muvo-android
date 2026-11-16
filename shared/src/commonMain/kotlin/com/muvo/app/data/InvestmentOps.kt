@@ -65,12 +65,12 @@ fun MuvoApi.criarCaixinha(
         .put("institution", institution)
         .put("is_turbo", isTurbo)
     if (isTurbo) {
-        body.put("cdi_percent", cdiPercent ?: JSONObject.NULL)
-        body.put("max_rendimento", maxRendimento ?: JSONObject.NULL)
+        body.put("cdi_percent", cdiPercent ?: JSONObject.NULO)
+        body.put("max_rendimento", maxRendimento ?: JSONObject.NULO)
     } else if (rateIndex != null) {
         body.put("rate_index", rateIndex)
         body.put("rate_value", rateValue)
-        body.put("maturity", maturity ?: JSONObject.NULL)
+        body.put("maturity", maturity ?: JSONObject.NULO)
         body.put("tax_exempt", taxExempt)
     }
     // Devolve o id da conta criada, para registrar a primeira aplicação nela.
