@@ -78,6 +78,28 @@ fun MuvoApi.deleteAccount(senha: String?) {
     request("DELETE", "/api/account", body)
 }
 
+/**
+ * Após o teste: ativa o plano gratuito permanente (com limites).
+ * O servidor deixa de bloquear com 402 e o app recarrega a conta.
+ */
+fun MuvoApi.continuarGratis(): AccountInfo {
+    val resposta = JSONObject(request("POST", "/api/account/continuar-gratis", JSONObject()))
+    val user = resposta.getJSONObject("user")
+    return AccountInfo(
+        name = user.optString("name"),
+        plan = user.optString("plan", "gratuito"),
+        subscriptionActive = user.optBoolean("subscriptionActive", true),
+        paidUntil = if (user.isNull("paidUntil")) null else user.optString("paidUntil").ifBlank { null },
+        investmentProfile = if (user.isNull("investmentProfile")) null else user.optString("investmentProfile").ifBlank { null },
+        trialActive = user.optBoolean("trialActive", false),
+        trialDaysLeft = user.optInt("trialDaysLeft", 0),
+        loginGoogle = user.optBoolean("loginGoogle", false),
+        dataExclusao = if (user.isNull("dataExclusao")) null else user.optString("dataExclusao").ifBlank { null },
+        billingAccountId = if (user.isNull("billingAccountId")) null else user.optString("billingAccountId").ifBlank { null },
+        billingDisponivel = user.optBoolean("billingDisponivel", false),
+    )
+}
+
 /** Produtos de assinatura criados na Google Play (o mesmo que o servidor aceita). */
 val PRODUTOS_ASSINATURA = listOf("muvo_assinante", "muvo_completo")
 

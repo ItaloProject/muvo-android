@@ -23,7 +23,7 @@ O Muvo organiza o seu dinheiro em um só lugar: o planejamento do mês, os inves
 • Aprenda: vídeos selecionados para entender investimentos do básico em diante.
 • Assistente: tire dúvidas sobre os seus números.
 
-Novas contas têm 3 dias de teste grátis. Depois, a assinatura é mensal e pode ser cancelada a qualquer momento na Google Play.
+Novas contas têm 3 dias de teste grátis com tudo liberado. Depois você pode continuar no Muvo Grátis (com limites) ou assinar o Assinante / Completo. A assinatura é mensal e pode ser cancelada a qualquer momento na Google Play.
 
 O Muvo é uma ferramenta de organização e informação. Os cálculos e as sugestões são estimativas e não são recomendação de investimento. Rentabilidade passada não garante resultados futuros.
 

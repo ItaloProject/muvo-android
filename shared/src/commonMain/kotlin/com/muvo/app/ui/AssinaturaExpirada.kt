@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PRODUTOS_ASSINATURA
 import com.muvo.app.data.confirmarCompraPlay
+import com.muvo.app.data.continuarGratis
 import com.muvo.app.plataforma.DispatcherIO
 import com.muvo.app.plataforma.PlanoDaLoja
 import com.muvo.app.plataforma.ResultadoCompra
@@ -102,14 +103,41 @@ fun AssinaturaExpiradaScreen(
                 append("Olá")
                 if (nome.isNotBlank()) append(", $nome")
                 append(". ")
-                append(if (teste) "Os 3 dias de teste acabaram. " else "Seu acesso expirou. ")
+                append(if (teste) "Os 3 dias de teste acabaram. " else "Seu acesso pago expirou. ")
+                append("Você pode continuar no Muvo Grátis (com limites) ou assinar.")
                 val dia = dataExclusao?.take(10)?.let { runCatching { LocalDate.parse(it).formatBr() }.getOrNull() }
-                append(if (teste && dia != null) "Seus dados ficam guardados até $dia; depois disso são apagados." else "Seus dados continuam guardados.")
+                if (teste && dia != null) append(" Se não continuar, os dados ficam guardados até $dia.")
             },
             style = SiteBody,
             color = SITE_MUTED,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        )
+
+        Button(
+            enabled = !ocupado,
+            onClick = {
+                scope.launch {
+                    ocupado = true
+                    aviso = null
+                    val ok = withContext(DispatcherIO) {
+                        runCatching { api.continuarGratis() }.onFailure {
+                            aviso = it.message ?: "Não foi possível ativar o plano grátis."
+                        }.isSuccess
+                    }
+                    if (ok) onAssinou()
+                    ocupado = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
+        ) { Text(if (ocupado) "Ativando…" else "Continuar grátis (com limites)") }
+
+        Text(
+            "Grátis permanente: planejamento e investimentos básicos. Bot e IA ficam nos planos pagos.",
+            style = SiteSub,
+            color = SITE_MUTED,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
         )
 
         if (podeComprar) {
