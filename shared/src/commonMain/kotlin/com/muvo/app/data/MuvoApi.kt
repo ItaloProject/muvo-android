@@ -316,6 +316,12 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
             val message = runCatching { JSONObject(text).optString("error") }.getOrNull().orEmpty()
             throw IllegalStateException(message.ifBlank { "Erro ${response.status.value} em $path" })
         }
+        // Troca de senha (e outras rotas) podem renovar o JWT: guardar o novo evita SESSION_REPLACED.
+        response.headers.getAll("Set-Cookie").orEmpty()
+            .firstOrNull { it.startsWith("$SESSION_COOKIE=") }
+            ?.substringAfter("=")?.substringBefore(";")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { session = it }
         text
     }
 

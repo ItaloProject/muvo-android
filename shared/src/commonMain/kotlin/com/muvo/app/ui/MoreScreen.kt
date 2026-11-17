@@ -353,12 +353,12 @@ private fun PasswordDialog(onSave: (String, String) -> Unit, onDismiss: () -> Un
     var confirmacao by remember { mutableStateOf("") }
     var mostrarAtual by remember { mutableStateOf(false) }
     var mostrarNova by remember { mutableStateOf(false) }
-    val valido = atual.isNotBlank() && nova.length >= 6 && nova == confirmacao
+    val valido = atual.isNotBlank() && nova.length >= 8 && nova == confirmacao
 
     SiteSheet(titulo = "Alterar Senha", onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoSenha(atual, { atual = it }, "Senha atual", mostrarAtual) { mostrarAtual = !mostrarAtual }
-            CampoSenha(nova, { nova = it }, "Nova senha (mín. 6 caracteres)", mostrarNova) { mostrarNova = !mostrarNova }
+            CampoSenha(nova, { nova = it }, "Nova senha (mín. 8 caracteres)", mostrarNova) { mostrarNova = !mostrarNova }
             CampoSenha(confirmacao, { confirmacao = it }, "Confirmar nova senha", mostrar = false, onAlternar = null)
             Button(
                 onClick = { onSave(atual, nova) },
