@@ -3,6 +3,8 @@ package com.muvo.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -165,7 +167,7 @@ fun TradeDialog(
     }
 }
 
-/** Hub do botão Investir: aplicar, negociar ou ir ao catálogo, como a folha de Investir do site. */
+/** Hub do botão Investir: saldo, produtos e registro na carteira. */
 @Composable
 fun HubInvestir(
     saldoEmConta: Double,
@@ -178,50 +180,89 @@ fun HubInvestir(
     onTesouro: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    PaginaInvestir(titulo = "Investir", onDismiss = onDismiss) {
-        val forma = RoundedCornerShape(8.dp)
+    PaginaInvestir(
+        titulo = "Investir",
+        descricao = "Escolha o produto ou registre o que você já aplicou.",
+        onDismiss = onDismiss,
+    ) {
+        val formaSaldo = RoundedCornerShape(16.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(forma)
-                .background(SITE_CARD_BG)
-                .border(1.dp, SITE_CARD_BORDER, forma)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .background(SITE_CARD_BG, formaSaldo)
+                .border(1.dp, SITE_CARD_BORDER, formaSaldo)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Saldo em conta", style = SiteSub, color = SITE_MUTED)
-                Text(moeda(saldoEmConta), style = SiteBodyStrong)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Saldo em conta", style = SiteMicro, color = SITE_MUTED)
+                Text(moeda(saldoEmConta), style = SiteNumberLg)
             }
             Text(
-                "Ajustar",
-                style = SiteSub.copy(fontWeight = FontWeight.Bold),
+                if (saldoEmConta > 0) "Ajustar" else "Informar",
+                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                color = SITE_FOREGROUND,
                 modifier = Modifier
+                    .heightIn(min = 36.dp)
                     .clip(CircleShape)
                     .border(1.dp, SITE_CARD_BORDER, CircleShape)
                     .clickable(onClick = onAjustarSaldo)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
-        Text("RENDA FIXA", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onTesouro)
-        DestinoInvestir("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação", Lucide.Landmark) { onRendaFixa("CDB") }
-        DestinoInvestir("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
-        DestinoEmBreve("Fundos de investimento", "Fundos que reúnem vários ativos, com gestão profissional")
 
-        Text("RENDA VARIÁVEL", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir("Ações brasileiras", "Empresas da bolsa de valores, a partir do catálogo", Lucide.TrendingUp, onCatalogo)
-        DestinoInvestir("Ações globais (BDRs)", "Empresas estrangeiras negociadas na B3, a partir do catálogo", Lucide.Globe) { onCatalogoTipo("bdr") }
-        DestinoInvestir("Fundos de índice (ETFs)", "Fundos que acompanham um índice da bolsa, a partir do catálogo", Lucide.LineChart) { onCatalogoTipo("etf") }
-        DestinoInvestir("Fundos imobiliários", "Cotas de fundos que investem em imóveis, a partir do catálogo", Lucide.Building2, onCatalogo)
-        DestinoEmBreve("Subscrições", "Direito de compra de novas ações de empresas listadas")
+        SecaoDestinos("RENDA FIXA") {
+            DestinoInvestir("Tesouro Direto", "Selic, prefixado, IPCA+", Lucide.Landmark, onTesouro)
+            DestinoDivisor()
+            DestinoInvestir("CDB", "Pós, prefixado ou IPCA", Lucide.Landmark) { onRendaFixa("CDB") }
+            DestinoDivisor()
+            DestinoInvestir("LCI · LCA", "Isentos de IR · FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
+            DestinoDivisor()
+            DestinoEmBreve("Fundos de investimento", "Gestão profissional")
+        }
 
-        Text("SUA CARTEIRA", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir(
-            "Registrar compra ou venda", "Lance uma compra ou venda de ação ou FII que você já fez",
-            Lucide.Layers, onNegociar,
-        )
+        SecaoDestinos("RENDA VARIÁVEL") {
+            DestinoInvestir("Ações brasileiras", "Catálogo da B3", Lucide.TrendingUp, onCatalogo)
+            DestinoDivisor()
+            DestinoInvestir("Ações globais (BDRs)", "Empresas no exterior via B3", Lucide.Globe) { onCatalogoTipo("bdr") }
+            DestinoDivisor()
+            DestinoInvestir("Fundos de índice (ETFs)", "Acompanham um índice", Lucide.LineChart) { onCatalogoTipo("etf") }
+            DestinoDivisor()
+            DestinoInvestir("Fundos imobiliários", "Renda com FIIs", Lucide.Building2, onCatalogo)
+            DestinoDivisor()
+            DestinoEmBreve("Subscrições", "Novas ações de empresas listadas")
+        }
+
+        SecaoDestinos("SUA CARTEIRA") {
+            DestinoInvestir(
+                "Registrar compra ou venda",
+                "Lance o que você já fez na corretora",
+                Lucide.Layers,
+                onNegociar,
+            )
+        }
     }
+}
+
+@Composable
+private fun SecaoDestinos(titulo: String, conteudo: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(titulo, style = SiteLabel, color = SITE_MUTED)
+        val forma = RoundedCornerShape(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(SITE_CARD_BG, forma)
+                .border(1.dp, SITE_CARD_BORDER, forma),
+        ) {
+            conteudo()
+        }
+    }
+}
+
+@Composable
+private fun DestinoDivisor() {
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
 }
 
 /**
@@ -252,40 +293,61 @@ fun RendaFixaSheet(grupo: String, onAplicar: (TituloAplicavel) -> Unit = {}, onD
     }
 }
 
-/** Tipo de investimento que ainda não tem tela no app: aparece para ter a visão completa, marcado como "Em breve". */
+/** Destino ainda sem tela no app. */
 @Composable
 private fun DestinoEmBreve(titulo: String, subtitulo: String) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(titulo, style = SiteBodyStrong, color = SITE_MUTED)
-                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
-            }
-            Text("Em breve", style = SiteMicro, color = SITE_MUTED)
+            Icon(Lucide.Clock, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(18.dp))
         }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong, color = SITE_MUTED)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED)
+        }
+        Text(
+            "Em breve",
+            style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+            color = SITE_MUTED,
+            modifier = Modifier
+                .background(Color(0xFF1A1A1A), RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
     }
 }
 
-/** Cartão de destino do hub: ícone, título em negrito e subtítulo, como o DestCard do site. */
+/** Linha de destino do hub: ícone, título curto e chevron. */
 @Composable
 private fun DestinoInvestir(titulo: String, subtitulo: String, icone: ImageVector, onClick: () -> Unit) {
-    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), padding = 0.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(icone, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(titulo, style = SiteBodyStrong)
-                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
-            }
-            Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
         }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
