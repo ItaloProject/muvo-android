@@ -197,7 +197,6 @@ fun PlanoScreen(api: MuvoApi) {
     val fixoPlanejado = itens.filter { it.type == "fixo" }.sumOf { it.planned }
     val variavelPlanejado = itens.filter { it.type != "fixo" }.sumOf { it.planned }
     val sobra = renda - gasto
-    val sobraPlanejada = renda - planejado
     // Itens agrupados uma vez por mudança de dados, em vez de filtrar a lista inteira para cada grupo.
     val itensPorGrupo = remember(itens) { itens.groupBy { it.groupId } }
 
@@ -240,7 +239,6 @@ fun PlanoScreen(api: MuvoApi) {
                     fixoPlanejado = fixoPlanejado,
                     variavelPlanejado = variavelPlanejado,
                     sobra = sobra,
-                    sobraPlanejada = sobraPlanejada,
                     incomes = incomes,
                     onOpenIncomes = { dialog = PlanDialog.Incomes },
                 )
@@ -469,7 +467,6 @@ private fun BudgetCard(
     fixoPlanejado: Double,
     variavelPlanejado: Double,
     sobra: Double,
-    sobraPlanejada: Double,
     incomes: List<Income>,
     onOpenIncomes: () -> Unit,
 ) {
@@ -523,6 +520,7 @@ private fun BudgetCard(
                 }
             }
 
+            // Um resumo só para gasto e sobra (sem repetir os mesmos valores em outros blocos).
             if (renda > 0) {
                 val fraction = (gasto / renda).coerceIn(0.0, 1.0).toFloat()
                 LinearProgressIndicator(
@@ -531,29 +529,35 @@ private fun BudgetCard(
                     color = if (gasto > renda) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Gasto ${moeda(gasto)}", style = SiteTiny, color = SITE_MUTED)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("GASTO", style = SiteLabel, color = SITE_MUTED)
+                    Text(moeda(gasto), style = SiteNumberMd)
                     Text(
-                        if (sobra >= 0) "Sobra ${moeda(sobra)}" else "Excedeu ${moeda(-sobra)}",
+                        if (renda > 0) "${(gasto / renda * 100).toInt()}% da renda · de ${moeda(planejado)}" else "de ${moeda(planejado)}",
                         style = SiteTiny,
-                        color = if (sobra >= 0) COLOR_SOBRA else SITE_DESTRUCTIVE,
+                        color = SITE_MUTED,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text("SOBRA", style = SiteLabel, color = SITE_MUTED)
+                    Text(
+                        if (renda > 0) moeda(sobra) else "—",
+                        style = SiteNumberMd,
+                        color = when {
+                            renda <= 0 -> SITE_MUTED
+                            sobra >= 0 -> COLOR_SOBRA
+                            else -> SITE_DESTRUCTIVE
+                        },
                     )
                 }
             }
 
+            // Detalhe por tipo: o planejado de cada um aparece só aqui.
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Fixos", moeda(fixo), "de ${moeda(fixoPlanejado)}", COLOR_FIXO, Modifier.weight(1f))
                 StatTile("Variáveis", moeda(variavel), "de ${moeda(variavelPlanejado)}", COLOR_VARIAVEL, Modifier.weight(1f))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Gasto total", moeda(gasto), "de ${moeda(planejado)}", null, Modifier.weight(1f))
-                StatTile(
-                    "Sobra",
-                    if (renda > 0) moeda(sobra) else "—",
-                    if (renda > 0) "de ${moeda(sobraPlanejada)}" else "",
-                    COLOR_SOBRA,
-                    Modifier.weight(1f),
-                )
             }
         }
     }
@@ -637,7 +641,7 @@ private fun LazyListScope.GroupCardItems(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     Text(
-                        "gasto${if (planned > 0) " de ${moeda(planned)} planejado" else ""} · ${groupItems.size} ${if (groupItems.size == 1) "item" else "itens"}",
+                        "${if (planned > 0) "planejado ${moeda(planned)} · " else ""}${groupItems.size} ${if (groupItems.size == 1) "item" else "itens"}",
                         style = SiteMicro,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
