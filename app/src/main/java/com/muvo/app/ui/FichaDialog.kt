@@ -1,25 +1,22 @@
 package com.muvo.app.ui
 
-import com.muvo.app.ui.icons.Lucide
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,18 +28,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.FiiInfo
-import com.muvo.app.data.fiiInfo
-import com.muvo.app.data.detectAssetType
+import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.Provento
 import com.muvo.app.data.StockInfo
 import com.muvo.app.data.addProvento
 import com.muvo.app.data.deleteProvento
+import com.muvo.app.data.detectAssetType
+import com.muvo.app.data.fiiInfo
 import com.muvo.app.data.proventos
 import com.muvo.app.data.stockInfo
+import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -98,118 +97,154 @@ fun FichaDialog(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = SITE_BACKGROUND) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(ticker, style = SiteHeading)
-                        info?.name?.takeIf { it.isNotBlank() }?.let {
-                            Text(it, style = SiteSub, color = SITE_MUTED)
-                        }
-                    }
-                    TextButton(onClick = onDismiss) { Text("Fechar") }
-                }
-            }
+    val tipo = detectAssetType(ticker)
+    PaginaInvestir(
+        titulo = ticker,
+        descricao = info?.name?.takeIf { it.isNotBlank() } ?: tipo,
+        onDismiss = onDismiss,
+    ) {
+        if (quantidade > 0) {
+            ResumoTituloAplicacao(
+                nome = if (quantidade == 1.0) "1 cota" else "${numeroCurto(quantidade)} cotas",
+                taxa = preco?.let { moeda(it * quantidade) } ?: "Sem cotação",
+                detalhe = if (preco != null) "Cotação ${moeda(preco)} · sua posição" else "Sua posição neste papel",
+                destaqueVerde = preco != null,
+            )
+        } else if (preco != null) {
+            ResumoTituloAplicacao(
+                nome = ticker,
+                taxa = moeda(preco),
+                detalhe = "$tipo · cotação atual",
+            )
+        }
 
-            // Sem cotas (ficha aberta do catálogo), o bloco "Sua posição" não aparece.
-            if (quantidade > 0) item {
-                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("SUA POSIÇÃO", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
-                        Text("${numeroCurto(quantidade)} cotas", style = SiteStat)
-                        if (preco != null) {
-                            Text("Cotação ${moeda(preco)} · valor ${moeda(preco * quantidade)}", style = SiteSub, color = SITE_MUTED)
-                        } else {
-                            Text("Sem cotação agora", style = SiteSub, color = SITE_MUTED)
-                        }
-                    }
-                }
+        if (loading) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = SITE_FOREGROUND)
+                Text("Carregando ficha…", style = SiteMicro, color = SITE_MUTED)
             }
-
-            if (loading) {
-                item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 8.dp)) }
-            } else {
-                fii?.let { f ->
-                    item {
-                        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("DADOS DO FUNDO", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
-                                f.segmento?.let { Text("Segmento: $it", style = SiteSub) }
-                                f.tipoFundo?.let { Text("Tipo de fundo: $it", style = SiteSub) }
-                                Text("Val. patrimonial p/ cota: ${f.valPatrimonialCota?.let { moeda(it) } ?: "—"}", style = SiteSub)
-                                Text(
-                                    "Último rendimento: ${f.ultimoRendimento?.let { moeda(it) + (f.ultimoRendimentoRef?.let { r -> " ($r)" } ?: "") } ?: "—"}",
-                                    style = SiteSub,
-                                )
-                                Text("Valor patrimonial: ${f.valorPatrimonial?.let { moeda(it) } ?: "—"}", style = SiteSub)
-                            }
-                        }
+        } else {
+            fii?.let { f ->
+                GrupoListaInvestir("DADOS DO FUNDO") {
+                    f.segmento?.let { LinhaDadoFicha("Segmento", it) }
+                    f.tipoFundo?.let {
+                        DivisorListaInvestir()
+                        LinhaDadoFicha("Tipo de fundo", it)
                     }
-                }
-                info?.let { i ->
-                    item {
-                        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("DADOS DO PAPEL", style = SiteLabel, color = SITE_MUTED, fontWeight = FontWeight.Bold)
-                                i.segmento?.let { Text("Setor: $it", style = SiteSub) }
-                                i.pl?.let { Text("P/L: ${numeroCurto(it)}", style = SiteSub) }
-                                i.dividendYieldPct?.let { Text("Dividend yield 12 meses: ${numeroCurto(it)}%", style = SiteSub) }
-                                if (i.minimo52s != null && i.maximo52s != null) {
-                                    Text(
-                                        "Faixa de 52 semanas: ${moeda(i.minimo52s)} a ${moeda(i.maximo52s)}",
-                                        style = SiteSub,
-                                    )
-                                }
-                                i.ultimoProvento?.let {
-                                    Text(
-                                        "Último provento: ${moeda(it)}${i.ultimoProventoTipo?.let { t -> " ($t)" } ?: ""}",
-                                        style = SiteSub,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "PROVENTOS REGISTRADOS",
-                        style = SiteLabel,
-                        color = SITE_MUTED,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
+                    DivisorListaInvestir()
+                    LinhaDadoFicha("Val. patrimonial p/ cota", f.valPatrimonialCota?.let { moeda(it) } ?: "—")
+                    DivisorListaInvestir()
+                    LinhaDadoFicha(
+                        "Último rendimento",
+                        f.ultimoRendimento?.let { moeda(it) + (f.ultimoRendimentoRef?.let { r -> " ($r)" } ?: "") } ?: "—",
                     )
-                    OutlinedButton(onClick = { novo = true }) { Text("Registrar") }
+                    DivisorListaInvestir()
+                    LinhaDadoFicha("Valor patrimonial", f.valorPatrimonial?.let { moeda(it) } ?: "—")
                 }
+            }
+            info?.let { i ->
+                GrupoListaInvestir("DADOS DO PAPEL") {
+                    val linhas = buildList {
+                        i.segmento?.let { add("Setor" to it) }
+                        i.pl?.let { add("P/L" to numeroCurto(it)) }
+                        i.dividendYieldPct?.let { add("Rendimento de dividendos (12 meses)" to "${numeroCurto(it)}%") }
+                        if (i.minimo52s != null && i.maximo52s != null) {
+                            add("Faixa de 52 semanas" to "${moeda(i.minimo52s)} a ${moeda(i.maximo52s)}")
+                        }
+                        i.ultimoProvento?.let {
+                            add(
+                                "Último provento" to
+                                    moeda(it) + (i.ultimoProventoTipo?.let { t -> " ($t)" } ?: ""),
+                            )
+                        }
+                    }
+                    linhas.forEachIndexed { index, (rotulo, valor) ->
+                        LinhaDadoFicha(rotulo, valor)
+                        if (index < linhas.lastIndex) DivisorListaInvestir()
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "PROVENTOS REGISTRADOS",
+                    style = SiteLabel,
+                    color = SITE_MUTED,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    "Registrar",
+                    style = SiteMicro.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                    color = SITE_FOREGROUND,
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                        .clickable { novo = true }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                )
             }
 
             error?.let { message ->
-                item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
+                Text(message, color = SITE_DESTRUCTIVE, style = SiteMicro)
             }
 
-            if (!loading && lista.isEmpty()) {
-                item { Text("Nenhum provento registrado para $ticker.", color = SITE_MUTED, style = SiteSub) }
-            }
-
-            items(lista, key = { it.id }) { p ->
-                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                    Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(moeda(p.amount), style = SiteStat)
-                            Text("${p.type} · dia ${p.paymentDay}", style = SiteLabel, color = SITE_MUTED)
-                        }
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable { submit { api.deleteProvento(p.id) } },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Lucide.Trash2, contentDescription = "Excluir provento", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+            when {
+                loading -> Unit
+                lista.isEmpty() -> {
+                    val forma = RoundedCornerShape(16.dp)
+                    Text(
+                        "Nenhum provento registrado para $ticker.",
+                        style = SiteBody,
+                        color = SITE_MUTED,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(SITE_CARD_BG, forma)
+                            .border(1.dp, SITE_CARD_BORDER, forma)
+                            .padding(16.dp),
+                    )
+                }
+                else -> {
+                    GrupoListaInvestir("LANÇAMENTOS") {
+                        lista.forEachIndexed { index, p ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 64.dp)
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Lucide.Wallet, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(moeda(p.amount), style = SiteBodyStrong)
+                                    Text("${p.type} · dia ${p.paymentDay}", style = SiteMicro, color = SITE_MUTED)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .clickable { submit { api.deleteProvento(p.id) } },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Lucide.Trash2, contentDescription = "Excluir provento", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                            if (index < lista.lastIndex) DivisorListaInvestir()
                         }
                     }
                 }
@@ -219,9 +254,10 @@ fun FichaDialog(
 
     if (novo) {
         NovoProventoDialog(
-            onSave = { valor, dia, tipo ->
+            ticker = ticker,
+            onSave = { valor, dia, tipoProvento ->
                 novo = false
-                submit { api.addProvento(ticker, valor, dia, tipo) }
+                submit { api.addProvento(ticker, valor, dia, tipoProvento) }
             },
             onDismiss = { novo = false },
         )
@@ -229,7 +265,22 @@ fun FichaDialog(
 }
 
 @Composable
-private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss: () -> Unit) {
+private fun LinhaDadoFicha(rotulo: String, valor: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(rotulo, style = SiteMicro, color = SITE_MUTED, modifier = Modifier.weight(1f))
+        Text(valor, style = SiteBodyStrong)
+    }
+}
+
+@Composable
+private fun NovoProventoDialog(ticker: String, onSave: (Double, Int, String) -> Unit, onDismiss: () -> Unit) {
     var valor by remember { mutableStateOf("") }
     var dia by remember { mutableStateOf("") }
     var tipo by remember { mutableStateOf("Dividendo") }
@@ -237,37 +288,51 @@ private fun NovoProventoDialog(onSave: (Double, Int, String) -> Unit, onDismiss:
     val diaNum = dia.trim().toIntOrNull()
     val valido = valorNum != null && valorNum > 0 && diaNum != null && diaNum in 1..31
 
-    SiteSheet(titulo = "Registrar provento", onDismiss = onDismiss) {
-        SiteCampo(
-            rotulo = "Valor por cota",
-            valor = valor,
-            onValor = { valor = it },
-            prefixo = "R$",
-            placeholder = "0,00",
-            tecladoNumerico = true,
-            grande = true,
+    PaginaInvestir(
+        titulo = "Registrar provento",
+        descricao = "Lance o valor por cota que $ticker paga.",
+        onDismiss = onDismiss,
+    ) {
+        ResumoTituloAplicacao(
+            nome = ticker,
+            taxa = tipo,
+            detalhe = "Provento registrado na sua carteira",
+            destaqueVerde = false,
         )
-        SiteCampo(
-            rotulo = "Dia do pagamento (1 a 31)",
-            valor = dia,
-            onValor = { dia = it.filter { c -> c.isDigit() }.take(2) },
-            tecladoNumerico = true,
-        )
-        SiteRotuloCampo("Tipo")
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            TIPOS_PROVENTO.forEach { t ->
-                FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t) })
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SiteCampo(
+                rotulo = "Valor por cota",
+                valor = valor,
+                onValor = { valor = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(
+                rotulo = "Dia do pagamento (1 a 31)",
+                valor = dia,
+                onValor = { dia = it.filter { c -> c.isDigit() }.take(2) },
+                tecladoNumerico = true,
+            )
+            SiteRotuloCampo("Tipo")
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                TIPOS_PROVENTO.forEach { t ->
+                    FilterChip(selected = tipo == t, onClick = { tipo = t }, label = { Text(t) })
+                }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
-            Button(onClick = { onSave(valorNum ?: 0.0, diaNum ?: 1, tipo) }, enabled = valido, modifier = Modifier.weight(1f)) {
-                Text("Salvar")
-            }
-        }
+
+        RodapeFolha(
+            textoSalvar = "Registrar provento",
+            habilitado = valido,
+            onSalvar = { onSave(valorNum ?: 0.0, diaNum ?: 1, tipo) },
+            onCancelar = onDismiss,
+        )
     }
 }
 
