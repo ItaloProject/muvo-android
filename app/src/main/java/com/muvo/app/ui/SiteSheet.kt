@@ -142,7 +142,9 @@ fun SiteCampo(
         SiteRotuloCampo(rotulo)
         BasicTextField(
             value = valor,
-            onValueChange = onValor,
+            onValueChange = { digitado ->
+                onValor(if (prefixo == "R$") mascaraMoeda(digitado) else digitado)
+            },
             singleLine = true,
             textStyle = (if (grande) SiteNumberLg else SiteBodyStrong).copy(color = SITE_FOREGROUND),
             cursorBrush = SolidColor(SITE_FOREGROUND),

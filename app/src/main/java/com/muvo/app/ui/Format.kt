@@ -1,11 +1,14 @@
 package com.muvo.app.ui
 
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val PT_BR = Locale("pt", "BR")
+private val VALOR_EDITAVEL = DecimalFormat("#,##0.00", DecimalFormatSymbols(PT_BR))
 
 /** Moeda no padrão do site: R$ 1.234,56. */
 val MOEDA: NumberFormat = NumberFormat.getCurrencyInstance(PT_BR)
@@ -23,6 +26,21 @@ fun parseMoeda(text: String): Double? {
 /** Valor como aparece num campo editável: 1234.5 vira "1234,50". Zero vira campo vazio. */
 fun numeroEditavel(value: Double): String =
     if (value == 0.0) "" else String.format(PT_BR, "%.2f", value)
+
+/** Valor monetário editável com centavos e milhares: 1234.5 vira "1.234,50". */
+fun valorMonetarioEditavel(value: Double): String =
+    if (value == 0.0) "" else VALOR_EDITAVEL.format(value)
+
+/**
+ * Máscara monetária durante a digitação. Cada algarismo novo entra como centavo:
+ * "1" → "0,01", "123456" → "1.234,56".
+ */
+fun mascaraMoeda(text: String): String {
+    val digitos = text.filter(Char::isDigit).takeLast(15)
+    if (digitos.isEmpty()) return ""
+    val centavos = digitos.toLongOrNull() ?: return ""
+    return VALOR_EDITAVEL.format(centavos / 100.0)
+}
 
 /** Mês no formato AAAA-MM, com o nome por extenso: "Novembro 2026". */
 fun mesLabel(month: String): String {

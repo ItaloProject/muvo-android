@@ -1103,9 +1103,9 @@ private fun GoalDialog(
     onSave: (Double, Int?, Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var renda by remember { mutableStateOf(initialRenda?.let { numeroEditavel(it) } ?: "") }
+    var renda by remember { mutableStateOf(initialRenda?.let { valorMonetarioEditavel(it) } ?: "") }
     var prazo by remember { mutableStateOf(initialPrazo?.toString() ?: "") }
-    var aporte by remember { mutableStateOf(initialAporte?.let { numeroEditavel(it) } ?: "") }
+    var aporte by remember { mutableStateOf(initialAporte?.let { valorMonetarioEditavel(it) } ?: "") }
     val rendaValue = parseMoeda(renda)
     val aporteValue = if (aporte.isBlank()) 0.0 else parseMoeda(aporte)
     val prazoValue = prazo.trim().toIntOrNull()
@@ -1120,6 +1120,7 @@ private fun GoalDialog(
                 valor = renda,
                 onValor = { renda = it },
                 placeholder = "Ex.: 5.000",
+                prefixo = "R$",
                 tecladoNumerico = true,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1137,6 +1138,7 @@ private fun GoalDialog(
                     onValor = { aporte = it },
                     modifier = Modifier.weight(1f),
                     placeholder = "Ex.: 1.000",
+                    prefixo = "R$",
                     tecladoNumerico = true,
                 )
             }

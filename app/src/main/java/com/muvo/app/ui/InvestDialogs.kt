@@ -118,7 +118,7 @@ fun TradeDialog(
     LaunchedEffect(quantity) {
         val q = parseMoeda(quantity)
         if (q != null && q > 0 && precoAtual != null) {
-            price = numeroEditavel(q * precoAtual)
+            price = valorMonetarioEditavel(q * precoAtual)
         }
     }
 
@@ -292,7 +292,7 @@ private fun DestinoInvestir(titulo: String, subtitulo: String, icone: ImageVecto
 /** Saldo em conta: mostra o saldo atual e lança a diferença (igual ao site). */
 @Composable
 fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
-    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    var texto by remember { mutableStateOf(valorMonetarioEditavel(inicial)) }
     val valor = parseMoeda(texto)
     SiteSheet(
         titulo = "Ajustar saldo em conta",
@@ -320,7 +320,7 @@ fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit)
 /** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra. */
 @Composable
 fun TurboSaldoDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
-    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    var texto by remember { mutableStateOf(valorMonetarioEditavel(inicial)) }
     val valor = parseMoeda(texto)
     SiteSheet(
         titulo = "Atualizar Turbo",

@@ -819,7 +819,7 @@ private fun ItemRow(
     onDelete: () -> Unit,
 ) {
     // O campo do gasto real só salva quando sai do foco ou ao confirmar no teclado.
-    var text by remember(item.id, item.actual) { mutableStateOf(numeroEditavel(item.actual)) }
+    var text by remember(item.id, item.actual) { mutableStateOf(valorMonetarioEditavel(item.actual)) }
     var hadFocus by remember { mutableStateOf(false) }
     var actionsOpen by remember(item.id) { mutableStateOf(false) }
     val commit = {
@@ -866,7 +866,7 @@ private fun ItemRow(
             Text("GASTO REAL", style = SiteLabel.copy(fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 1.sp), color = SITE_MUTED)
             BasicTextField(
                 value = text,
-                onValueChange = { text = it },
+                onValueChange = { text = mascaraMoeda(it) },
                 singleLine = true,
                 textStyle = SiteBodyStrong.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
@@ -1005,8 +1005,8 @@ private fun ItemDialog(
     var groupId by remember { mutableStateOf(defaultGroupId) }
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var type by remember { mutableStateOf(initial?.type ?: "fixo") }
-    var planned by remember { mutableStateOf(numeroEditavel(initial?.planned ?: 0.0)) }
-    var actual by remember { mutableStateOf(numeroEditavel(initial?.actual ?: 0.0)) }
+    var planned by remember { mutableStateOf(valorMonetarioEditavel(initial?.planned ?: 0.0)) }
+    var actual by remember { mutableStateOf(valorMonetarioEditavel(initial?.actual ?: 0.0)) }
     val plannedValue = parseMoeda(planned)
     val actualValue = parseMoeda(actual)
     val valid = name.isNotBlank() && groupId.isNotBlank() &&
