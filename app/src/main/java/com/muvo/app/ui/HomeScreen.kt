@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -151,7 +150,11 @@ fun HomeScreen(api: MuvoApi, name: String) {
         }
     }
 
-    val d = dados
+    // Igual ao site (src/app/page.tsx): enquanto carrega, só o rato correndo.
+    val d = dados ?: run {
+        SplashLoading()
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -165,16 +168,12 @@ fun HomeScreen(api: MuvoApi, name: String) {
             Text("Visão geral das suas finanças", style = SiteBody, color = SITE_MUTED)
         }
 
-        if (d == null) {
-            CircularProgressIndicator(modifier = Modifier.padding(vertical = 24.dp))
-        } else {
-            KpiStack(d)
-            RendaPassivaCard(d.patrimonio)
-            Distribuicao(d)
-            PlanejamentoPorGrupo(d)
-            ParcelamentosAtivos(d.parcelas)
-            ContasDeInvestimento(d)
-        }
+        KpiStack(d)
+        RendaPassivaCard(d.patrimonio)
+        Distribuicao(d)
+        PlanejamentoPorGrupo(d)
+        ParcelamentosAtivos(d.parcelas)
+        ContasDeInvestimento(d)
     }
 }
 
