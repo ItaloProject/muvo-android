@@ -103,13 +103,14 @@ fun InvestmentDialog(
 @Composable
 fun TradeDialog(
     tickerInicial: String = "",
+    precoAtual: Double? = null,
     onSave: (ticker: String, type: String, quantity: Double, price: Double, date: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var type by remember { mutableStateOf("compra") }
     var ticker by remember { mutableStateOf(tickerInicial) }
     var quantity by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf(precoAtual?.let { numeroEditavel(it) } ?: "") }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
     val qty = parseMoeda(quantity)
     val preco = parseMoeda(price)

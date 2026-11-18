@@ -119,6 +119,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var subCaixinha by remember { mutableStateOf<String?>(null) }
     // Código pré-preenchido na compra, quando a compra vem de uma linha do catálogo.
     var tradeTicker by remember { mutableStateOf("") }
+    var tradePrice by remember { mutableStateOf<Double?>(null) }
     // Tipo pré-selecionado na folha Nova caixinha ("turbo", "emergencia" ou "investimentos").
     var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
     // Grupo de renda fixa aberto pelo menu de categorias ("CDB" ou "LCI · LCA").
@@ -605,6 +606,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                             price = price,
                             onComprar = {
                                 tradeTicker = entry.ticker
+                                tradePrice = price
                                 dialog = "trade"
                             },
                             onInfo = { fichaTicker = entry.ticker },
@@ -613,6 +615,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     item {
                         BotaoCodigoManual(fii = kind == "fii") {
                             tradeTicker = ""
+                            tradePrice = null
                             dialog = "trade"
                         }
                     }
@@ -648,6 +651,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
         )
         "trade" -> TradeDialog(
             tickerInicial = tradeTicker,
+            precoAtual = tradePrice,
             onSave = { ticker, type, quantity, price, date ->
                 dialog = null
                 submit { api.addStockTrade(ticker, type, quantity, price, date) }
