@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -59,12 +60,14 @@ fun MuvoApp(api: MuvoApi) {
         screen = if (name != null) Screen.Home(name) else Screen.Login
     }
 
-    when (val current = screen) {
-        Screen.Checking -> SplashLoading()
-        Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
-        is Screen.Home -> AppShell(api, current.name) {
-            api.logout()
-            screen = Screen.Login
+    Crossfade(targetState = screen, label = "screen-transition") { current ->
+        when (current) {
+            Screen.Checking -> SplashLoading()
+            Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
+            is Screen.Home -> AppShell(api, current.name) {
+                api.logout()
+                screen = Screen.Login
+            }
         }
     }
 }
