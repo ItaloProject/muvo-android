@@ -214,7 +214,7 @@ private fun DicaButton() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(Lucide.Lightbulb, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+        Icon(Lucide.Lightbulb, contentDescription = null, tint = Color(0xFFC2A878), modifier = Modifier.size(16.dp))
         Text("Dica", style = SiteBody, fontWeight = FontWeight.Medium)
     }
     if (aberta) {

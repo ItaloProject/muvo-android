@@ -49,9 +49,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val OURO = Color(0xFFF59E0B)
+private val OURO = Color(0xFFC2A878)
 
-/** Janela da dica do dia: o Muvo estrategista (rato jogando xadrez) entrega a dica com brilho dourado. */
+/** Janela da dica do dia: o Muvo estrategista (rato jogando xadrez) entrega a dica com um brilho discreto em areia fosca. */
 @Composable
 fun DicaDialog(dica: String, onDismiss: () -> Unit) {
     val forma = RoundedCornerShape(28.dp)
@@ -73,10 +73,10 @@ fun DicaDialog(dica: String, onDismiss: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 70.dp)
-                    .shadow(24.dp, forma, ambientColor = OURO, spotColor = OURO)
+                    .shadow(20.dp, forma, ambientColor = OURO.copy(alpha = 0.35f), spotColor = OURO.copy(alpha = 0.35f))
                     .clip(forma)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF2B2008), Color(0xFF151515), Color(0xFF111111))))
-                    .border(1.dp, OURO.copy(alpha = 0.35f), forma)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF1D1A15), Color(0xFF151412), Color(0xFF111111))))
+                    .border(1.dp, OURO.copy(alpha = 0.30f), forma)
                     .padding(start = 24.dp, end = 24.dp, top = 76.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -90,7 +90,7 @@ fun DicaDialog(dica: String, onDismiss: () -> Unit) {
                     color = SITE_MUTED,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                Text("“", color = OURO.copy(alpha = 0.6f), fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp).height(40.dp))
+                Text("“", color = OURO.copy(alpha = 0.55f), fontSize = 44.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp).height(40.dp))
                 Text(
                     dica,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -109,7 +109,7 @@ fun DicaDialog(dica: String, onDismiss: () -> Unit) {
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Entendi", color = Color(0xFF1A1200), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Entendi", color = Color(0xFF17130B), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             // Brilho atrás do mascote e o rato sobrepondo a borda superior do cartão.
@@ -117,7 +117,7 @@ fun DicaDialog(dica: String, onDismiss: () -> Unit) {
                 modifier = Modifier
                     .offset(y = (-14).dp)
                     .size(200.dp)
-                    .background(Brush.radialGradient(listOf(OURO.copy(alpha = 0.38f), Color.Transparent)), CircleShape),
+                    .background(Brush.radialGradient(listOf(OURO.copy(alpha = 0.16f), Color.Transparent)), CircleShape),
             )
             Image(
                 painter = painterResource(R.drawable.muvo_xadrez),
