@@ -1,6 +1,5 @@
 package com.muvo.app.ui
 
-import android.view.WindowManager
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -19,16 +18,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -42,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +61,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -77,7 +78,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.muvo.app.R
 import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
@@ -91,22 +91,29 @@ import kotlinx.coroutines.withContext
 /** Uma fala da conversa, com os botões sugeridos pela resposta. */
 private data class ChatLine(val message: BotMessage, val actions: List<BotActionItem> = emptyList())
 
+private data class SugestaoBot(
+    val titulo: String,
+    val detalhe: String,
+    val pergunta: String,
+)
+
 private val SUGESTOES = listOf(
-    "Visão da carteira" to "Me mostre a visão da minha carteira.",
-    "Rebalancear" to "Onde devo aportar este mês?",
-    "Avisos" to "Quais são meus avisos agora?",
-    "Meta de renda" to "Como está a minha meta de renda?",
+    SugestaoBot("Visão da carteira", "Patrimônio, renda e alertas", "Me mostre a visão da minha carteira."),
+    SugestaoBot("Rebalancear carteira", "Onde aportar pelo seu perfil", "Onde devo aportar este mês?"),
+    SugestaoBot("Avisos", "Quedas, Turbo e vencimentos", "Quais são meus avisos agora?"),
+    SugestaoBot("Meta de renda", "Quanto falta e como fechar", "Como está a minha meta de renda?"),
 )
 
 private const val SAUDACAO = "Olá, eu sou o Muvo."
-private const val APRESENTACAO =
-    "Leio sua carteira e ajudo a **rebalancear**, tirar dúvidas e acompanhar **avisos** e a **meta**. Por onde começamos?"
+private const val APRESENTACAO = "Posso ajudar com a carteira agora. Por onde começamos?"
 
 private val TituloChat = SiteHeading.copy(fontSize = 20.sp, lineHeight = 24.sp)
 private val TituloSaudacao = SiteHeading.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
 private val TextoResposta = SiteBody.copy(fontWeight = FontWeight.Normal, lineHeight = 22.sp)
 private val TextoUsuario = SiteBodyStrong.copy(fontWeight = FontWeight.Medium)
 private val TextoChip = SiteSub.copy(fontWeight = FontWeight.Medium)
+private val TextoSugestaoTitulo = SiteBodyStrong.copy(fontSize = 14.sp, lineHeight = 18.sp)
+private val TextoSugestaoDetalhe = SiteSub.copy(fontSize = 12.sp, lineHeight = 16.sp)
 
 private val ALVO_MIN = 48.dp
 private val FormaCampo = RoundedCornerShape(16.dp)
@@ -119,12 +126,6 @@ private val FormaErro = RoundedCornerShape(12.dp)
 fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: () -> Unit, perguntaInicial: String? = null) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val view = LocalView.current
-    // Sem pan/resize nativo: o imePadding do Compose sobe o composer.
-    SideEffect {
-        (view.parent as? DialogWindowProvider)?.window
-            ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-    }
     var lines by remember { mutableStateOf<List<ChatLine>>(emptyList()) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -180,12 +181,12 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
     val podeEnviar = !busy && input.isNotBlank()
     val statusTexto = if (busy) "Analisando sua carteira…" else "Assistente da carteira"
 
+    // Insets só no header (status) e no composer (IME ∪ nav): evita vão preto entre teclado e input.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SITE_BACKGROUND)
-            .statusBarsPadding()
-            .imePadding(),
+            .statusBarsPadding(),
     ) {
         // Cabeçalho fixo: identidade + status + ações 48dp.
         Row(
@@ -240,17 +241,10 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                 Assistente {
                     Text(SAUDACAO, style = TituloSaudacao, color = SITE_FOREGROUND)
                     Spacer(Modifier.height(4.dp))
-                    Resposta(APRESENTACAO)
+                    Text(APRESENTACAO, style = TextoResposta, color = SITE_FOREGROUND.copy(alpha = 0.88f))
                     if (lines.isEmpty() && !busy) {
                         Spacer(Modifier.height(4.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            SUGESTOES.forEach { (label, phrase) ->
-                                ChipBot(label, enabled = !busy) { send(phrase) }
-                            }
-                        }
+                        ListaSugestoes(enabled = !busy, onEscolher = { send(it) })
                     }
                 }
             }
@@ -331,14 +325,16 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
             }
         }
 
-        // Composer: campo largo + envio circular 48dp, sempre acima do IME/nav.
+        // Composer na Activity: ime ∪ nav sobe o campo e cola no teclado (sem Dialog).
+        val tecladoAberto = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+        val paddingBaixo = if (tecladoAberto) 0.dp else 10.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .drawBehind { linhaSuperior(SITE_CARD_BORDER) }
                 .background(SITE_BACKGROUND)
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = paddingBaixo),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -518,7 +514,51 @@ private fun ItemLista(marcador: String, conteudo: String) {
     }
 }
 
-/** Sugestão/ação: pílula com alvo mínimo 48dp. */
+/**
+ * Menu inicial: um bloco só com divisores (sem card por linha).
+ * Ícone + título + detalhe + seta, full-width.
+ */
+@Composable
+private fun ListaSugestoes(enabled: Boolean = true, onEscolher: (String) -> Unit) {
+    val forma = remember { RoundedCornerShape(12.dp) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(SITE_CARD_BG)
+            .border(1.dp, SITE_CARD_BORDER, forma),
+    ) {
+        SUGESTOES.forEachIndexed { index, s ->
+            if (index > 0) {
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+            }
+            val icone = when (s.titulo) {
+                "Visão da carteira" -> Lucide.Wallet
+                "Rebalancear carteira" -> Lucide.Scale
+                "Avisos" -> Lucide.Bell
+                else -> Lucide.Target
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ALVO_MIN)
+                    .clickable(enabled = enabled) { onEscolher(s.pergunta) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(icone, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(18.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(s.titulo, style = TextoSugestaoTitulo, color = SITE_FOREGROUND, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.detalhe, style = TextoSugestaoDetalhe, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** Follow-up curto após uma resposta: pílula compacta (não compete com o menu inicial). */
 @Composable
 private fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(

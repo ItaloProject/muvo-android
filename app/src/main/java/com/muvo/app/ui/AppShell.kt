@@ -3,22 +3,15 @@ package com.muvo.app.ui
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.NavigationBar
@@ -45,6 +38,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import com.muvo.app.data.MuvoApi
 
 /** As cinco abas da navegação inferior, na mesma ordem do site. */
@@ -96,74 +90,101 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     // Com o teclado aberto, a barra e o FAB somem para o campo editado não ficar coberto.
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
-    Scaffold(
-        bottomBar = {
-            if (!tecladoAberto) {
-                NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
-                    Tab.entries.filter { it != Tab.Videos }.forEach { item ->
-                        NavigationBarItem(
-                            selected = tab == item,
-                            onClick = { tab = item },
-                            icon = { Icon(iconFor(item), contentDescription = item.label) },
-                            label = { Text(item.label) },
-                        )
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (!tecladoAberto) {
-                // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .shadow(8.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                        .clickable { perguntaBot = null; botOpen = true },
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.muvo_bot),
-                        contentDescription = "Assistente",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).imePadding()) {
-            // As quatro abas de dados ficam vivas depois da primeira visita: trocar de aba é instantâneo
-            // e preserva rolagem e filtros. Uma aba só é recriada (e recarrega) se houve escrita ou
-            // se ficou mais de 1 min fora de vista.
-            val keep = remember { KeptTabs() }
-            keep.onSelect(tab, api.writeVersion)
-            Tab.entries.filter { it in KEEP_ALIVE && keep.visited(it, tab) }.forEach { t ->
-                key(t, keep.generation(t)) {
-                    Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
-                        when (t) {
-                            Tab.Inicio -> HomeScreen(api, name)
-                            Tab.Plano -> PlanoScreen(api)
-                            Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
-                            Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
-                            else -> Unit
+    // Chat fora de Dialog: na Window da Activity os insets do IME funcionam; no Dialog afundava no teclado.
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            bottomBar = {
+                if (!tecladoAberto && !botOpen) {
+                    NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
+                        Tab.entries.filter { it != Tab.Videos }.forEach { item ->
+                            NavigationBarItem(
+                                selected = tab == item,
+                                onClick = { tab = item },
+                                icon = { Icon(iconFor(item), contentDescription = item.label) },
+                                label = { Text(item.label) },
+                            )
                         }
                     }
                 }
+            },
+            floatingActionButton = {
+                if (!tecladoAberto && !botOpen) {
+                    // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .shadow(8.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(Color.White)
+                            .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                            .clickable { perguntaBot = null; botOpen = true },
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.muvo_bot),
+                            contentDescription = "Assistente",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            },
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding).imePadding()) {
+                // As quatro abas de dados ficam vivas depois da primeira visita: trocar de aba é instantâneo
+                // e preserva rolagem e filtros. Uma aba só é recriada (e recarrega) se houve escrita ou
+                // se ficou mais de 1 min fora de vista.
+                val keep = remember { KeptTabs() }
+                keep.onSelect(tab, api.writeVersion)
+                Tab.entries.filter { it in KEEP_ALIVE && keep.visited(it, tab) }.forEach { t ->
+                    key(t, keep.generation(t)) {
+                        Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
+                            when (t) {
+                                Tab.Inicio -> HomeScreen(api, name)
+                                Tab.Plano -> PlanoScreen(api)
+                                Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
+                                Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
+                                else -> Unit
+                            }
+                        }
+                    }
+                }
+                when (tab) {
+                    Tab.Videos -> VideosScreen()
+                    Tab.Mais -> MoreScreen(
+                        api = api,
+                        name = name,
+                        onLogout = onLogout,
+                        onAbrirAba = { tab = it },
+                        onOpenVideos = { tab = Tab.Videos },
+                        onOpenParcelamentos = { parcelamentosOpen = true },
+                        onOpenAvisos = { avisosOpen = true },
+                    )
+                    else -> Unit
+                }
             }
-            when (tab) {
-                Tab.Videos -> VideosScreen()
-                Tab.Mais -> MoreScreen(
+        }
+
+        if (botOpen) {
+            BackHandler {
+                botOpen = false
+                perguntaBot = null
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1f),
+                color = SITE_BACKGROUND,
+            ) {
+                BotScreen(
                     api = api,
-                    name = name,
-                    onLogout = onLogout,
-                    onAbrirAba = { tab = it },
-                    onOpenVideos = { tab = Tab.Videos },
-                    onOpenParcelamentos = { parcelamentosOpen = true },
-                    onOpenAvisos = { avisosOpen = true },
+                    tela = tab.label,
+                    perguntaInicial = perguntaBot,
+                    onClose = { botOpen = false; perguntaBot = null },
+                    onOpenInvestir = {
+                        botOpen = false
+                        tab = Tab.Investir
+                    },
                 )
-                else -> Unit
             }
         }
     }
@@ -186,32 +207,6 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
                 ParcelamentosScreen(api = api, onClose = { parcelamentosOpen = false })
-            }
-        }
-    }
-
-    if (botOpen) {
-        Dialog(
-            onDismissRequest = { botOpen = false; perguntaBot = null },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = androidx.compose.material3.MaterialTheme.colorScheme.background,
-            ) {
-                BotScreen(
-                    api = api,
-                    tela = tab.label,
-                    perguntaInicial = perguntaBot,
-                    onClose = { botOpen = false; perguntaBot = null },
-                    onOpenInvestir = {
-                        botOpen = false
-                        tab = Tab.Investir
-                    },
-                )
             }
         }
     }
