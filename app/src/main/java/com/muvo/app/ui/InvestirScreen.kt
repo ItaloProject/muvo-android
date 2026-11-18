@@ -43,8 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -210,10 +208,6 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
         }
     }
 
-    // Alturas medidas em pixels: a lista inteira e o cabeçalho "MUVO · LIVE", para centralizar o menu.
-    var alturaListaPx by remember { mutableIntStateOf(0) }
-    var alturaCabecalhoPx by remember { mutableIntStateOf(0) }
-
     // Cada aba começa do topo: sem isso a rolagem da Carteira continua valendo nas ações, FIIs, ETFs e BDRs.
     val listaEstado = rememberLazyListState()
     LaunchedEffect(tab, secao, caixinha) { listaEstado.scrollToItem(0) }
@@ -221,18 +215,15 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listaEstado,
-            modifier = Modifier.fillMaxSize().onSizeChanged { alturaListaPx = it.height },
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            // O menu principal cabe na tela inteira, então não rola; as subseções rolam normalmente.
-            userScrollEnabled = secao != null,
         ) {
-            // No menu principal o cabeçalho sai; nas subseções ele fica, com o botão de fechar.
-            // Na raiz da Carteira o título vive no topo da página — aqui só o fechar.
+            // Nas subseções: fechar. Na raiz da Carteira o título vive no topo da página.
             if (secao != null) item {
                 val carteiraRaiz = secao == "investimentos" && tab == 0 && caixinha == null
                 Row(
-                    modifier = Modifier.fillMaxWidth().onSizeChanged { alturaCabecalhoPx = it.height },
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (!carteiraRaiz) {
@@ -259,14 +250,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
 
             if (secao == null) {
                 item {
-                    // Sem cabeçalho: o menu ocupa a lista toda, com 12 dp de margem em cima e embaixo.
-                    val alturaMenu = with(LocalDensity.current) { alturaListaPx.toDp() } - 24.dp
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(alturaMenu.coerceAtLeast(0.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LiveMenu(patrimonio = view?.totalInvested, ajustes = ajustes) { secao = it }
-                    }
+                    LiveMenu(patrimonio = view?.totalInvested, ajustes = ajustes) { secao = it }
                 }
             } else if (secao == "rebalancear") {
                 if (view != null) {

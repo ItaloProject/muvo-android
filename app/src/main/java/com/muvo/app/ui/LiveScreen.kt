@@ -33,13 +33,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Alignment
@@ -134,40 +132,65 @@ fun calcularCaixinhas(
     )
 }
 
-/** Menu da Live: patrimônio no topo e três tiles centralizados, como o menu do site no celular. */
+/**
+ * Hub de Investir: título, patrimônio e três ações em lista.
+ * Mesma hierarquia do Plano/Carteira — sem tiles enormes nem rótulo “PATRIMÔNIO” solto.
+ */
 @Composable
 fun LiveMenu(patrimonio: Double?, ajustes: Int?, onSelect: (String) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Investir", style = SiteHeading)
+            Text("Carteira, alocação e simulações.", style = SiteBody, color = SITE_MUTED)
+        }
         if (patrimonio != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PATRIMÔNIO", style = SiteLabel, color = SITE_MUTED)
-                Text(moeda(patrimonio), style = SiteNumberXl)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    moeda(patrimonio),
+                    style = SiteNumberXl.copy(fontSize = 34.sp, lineHeight = 38.sp),
+                )
+                Text("Patrimônio total", style = SiteMicro, color = SITE_MUTED)
             }
         }
-        LiveMenuTile("Carteira", 0, IconeLive.Carteira, "Contas, ações e FIIs") { onSelect("investimentos") }
-        LiveMenuTile(
-            label = "Rebalancear",
-            indice = 1,
-            icone = IconeLive.Rebalancear,
-            descricao = ajustes?.takeIf { it > 0 }?.let { "$it ajustes pendentes" } ?: "Ajuste sua alocação ao perfil",
-            destaque = (ajustes ?: 0) > 0,
-        ) { onSelect("rebalancear") }
-        LiveMenuTile("Simulador", 2, IconeLive.Simulador, "Simule aportes e metas") { onSelect("simular") }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LiveMenuLinha(
+                label = "Carteira",
+                indice = 0,
+                icone = IconeLive.Carteira,
+                descricao = "Contas, ações e FIIs",
+                onClick = { onSelect("investimentos") },
+            )
+            LiveMenuLinha(
+                label = "Rebalancear",
+                indice = 1,
+                icone = IconeLive.Rebalancear,
+                descricao = ajustes?.takeIf { it > 0 }?.let { "$it ajustes pendentes" }
+                    ?: "Ajuste a alocação ao perfil",
+                destaque = (ajustes ?: 0) > 0,
+                onClick = { onSelect("rebalancear") },
+            )
+            LiveMenuLinha(
+                label = "Simulador",
+                indice = 2,
+                icone = IconeLive.Simulador,
+                descricao = "Simule aportes e metas",
+                onClick = { onSelect("simular") },
+            )
+        }
     }
 }
 
 private enum class IconeLive { Carteira, Rebalancear, Simulador }
 
 /**
- * Tile do menu Live, como o `.l3d` do site: entrada com fade, subida de 12dp e escala de 0.97 em 500ms
- * (com atraso de 70ms por tile); ao tocar, o cartão encolhe para 0.95, o rótulo desce 1dp e o ícone anima.
+ * Linha do hub: ícone animado à esquerda, título e descrição, chevron à direita.
+ * Mantém a entrada em fade e o feedback de toque dos tiles antigos.
  */
 @Composable
-private fun LiveMenuTile(
+private fun LiveMenuLinha(
     label: String,
     indice: Int,
     icone: IconeLive,
@@ -175,7 +198,7 @@ private fun LiveMenuTile(
     destaque: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val forma = RoundedCornerShape(24.dp)
+    val forma = RoundedCornerShape(14.dp)
     val interacao = remember { MutableInteractionSource() }
     val pressionado by interacao.collectIsPressedAsState()
     val entrada = remember { Animatable(0f) }
@@ -184,65 +207,55 @@ private fun LiveMenuTile(
         entrada.animateTo(1f, tween(durationMillis = 500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
     }
     val escala by animateFloatAsState(
-        targetValue = if (pressionado) 0.95f else 1f,
+        targetValue = if (pressionado) 0.98f else 1f,
         animationSpec = tween(durationMillis = if (pressionado) 90 else 180),
-        label = "escala-tile",
-    )
-    val descida by animateDpAsState(
-        targetValue = if (pressionado) 1.dp else 0.dp,
-        animationSpec = tween(durationMillis = 90),
-        label = "descida-rotulo",
+        label = "escala-linha",
     )
     val e = entrada.value
-    Column(
+    Row(
         modifier = Modifier
+            .fillMaxWidth()
             .graphicsLayer {
                 alpha = e
-                translationY = (1f - e) * 12.dp.toPx()
-                scaleX = 0.97f + 0.03f * e
-                scaleY = 0.97f + 0.03f * e
+                translationY = (1f - e) * 10.dp.toPx()
+                scaleX = 0.98f + 0.02f * e
+                scaleY = 0.98f + 0.02f * e
             }
+            .graphicsLayer { scaleX = escala; scaleY = escala }
+            .heightIn(min = 72.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(interactionSource = interacao, indication = null, onClick = onClick)
-            .padding(top = 8.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.4.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(108.dp)
-                .graphicsLayer { scaleX = escala; scaleY = escala }
-                .background(SITE_CARD_BG, forma)
-                .border(1.dp, Color(0xFF434343), forma),
+                .size(48.dp)
+                .background(Color(0xFF1A1A1A), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             IconeLiveAnimado(icone, pressionado)
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.offset(y = descida),
-        ) {
-            Text(
-                label,
-                style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                color = SITE_MUTED,
-                textAlign = TextAlign.Center,
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = SiteBodyStrong)
             Text(
                 descricao,
                 style = SiteMicro,
-                color = if (destaque) Color(0xFFFBBF24) else SITE_MUTED.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center,
+                color = if (destaque) Color(0xFFFBBF24) else SITE_MUTED,
+                maxLines = 1,
             )
         }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
-/** Ícone de 44px com os mesmos movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
+/** Ícone com os movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
 @Composable
 private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean) {
     val cor = SITE_FOREGROUND.copy(alpha = 0.9f)
-    val tamanho = 44.dp
+    val tamanho = 22.dp
     when (icone) {
         IconeLive.Carteira -> {
             val p by animateFloatAsState(
