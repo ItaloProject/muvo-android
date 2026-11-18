@@ -3,6 +3,7 @@ package com.muvo.app.ui
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -79,6 +82,7 @@ import com.muvo.app.data.updatePlanGroup
 import com.muvo.app.data.updatePlanItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -812,6 +816,7 @@ private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawW
     onDrawBehind { drawPath(caminho, SITE_CARD_BORDER, style = traco) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ItemRow(
     item: PlanItem,
@@ -827,6 +832,9 @@ private fun ItemRow(
     }
     var hadFocus by remember { mutableStateOf(false) }
     var actionsOpen by remember(item.id) { mutableStateOf(false) }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val commit = {
         val value = parseMoeda(campo.text) ?: 0.0
         if (value != item.actual) onSaveActual(value)
@@ -834,7 +842,10 @@ private fun ItemRow(
     val typeColor = if (item.type == "fixo") COLOR_FIXO else COLOR_VARIAVEL
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onTogglePaid) {
@@ -898,13 +909,25 @@ private fun ItemRow(
                         }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().onFocusChanged { state ->
-                    if (state.isFocused && campo.text.isNotEmpty()) {
-                        campo = campo.copy(selection = TextRange(campo.text.length))
-                    }
-                    if (hadFocus && !state.isFocused) commit()
-                    hadFocus = state.isFocused
-                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { state ->
+                        if (state.isFocused) {
+                            if (campo.text.isNotEmpty()) {
+                                campo = campo.copy(selection = TextRange(campo.text.length))
+                            }
+                            scope.launch {
+                                // Espera o teclado abrir e a barra inferior sumir antes de subir o item.
+                                delay(500)
+                                val folga = with(density) { 64.dp.toPx() }
+                                bringIntoViewRequester.bringIntoView(
+                                    Rect(left = 0f, top = 0f, right = 1f, bottom = folga + with(density) { 56.dp.toPx() }),
+                                )
+                            }
+                        }
+                        if (hadFocus && !state.isFocused) commit()
+                        hadFocus = state.isFocused
+                    },
             )
         }
 

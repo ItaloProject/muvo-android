@@ -4,7 +4,10 @@ import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
@@ -41,6 +44,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import com.muvo.app.data.MuvoApi
 
 /** As cinco abas da navegação inferior, na mesma ordem do site. */
@@ -89,41 +93,47 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var perguntaBot by remember { mutableStateOf<String?>(null) }
     var parcelamentosOpen by remember { mutableStateOf(false) }
     var avisosOpen by remember { mutableStateOf(false) }
+    // Com o teclado aberto, a barra e o FAB somem para o campo editado não ficar coberto.
+    val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
-                Tab.entries.filter { it != Tab.Videos }.forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(iconFor(item), contentDescription = item.label) },
-                        label = { Text(item.label) },
-                    )
+            if (!tecladoAberto) {
+                NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
+                    Tab.entries.filter { it != Tab.Videos }.forEach { item ->
+                        NavigationBarItem(
+                            selected = tab == item,
+                            onClick = { tab = item },
+                            icon = { Icon(iconFor(item), contentDescription = item.label) },
+                            label = { Text(item.label) },
+                        )
+                    }
                 }
             }
         },
         floatingActionButton = {
-            // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .shadow(8.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                    .clickable { perguntaBot = null; botOpen = true },
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.muvo_bot),
-                    contentDescription = "Assistente",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            if (!tecladoAberto) {
+                // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .shadow(8.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                        .clickable { perguntaBot = null; botOpen = true },
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.muvo_bot),
+                        contentDescription = "Assistente",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.padding(padding)) {
+        Box(modifier = Modifier.padding(padding).imePadding()) {
             // As quatro abas de dados ficam vivas depois da primeira visita: trocar de aba é instantâneo
             // e preserva rolagem e filtros. Uma aba só é recriada (e recarrega) se houve escrita ou
             // se ficou mais de 1 min fora de vista.
