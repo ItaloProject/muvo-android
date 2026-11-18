@@ -358,23 +358,45 @@ private fun MetaHero(
             )
         } else {
             val capitalFalta = (goal.capitalNecessario - patrimonioAtual).coerceAtLeast(0.0)
-            val progressoDetalhe = textoFirme(
-                buildString {
-                    append("Você tem ${moeda(patrimonioAtual)} de ${moeda(goal.capitalNecessario)}. ")
-                    if (capitalFalta > 0.005) {
-                        append(
-                            "Faltam ${moeda(capitalFalta)} (valores de hoje) para o capital gerar ${moeda(goal.metaRendaMensal)}/mês.",
-                        )
-                    } else {
-                        append("Patrimônio próximo do capital necessário para a renda-meta.")
-                    }
-                },
-            )
-            ResumoTituloAplicacao(
-                nome = "Progresso do capital",
-                taxa = "$pct% já",
-                detalhe = progressoDetalhe,
-            )
+            val faltaPct = (100 - pct).coerceIn(0, 100)
+            // Alto o que falta = vermelho; médio = âmbar; baixo (quase lá) = verde.
+            val faltaCor = when {
+                faltaPct >= 60 -> SITE_DESTRUCTIVE
+                faltaPct >= 30 -> Color(0xFFFBBF24)
+                else -> SITE_GREEN_400
+            }
+            val forma = RoundedCornerShape(16.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SITE_CARD_BG, forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Progresso do capital", style = SiteBodyStrong, maxLines = 2)
+                Text(
+                    "$pct% já",
+                    style = SiteNumberLg,
+                    color = SITE_GREEN_400,
+                    maxLines = 1,
+                )
+                if (capitalFalta > 0.005) {
+                    Text(
+                        textoFirme("Faltam ainda ${moeda(capitalFalta)} · $faltaPct%"),
+                        style = SiteBodyStrong,
+                        color = faltaCor,
+                        maxLines = 2,
+                    )
+                } else {
+                    Text(
+                        "Quase no capital da meta",
+                        style = SiteBodyStrong,
+                        color = SITE_GREEN_400,
+                        maxLines = 1,
+                    )
+                }
+            }
             Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(SITE_TRACK)) {
                 Box(
                     modifier = Modifier
