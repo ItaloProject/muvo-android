@@ -59,7 +59,7 @@ fun LiveCarteiraTopo(caixinhas: Caixinhas, rendaMensal: Double, onAjustar: () ->
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Carteira", style = SiteHeading)
-            Text("Patrimônio, caixinhas e o que rende.", style = SiteBody, color = SITE_MUTED)
+            Text("Acompanhe patrimônio, caixinhas e renda.", style = SiteBody, color = SITE_MUTED)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

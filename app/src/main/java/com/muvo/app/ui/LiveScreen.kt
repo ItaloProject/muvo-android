@@ -42,6 +42,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -623,83 +624,151 @@ data class RecomendacaoAlocacao(
 
 /** Rebalancear da Live (alocação atual vs. referência), com a mesma regra de tolerância de 2 pontos do site. */
 @Composable
-fun LiveRebalancear(recs: List<RecomendacaoAlocacao>, foraReferencia: Double, onInvestir: (String) -> Unit) {
+fun LiveRebalancear(
+    recs: List<RecomendacaoAlocacao>,
+    foraReferencia: Double,
+    onVoltar: () -> Unit,
+    onInvestir: (String) -> Unit,
+) {
     val tolerancia = 2.0
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            "ALOCAÇÃO ATUAL VS. REFERÊNCIA",
-            style = SiteLabel,
-            color = SITE_MUTED,
-            textAlign = TextAlign.Center,
+    val statusPorRec = recs.map { r ->
+        val falta = r.ideal - r.atual
+        when {
+            falta > tolerancia -> "falta"
+            falta < -tolerancia -> "excede"
+            else -> "ok"
+        }
+    }
+    val noAlvo = statusPorRec.count { it == "ok" }
+    val fora = recs.size - noAlvo
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 4.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("Rebalancear", style = SiteHeading)
+                Text("Compare sua alocação com a referência.", style = SiteBody, color = SITE_MUTED)
+            }
+            Box(
+                modifier = Modifier.size(44.dp).clickable(onClick = onVoltar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.X, contentDescription = "Voltar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+            }
+        }
+
+        ResumoTituloAplicacao(
+            nome = if (fora == 0) "Alocação no alvo" else "$fora classe${if (fora == 1) "" else "s"} fora da referência",
+            taxa = "$noAlvo de ${recs.size} no alvo",
+            detalhe = if (foraReferencia >= 1) {
+                "Saldo em conta e Emergência somam ${foraReferencia.roundToInt()}% e ficam fora da referência."
+            } else {
+                "Referência: FIIs 40% · Turbo e renda fixa 30% · ações 30%."
+            },
+            destaqueVerde = fora == 0,
         )
-        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                recs.forEach { r ->
-                    val falta = r.ideal - r.atual
-                    val status = when {
-                        falta > tolerancia -> "falta"
-                        falta < -tolerancia -> "excede"
-                        else -> "ok"
+
+        GrupoListaInvestir("ALOCAÇÃO") {
+            recs.forEachIndexed { index, r ->
+                val status = statusPorRec[index]
+                val pontos = kotlin.math.abs(r.ideal - r.atual).roundToInt()
+                val corBarra = when (r.id) {
+                    "fii" -> Color(0xFF14B8A6)
+                    "turbo" -> Color(0xFFF5C425)
+                    else -> Color(0xFF38BDF8)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(r.rotulo, style = SiteBodyStrong, maxLines = 1)
+                            Text(r.descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${r.atual.roundToInt()}%", style = SiteNumberMd)
+                            Text("alvo ${r.ideal}%", style = SiteMicro, color = SITE_MUTED)
+                        }
                     }
-                    val pontos = kotlin.math.abs(falta).roundToInt()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.rotulo, style = SiteBodyStrong, maxLines = 1, modifier = Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${r.atual.roundToInt()}%", style = SiteNumberMd)
-                                Text("alvo ${r.ideal}%", style = SiteMicro, color = SITE_MUTED)
+                    Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+                        val altura = 8.dp.toPx()
+                        val topo = (size.height - altura) / 2
+                        drawRoundRect(
+                            color = Color(0xFF1F1F1F),
+                            topLeft = Offset(0f, topo),
+                            size = Size(size.width, altura),
+                            cornerRadius = CornerRadius(altura / 2),
+                        )
+                        val larguraAtual = size.width * (r.atual.coerceIn(0.0, 100.0) / 100).toFloat()
+                        drawRoundRect(
+                            color = corBarra,
+                            topLeft = Offset(0f, topo),
+                            size = Size(larguraAtual, altura),
+                            cornerRadius = CornerRadius(altura / 2),
+                        )
+                        val x = size.width * (r.ideal.coerceIn(0, 100) / 100f)
+                        drawRoundRect(
+                            color = SITE_FOREGROUND,
+                            topLeft = Offset(x - 1.dp.toPx(), 0f),
+                            size = Size(2.dp.toPx(), size.height),
+                            cornerRadius = CornerRadius(1.dp.toPx()),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        when (status) {
+                            "ok" -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Lucide.Check, contentDescription = null, tint = SITE_GREEN_400, modifier = Modifier.size(14.dp))
+                                Text("No alvo", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_GREEN_400)
                             }
-                        }
-                        Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
-                            val altura = 8.dp.toPx()
-                            val topo = (size.height - altura) / 2
-                            drawRoundRect(
-                                color = Color(0xFF1F1F1F),
-                                topLeft = Offset(0f, topo),
-                                size = Size(size.width, altura),
-                                cornerRadius = CornerRadius(altura / 2),
-                            )
-                            val larguraAtual = size.width * (r.atual.coerceIn(0.0, 100.0) / 100).toFloat()
-                            drawRoundRect(
-                                color = SITE_FOREGROUND.copy(alpha = 0.8f),
-                                topLeft = Offset(0f, topo),
-                                size = Size(larguraAtual, altura),
-                                cornerRadius = CornerRadius(altura / 2),
-                            )
-                            val x = size.width * (r.ideal.coerceIn(0, 100) / 100f)
-                            drawRoundRect(
+                            "falta" -> Text(
+                                "Faltam $pontos pontos",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
                                 color = SITE_FOREGROUND,
-                                topLeft = Offset(x - 1.dp.toPx(), 0f),
-                                size = Size(2.dp.toPx(), size.height),
-                                cornerRadius = CornerRadius(1.dp.toPx()),
+                                modifier = Modifier.weight(1f),
                             )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.descricao, style = SiteMicro, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                            when (status) {
-                                "ok" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Lucide.Check, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(14.dp))
-                                    Text("No alvo", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFF34D399))
-                                }
-                                "falta" -> Text("Faltam $pontos pontos", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_FOREGROUND.copy(alpha = 0.8f))
-                                else -> Text("$pontos pontos acima", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFFFBBF24))
-                            }
+                            else -> Text(
+                                "$pontos pontos acima",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFFFBBF24),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         if (status == "falta") {
-                            SitePillButton("Investir em ${r.rotulo}", onClick = { onInvestir(r.acao) }, modifier = Modifier.fillMaxWidth())
+                            Text(
+                                "Aplicar",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                                color = SITE_FOREGROUND,
+                                modifier = Modifier
+                                    .heightIn(min = 36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                    .clickable { onInvestir(r.acao) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
+                if (index < recs.lastIndex) DivisorListaInvestir()
             }
         }
-        val texto = buildString {
-            append("Referência: fundos imobiliários 40% · Turbo e renda fixa 30% · ações 30% do patrimônio.")
-            if (foraReferencia >= 1) {
-                append(" Saldo em conta e Emergência somam ${foraReferencia.roundToInt()}% e ficam fora da referência.")
-            }
-        }
-        Text(texto, style = SiteMicro, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+
+        Text(
+            "A marca branca na barra é o alvo. Ajuste aos poucos — sem precisar zerar a diferença de uma vez.",
+            style = SiteMicro,
+            color = SITE_MUTED,
+        )
     }
 }
 

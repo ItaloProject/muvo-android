@@ -217,11 +217,12 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Nas subseções: fechar. Catálogo e Carteira raiz têm cabeçalho próprio.
+            // Nas subseções: fechar. Catálogo, Rebalancear e Carteira raiz têm cabeçalho próprio.
             if (secao != null) item {
                 val carteiraRaiz = secao == "investimentos" && tab == 0 && caixinha == null
                 val catalogoBolsa = secao == "investimentos" && tab == 2 && caixinha == null
-                if (!carteiraRaiz && !catalogoBolsa) {
+                val paginaPropria = catalogoBolsa || secao == "rebalancear"
+                if (!carteiraRaiz && !paginaPropria) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -283,20 +284,24 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                             RecomendacaoAlocacao("turbo", "Turbo e renda fixa", pctReb(cxReb.turbo + cxReb.rendaFixa), 30, "Segurança e rendimento do CDI", "turbo"),
                             RecomendacaoAlocacao("acoes", "Ações", pctReb(cxReb.acoes - fiiValor), 30, "Crescimento e dividendos", "acoes"),
                         )
-                        LiveRebalancear(recs, (100 - recs.sumOf { it.atual }).coerceAtLeast(0.0)) { acao ->
-                            caixinha = null
-                            subCaixinha = null
-                            secao = "investimentos"
-                            if (acao == "turbo") {
-                                lancarConta = null
-                                lancarTipo = "deposito"
-                                dialog = "lancar"
-                            } else {
-                                kind = if (acao == "fiis") "fii" else "acao"
-                                filter = MOST_TRADED
-                                tab = 2
-                            }
-                        }
+                        LiveRebalancear(
+                            recs = recs,
+                            foraReferencia = (100 - recs.sumOf { it.atual }).coerceAtLeast(0.0),
+                            onVoltar = { secao = null },
+                            onInvestir = { acao ->
+                                caixinha = null
+                                subCaixinha = null
+                                if (acao == "turbo") {
+                                    secao = null
+                                    dialog = "hub"
+                                } else {
+                                    secao = "investimentos"
+                                    kind = if (acao == "fiis") "fii" else "acao"
+                                    filter = MOST_TRADED
+                                    tab = 2
+                                }
+                            },
+                        )
                     }
                 } else {
                     item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
@@ -453,10 +458,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     )
                 }
                 item {
-                    Button(onClick = { dialog = "hub" }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Investir", modifier = Modifier.weight(1f))
-                        Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
+                    AtalhoRegistrarAplicacao { dialog = "hub" }
                 }
                 item {
                     LiveCaixinhas(
@@ -842,6 +844,22 @@ private data class LancamentoLinha(
     val entrada: Boolean,
     val pendente: PendingDelete,
 )
+
+/** Atalho discreto da Carteira para abrir o hub de aplicação. */
+@Composable
+private fun AtalhoRegistrarAplicacao(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("Registrar aplicação", style = SiteBodyStrong, color = SITE_MUTED)
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+    }
+}
 
 /** Botão "Não achou? Digitar o código" do catálogo, com o texto do site (`copy.manual` e `copy.manualHint`). */
 @Composable
