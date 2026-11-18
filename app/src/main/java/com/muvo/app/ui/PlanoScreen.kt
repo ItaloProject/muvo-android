@@ -681,8 +681,8 @@ private fun LazyListScope.GroupCardItems(
                     },
                 )
                 Spacer(Modifier.weight(1f))
-                GroupIconAction(icon = Lucide.Plus, description = "Adicionar item", onClick = onAddItem)
-                GroupIconAction(icon = Lucide.Pencil, description = "Editar grupo", onClick = onEdit)
+                GroupTextAction(icon = Lucide.Plus, label = "Item", onClick = onAddItem)
+                GroupTextAction(icon = Lucide.Pencil, label = "Editar", onClick = onEdit)
                 GroupIconAction(icon = Lucide.Trash2, description = "Excluir grupo", onClick = onDelete)
             }
 
@@ -740,6 +740,26 @@ private fun LazyListScope.GroupCardItems(
         item(key = "grupo-${group.id}-espaco") {
             Spacer(Modifier.fillMaxWidth().height(12.dp))
         }
+}
+
+@Composable
+private fun GroupTextAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+        Text(label, style = SiteMicro, color = SITE_MUTED, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 @Composable
@@ -801,6 +821,7 @@ private fun ItemRow(
     // O campo do gasto real só salva quando sai do foco ou ao confirmar no teclado.
     var text by remember(item.id, item.actual) { mutableStateOf(numeroEditavel(item.actual)) }
     var hadFocus by remember { mutableStateOf(false) }
+    var actionsOpen by remember(item.id) { mutableStateOf(false) }
     val commit = {
         val value = parseMoeda(text) ?: 0.0
         if (value != item.actual) onSaveActual(value)
@@ -808,14 +829,12 @@ private fun ItemRow(
     val typeColor = if (item.type == "fixo") COLOR_FIXO else COLOR_VARIAVEL
 
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onTogglePaid) {
             CheckMark(checked = item.paid)
         }
-        Box(modifier = Modifier.size(6.dp).background(typeColor, CircleShape))
-        Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 item.name,
@@ -824,54 +843,101 @@ private fun ItemRow(
                 color = if (item.paid) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
-            Text(
-                if (item.installment) "Parcelamento · lançado automaticamente"
-                else if (item.planned > 0) "Planejado ${moeda(item.planned)}"
-                else "Sem valor planejado",
-                style = SiteTiny,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(modifier = Modifier.size(6.dp).background(typeColor, CircleShape))
+                Text(
+                    if (item.installment) "Parcelamento automático"
+                    else if (item.planned > 0) "Planejado ${moeda(item.planned)}"
+                    else "Sem valor planejado",
+                    style = SiteTiny,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Campo explícito: zero aparece como R$ 0,00, não como um quadrado vazio sem função.
+        val fieldShape = RoundedCornerShape(8.dp)
+        Column(
+            modifier = Modifier.width(96.dp),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text("GASTO REAL", style = SiteLabel.copy(fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 1.sp), color = SITE_MUTED)
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = SiteBodyStrong.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
+                decorationBox = { inner ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp)
+                            .background(Color(0x4D1F1F1F), fieldShape)
+                            .border(1.dp, Color(0x66262626), fieldShape)
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("R$", style = SiteMicro, color = SITE_MUTED)
+                        Spacer(Modifier.width(4.dp))
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            if (text.isBlank()) Text("0,00", style = SiteBodyStrong, color = SITE_MUTED)
+                            inner()
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().onFocusChanged { state ->
+                    if (hadFocus && !state.isFocused) commit()
+                    hadFocus = state.isFocused
+                },
             )
         }
-        // Campo compacto igual ao do site: h-9, w-24, fundo muted/30 e borda border/40.
-        val fieldShape = RoundedCornerShape(6.dp)
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = SiteBody.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit() }),
-            decorationBox = { inner ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .background(Color(0x4D1F1F1F), fieldShape)
-                        .border(1.dp, Color(0x66262626), fieldShape)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) { inner() }
-            },
-            modifier = Modifier.width(96.dp).onFocusChanged { state ->
-                if (hadFocus && !state.isFocused) commit()
-                hadFocus = state.isFocused
-            },
-        )
+
         Box(
-            modifier = Modifier.size(44.dp).clickable(onClick = onEdit),
+            modifier = Modifier.size(44.dp).clip(CircleShape).clickable { actionsOpen = true },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Lucide.Pencil, contentDescription = "Editar ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+            Icon(Lucide.Menu, contentDescription = "Ações de ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(18.dp))
         }
-        if (item.installment) {
-            Spacer(Modifier.width(44.dp))
-        } else {
-            Box(
-                modifier = Modifier.size(44.dp).clickable(onClick = onDelete),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Lucide.Trash2, contentDescription = "Excluir ${item.name}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+    }
+
+    if (actionsOpen) {
+        SiteSheet(titulo = item.name, descricao = "Ações do item", onDismiss = { actionsOpen = false }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        actionsOpen = false
+                        onEdit()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Editar item")
+                }
+                if (!item.installment) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SITE_DESTRUCTIVE)
+                            .clickable {
+                                actionsOpen = false
+                                onDelete()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Lucide.Trash2, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text("Excluir item", style = SiteBodyStrong, color = Color.White)
+                        }
+                    }
+                }
             }
         }
     }
