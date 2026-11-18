@@ -28,22 +28,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -94,6 +82,7 @@ import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import android.content.Context
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 
 private val COLOR_FIXO = Color(0xFF3B82F6)
 private val COLOR_VARIAVEL = Color(0xFFFB923C)
@@ -191,7 +180,6 @@ fun PlanoScreen(api: MuvoApi) {
 
     val renda = incomes.sumOf { it.amount }
     val gasto = itens.sumOf { it.actual }
-    val planejado = itens.sumOf { it.planned }
     val fixo = itens.filter { it.type == "fixo" }.sumOf { it.actual }
     val variavel = itens.filter { it.type != "fixo" }.sumOf { it.actual }
     val fixoPlanejado = itens.filter { it.type == "fixo" }.sumOf { it.planned }
@@ -200,7 +188,7 @@ fun PlanoScreen(api: MuvoApi) {
     // Itens agrupados uma vez por mudança de dados, em vez de filtrar a lista inteira para cada grupo.
     val itensPorGrupo = remember(itens) { itens.groupBy { it.groupId } }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().siteBackground()) {
         MonthHeader(
             month = month,
             onPrevious = { month = YearMonth.parse(month).minusMonths(1).toString() },
@@ -214,7 +202,7 @@ fun PlanoScreen(api: MuvoApi) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 100.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             error?.let { message ->
@@ -235,7 +223,6 @@ fun PlanoScreen(api: MuvoApi) {
                     gasto = gasto,
                     fixo = fixo,
                     variavel = variavel,
-                    planejado = planejado,
                     fixoPlanejado = fixoPlanejado,
                     variavelPlanejado = variavelPlanejado,
                     sobra = sobra,
@@ -246,8 +233,8 @@ fun PlanoScreen(api: MuvoApi) {
             }
 
             item {
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { dialog = PlanDialog.NewGroup }, modifier = Modifier.weight(1f)) {
                         Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Novo grupo")
@@ -265,7 +252,7 @@ fun PlanoScreen(api: MuvoApi) {
                     ) {
                         Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Copiar mês")
+                        Text("Repetir mês")
                     }
                 }
             }
@@ -446,14 +433,35 @@ fun PlanoScreen(api: MuvoApi) {
 
 @Composable
 private fun MonthHeader(month: String, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        IconButton(onClick = onPrevious) { Icon(Lucide.ChevronLeft, contentDescription = "Mês anterior") }
-        Text(mesLabel(month), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        IconButton(onClick = onNext) { Icon(Lucide.ChevronRight, contentDescription = "Próximo mês") }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Plano", style = SiteHeading)
+            Text("Organize o mês sem perder o que importa.", style = SiteBody, color = SITE_MUTED)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(SITE_CARD_BG, RoundedCornerShape(14.dp))
+                .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(14.dp)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onPrevious) {
+                Icon(Lucide.ChevronLeft, contentDescription = "Mês anterior", modifier = Modifier.size(20.dp))
+            }
+            Text(
+                mesLabel(month),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onNext) {
+                Icon(Lucide.ChevronRight, contentDescription = "Próximo mês", modifier = Modifier.size(20.dp))
+            }
+        }
     }
 }
 
@@ -463,122 +471,133 @@ private fun BudgetCard(
     gasto: Double,
     fixo: Double,
     variavel: Double,
-    planejado: Double,
     fixoPlanejado: Double,
     variavelPlanejado: Double,
     sobra: Double,
     incomes: List<Income>,
     onOpenIncomes: () -> Unit,
 ) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val shape = RoundedCornerShape(16.dp)
+    val fraction = if (renda > 0) (gasto / renda).coerceIn(0.0, 1.0).toFloat() else 0f
+    val numberStyle = if (LocalDensity.current.fontScale >= 1.2f) SiteNumberLg else SiteNumberXl
+    val progressColor = when {
+        renda <= 0 -> SITE_MUTED
+        gasto > renda -> MaterialTheme.colorScheme.error
+        fraction >= 0.85f -> Color(0xFFF5C425)
+        else -> SITE_FOREGROUND
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SITE_CARD_BG, shape)
+            .border(1.dp, SITE_CARD_BORDER, shape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Resumo do mês", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "RENDA DO MÊS",
-                    style = SiteLabel,
+                    if (incomes.isEmpty()) "Renda ainda não informada" else "${incomes.size} ${if (incomes.size == 1) "receita" else "receitas"} cadastradas",
+                    style = SiteTiny,
+                    color = SITE_MUTED,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x0DFFFFFF))
+                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                    .clickable(onClick = onOpenIncomes)
+                    .padding(horizontal = 13.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Lucide.Pencil, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+                    Text(if (incomes.isEmpty()) "Informar renda" else "Ver receitas", style = SiteMicro, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("RENDA", style = SiteLabel, color = SITE_MUTED)
+                Text(if (renda > 0) moeda(renda) else "—", style = numberStyle, color = if (renda > 0) SITE_FOREGROUND else SITE_MUTED)
+            }
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SOBRA", style = SiteLabel, color = SITE_MUTED)
+                Text(
+                    if (renda > 0) moeda(sobra) else "—",
+                    style = numberStyle,
+                    color = when {
+                        renda <= 0 -> SITE_MUTED
+                        sobra >= 0 -> COLOR_SOBRA
+                        else -> SITE_DESTRUCTIVE
+                    },
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                if (fraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(7.dp)
+                            .background(progressColor),
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (renda > 0) "${(gasto / renda * 100).toInt()}% da renda usada" else "Informe a renda para acompanhar o mês",
+                    style = SiteTiny,
                     color = SITE_MUTED,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onOpenIncomes) {
-                    Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("detalhar")
-                }
+                Text("${moeda(gasto)} gastos", style = SiteTiny, color = SITE_FOREGROUND, fontWeight = FontWeight.SemiBold)
             }
+        }
 
-            if (renda > 0) {
-                Text(moeda(renda), style = SiteNumberXl)
-            } else {
-                Text("— informar", style = SiteNumberXl, color = SITE_MUTED)
-            }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
 
-            if (incomes.isNotEmpty()) {
-                // Grade de 2 colunas, como `grid grid-cols-2 gap-1.5` do site: cada receita em cartão de borda fina.
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    incomes.chunked(2).forEach { par ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            par.forEach { income ->
-                                val forma = RoundedCornerShape(8.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(forma)
-                                        .background(SITE_BACKGROUND)
-                                        .border(1.dp, SITE_CARD_BORDER, forma)
-                                        .clickable(onClick = onOpenIncomes)
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(income.description, style = SiteMicro, color = SITE_MUTED, maxLines = 1, modifier = Modifier.weight(1f))
-                                    Text(moeda(income.amount), style = SiteNumberMd.copy(fontSize = 11.sp, lineHeight = 14.sp))
-                                }
-                            }
-                            if (par.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
-            // Um resumo só para gasto e sobra (sem repetir os mesmos valores em outros blocos).
-            if (renda > 0) {
-                val fraction = (gasto / renda).coerceIn(0.0, 1.0).toFloat()
-                LinearProgressIndicator(
-                    progress = { fraction },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    color = if (gasto > renda) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("GASTO", style = SiteLabel, color = SITE_MUTED)
-                    Text(moeda(gasto), style = SiteNumberMd)
-                    Text(
-                        if (renda > 0) "${(gasto / renda * 100).toInt()}% da renda · de ${moeda(planejado)}" else "de ${moeda(planejado)}",
-                        style = SiteTiny,
-                        color = SITE_MUTED,
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                    Text("SOBRA", style = SiteLabel, color = SITE_MUTED)
-                    Text(
-                        if (renda > 0) moeda(sobra) else "—",
-                        style = SiteNumberMd,
-                        color = when {
-                            renda <= 0 -> SITE_MUTED
-                            sobra >= 0 -> COLOR_SOBRA
-                            else -> SITE_DESTRUCTIVE
-                        },
-                    )
-                }
-            }
-
-            // Detalhe por tipo: o planejado de cada um aparece só aqui.
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Fixos", moeda(fixo), "de ${moeda(fixoPlanejado)}", COLOR_FIXO, Modifier.weight(1f))
-                StatTile("Variáveis", moeda(variavel), "de ${moeda(variavelPlanejado)}", COLOR_VARIAVEL, Modifier.weight(1f))
-            }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            BudgetTypeSummary(
+                label = "FIXOS",
+                actual = fixo,
+                planned = fixoPlanejado,
+                color = COLOR_FIXO,
+                modifier = Modifier.weight(1f),
+            )
+            Box(modifier = Modifier.width(1.dp).height(48.dp).background(SITE_CARD_BORDER))
+            BudgetTypeSummary(
+                label = "VARIÁVEIS",
+                actual = variavel,
+                planned = variavelPlanejado,
+                color = COLOR_VARIAVEL,
+                modifier = Modifier.weight(1f).padding(start = 16.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, hint: String, accent: Color?, modifier: Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(SITE_BACKGROUND)
-            .border(1.dp, accent?.copy(alpha = 0.2f) ?: Color(0x26FFFFFF), shape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(label.uppercase(), style = SiteLabel, color = accent ?: Color(0xCCF5F5F5))
-        Text(value, style = SiteNumberMd)
-        if (hint.isNotEmpty()) {
-            Text(hint, style = SiteTiny, color = SITE_MUTED)
+private fun BudgetTypeSummary(label: String, actual: Double, planned: Double, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Box(modifier = Modifier.size(6.dp).background(color, CircleShape))
+            Text(label, style = SiteLabel, color = color)
         }
+        Text(moeda(actual), style = SiteNumberMd)
+        Text("de ${moeda(planned)} planejados", style = SiteMicro, color = SITE_MUTED)
     }
 }
 
@@ -610,19 +629,21 @@ private fun LazyListScope.GroupCardItems(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(SITE_CARD_BG, RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                .background(SITE_CARD_BG, RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                 .bordaCartao(topo = true, base = false),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleCollapsed).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onToggleCollapsed).padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    if (collapsed) Lucide.ChevronDown else Lucide.ChevronUp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(6.dp))
+                Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (collapsed) Lucide.ChevronDown else Lucide.ChevronUp,
+                        contentDescription = if (collapsed) "Expandir ${group.name}" else "Recolher ${group.name}",
+                        tint = SITE_MUTED,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.size(8.dp).background(color, CircleShape))
@@ -635,34 +656,34 @@ private fun LazyListScope.GroupCardItems(
                         )
                     }
                     Text(
-                        moeda(actual),
-                        style = SiteNumberLg,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Text(
                         "${if (planned > 0) "planejado ${moeda(planned)} · " else ""}${groupItems.size} ${if (groupItems.size == 1) "item" else "itens"}",
                         style = SiteMicro,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-                IconButton(onClick = onAddItem) { Icon(Lucide.Plus, contentDescription = "Adicionar item") }
-                IconButton(onClick = onEdit) { Icon(Lucide.Pencil, contentDescription = "Editar grupo") }
-                IconButton(onClick = onDelete) { Icon(Lucide.Trash2, contentDescription = "Excluir grupo") }
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(moeda(actual), style = SiteNumberLg, fontWeight = FontWeight.Black)
+                    Text(if (done) "concluído" else "gasto", style = SiteMicro, color = if (done) COLOR_SOBRA else SITE_MUTED)
+                }
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilterChip(
                     selected = done,
                     onClick = onToggleDone,
-                    label = { Text(if (done) "Feito neste mês" else "Marcar como feito") },
+                    label = { Text(if (done) "Feito" else "Marcar feito") },
                     leadingIcon = {
                         CheckMark(checked = done, size = 16.dp)
                     },
                 )
+                Spacer(Modifier.weight(1f))
+                GroupIconAction(icon = Lucide.Plus, description = "Adicionar item", onClick = onAddItem)
+                GroupIconAction(icon = Lucide.Pencil, description = "Editar grupo", onClick = onEdit)
+                GroupIconAction(icon = Lucide.Trash2, description = "Excluir grupo", onClick = onDelete)
             }
 
         }
@@ -711,7 +732,7 @@ private fun LazyListScope.GroupCardItems(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(12.dp)
-                    .background(SITE_CARD_BG, RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                    .background(SITE_CARD_BG, RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
                     .bordaCartao(topo = false, base = true),
             )
         }
@@ -721,13 +742,23 @@ private fun LazyListScope.GroupCardItems(
         }
 }
 
+@Composable
+private fun GroupIconAction(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = description, tint = SITE_MUTED, modifier = Modifier.size(17.dp))
+    }
+}
+
 /**
  * Borda de um pedaço do cartão do grupo. Topo, meio e base desenham cada um o seu trecho,
  * e juntos formam o mesmo cartão com cantos arredondados que o site usa.
  */
 private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawWithCache {
     // O caminho é montado uma vez por tamanho (drawWithCache), não a cada frame da rolagem.
-    val r = 10.dp.toPx()
+    val r = 14.dp.toPx()
     val w = size.width
     val h = size.height
     val caminho = Path()
