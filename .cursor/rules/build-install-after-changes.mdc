@@ -1,13 +1,13 @@
 ---
-description: Após mudanças no app, build + adb install sem pedir
+description: Após mudanças no app, build + adb install; paridade Android↔iOS
 alwaysApply: true
 ---
 
-# Build e instalar depois das mudanças
+# Build, instalar e paridade Android/iOS
 
-Depois de concluir alterações pedidas (UI, copy, Metas, Live, chat, etc.):
+Depois de alterações pedidas no app (UI, copy, Metas, Live, chat, etc.):
 
-1. Commit + `git push origin HEAD` na branch em que trabalhou (`main` e/ou `ios-kmp`).
-2. Se a mudança for de paridade com o site, espelhar nas duas linhas Android (`main` app/ e `ios-kmp` shared/) quando o arquivo existir nas duas.
-3. Com dispositivo `adb` conectado: `assembleDebug` + `adb install -r` do APK — não pedir ao usuário para gerar/instalar.
-4. iOS: push em `ios-kmp`; build Xcode só se houver Mac neste ambiente; senão avisar em uma linha.
+1. Espelhar **Android (`main`) e iOS/KMP (`ios-kmp` shared)** na mesma rodada. Não empurrar para o desktop/web do ibank salvo pedido explícito.
+2. Commit + `git push origin HEAD` em cada branch tocada.
+3. Com dispositivo `adb`: `assembleDebug` + `adb install -r`.
+4. iOS: push em `ios-kmp`; build Xcode só se houver Mac neste ambiente.
