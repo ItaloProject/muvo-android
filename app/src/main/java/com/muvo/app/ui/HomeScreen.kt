@@ -219,13 +219,7 @@ private fun DicaButton() {
     }
     if (aberta) {
         val dica = remember { tipOfTheDay() }
-        AlertDialog(
-            onDismissRequest = { aberta = false },
-            icon = { Icon(Lucide.Lightbulb, contentDescription = null, tint = Color(0xFFF59E0B)) },
-            title = { Text("Dica do dia") },
-            text = { Text(dica) },
-            confirmButton = { TextButton(onClick = { aberta = false }) { Text("Entendi") } },
-        )
+        DicaDialog(dica = dica, onDismiss = { aberta = false })
     }
 }
 
