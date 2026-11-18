@@ -53,17 +53,19 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
 import com.muvo.app.data.Income
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PlanGroup
@@ -697,12 +699,16 @@ private fun LazyListScope.GroupCardItems(
                     }
                 }
             } else {
-                items(groupItems, key = { "item-${it.id}" }) { item ->
+                items(
+                    items = groupItems,
+                    key = { "item-${it.id}" },
+                    contentType = { "plan-item" },
+                ) { item ->
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(SITE_CARD_BG)
-                            .bordaCartao(topo = false, base = false),
+                            .bordaLateral(),
                     ) {
                         ItemRow(
                             item = item,
@@ -733,11 +739,10 @@ private fun LazyListScope.GroupCardItems(
 }
 
 /**
- * Borda de um pedaço do cartão do grupo. Topo, meio e base desenham cada um o seu trecho,
- * e juntos formam o mesmo cartão com cantos arredondados que o site usa.
+ * Borda de um pedaço do cartão do grupo. Topo e base usam Path arredondado;
+ * o meio (cada item) só traça laterais — bem mais barato na rolagem.
  */
 private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawWithCache {
-    // O caminho é montado uma vez por tamanho (drawWithCache), não a cada frame da rolagem.
     val r = 10.dp.toPx()
     val w = size.width
     val h = size.height
@@ -770,6 +775,16 @@ private fun Modifier.bordaCartao(topo: Boolean, base: Boolean): Modifier = drawW
     onDrawBehind { drawPath(caminho, SITE_CARD_BORDER, style = traco) }
 }
 
+/** Laterais do cartão nas linhas de item (sem Path): rolagem mais leve. */
+private fun Modifier.bordaLateral(): Modifier = drawWithCache {
+    val stroke = 1.dp.toPx()
+    val cor = SITE_CARD_BORDER
+    onDrawBehind {
+        drawLine(cor, Offset(0f, 0f), Offset(0f, size.height), strokeWidth = stroke)
+        drawLine(cor, Offset(size.width, 0f), Offset(size.width, size.height), strokeWidth = stroke)
+    }
+}
+
 @Composable
 private fun ItemRow(
     item: PlanItem,
@@ -778,20 +793,36 @@ private fun ItemRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    // O campo do gasto real só salva quando sai do foco ou ao confirmar no teclado.
+    // Texto na rolagem; BasicTextField só quando o usuário toca o valor (campo em toda linha trava o scroll).
+    var editing by remember(item.id) { mutableStateOf(false) }
     var text by remember(item.id, item.actual) { mutableStateOf(numeroEditavel(item.actual)) }
-    var hadFocus by remember { mutableStateOf(false) }
-    val commit = {
-        val value = parseMoeda(text) ?: 0.0
-        if (value != item.actual) onSaveActual(value)
-    }
+    val focusRequester = remember(item.id) { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val fieldShape = remember { RoundedCornerShape(6.dp) }
     val typeColor = if (item.type == "fixo") COLOR_FIXO else COLOR_VARIAVEL
 
+    fun commitAndClose() {
+        val value = parseMoeda(text) ?: 0.0
+        if (value != item.actual) onSaveActual(value)
+        editing = false
+        focusManager.clearFocus(force = true)
+    }
+
+    LaunchedEffect(editing) {
+        if (editing) {
+            text = numeroEditavel(item.actual)
+            focusRequester.requestFocus()
+        }
+    }
+
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onTogglePaid) {
+        Box(
+            modifier = Modifier.size(44.dp).clickable(onClick = onTogglePaid),
+            contentAlignment = Alignment.Center,
+        ) {
             CheckMark(checked = item.paid)
         }
         Box(modifier = Modifier.size(6.dp).background(typeColor, CircleShape))
@@ -810,34 +841,58 @@ private fun ItemRow(
                 else "Sem valor planejado",
                 style = SiteTiny,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
             )
         }
-        // Campo compacto igual ao do site: h-9, w-24, fundo muted/30 e borda border/40.
-        val fieldShape = RoundedCornerShape(6.dp)
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
-            singleLine = true,
-            textStyle = SiteBody.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit() }),
-            decorationBox = { inner ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(36.dp)
-                        .background(Color(0x4D1F1F1F), fieldShape)
-                        .border(1.dp, Color(0x66262626), fieldShape)
-                        .padding(horizontal = 10.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) { inner() }
-            },
-            modifier = Modifier.width(96.dp).onFocusChanged { state ->
-                if (hadFocus && !state.isFocused) commit()
-                hadFocus = state.isFocused
-            },
-        )
+        if (editing) {
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                singleLine = true,
+                textStyle = SiteBody.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { commitAndClose() }),
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .background(Color(0x4D1F1F1F), fieldShape)
+                            .border(1.dp, Color(0x66262626), fieldShape)
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) { inner() }
+                },
+                modifier = Modifier
+                    .width(96.dp)
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { state ->
+                        if (editing && !state.isFocused) commitAndClose()
+                    },
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(36.dp)
+                    .background(Color(0x4D1F1F1F), fieldShape)
+                    .border(1.dp, Color(0x66262626), fieldShape)
+                    .clickable {
+                        text = numeroEditavel(item.actual)
+                        editing = true
+                    }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Text(
+                    moeda(item.actual),
+                    style = SiteBody,
+                    maxLines = 1,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
         Box(
             modifier = Modifier.size(44.dp).clickable(onClick = onEdit),
             contentAlignment = Alignment.Center,
