@@ -1,4 +1,4 @@
-package com.muvo.app.ui
+﻿package com.muvo.app.ui
 
 import android.content.Intent
 import android.widget.Toast
@@ -376,10 +376,10 @@ private fun MetaHero(
             ) {
                 Text("Progresso do capital", style = SiteBodyStrong, maxLines = 2)
                 Text(
-                    "$pct% já",
+                    "$pct% já atingido",
                     style = SiteNumberLg,
                     color = SITE_GREEN_400,
-                    maxLines = 1,
+                    maxLines = 2,
                 )
                 if (capitalFalta > 0.005) {
                     Text(
