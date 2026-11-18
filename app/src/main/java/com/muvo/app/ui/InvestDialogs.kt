@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -110,8 +111,17 @@ fun TradeDialog(
     var type by remember { mutableStateOf("compra") }
     var ticker by remember { mutableStateOf(tickerInicial) }
     var quantity by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf(precoAtual?.let { numeroEditavel(it) } ?: "") }
+    // Com cota de referência, o campo guarda o total (quantidade × cota) e se atualiza sozinho.
+    var price by remember { mutableStateOf("") }
     var date by remember { mutableStateOf(LocalDate.now().toString()) }
+
+    LaunchedEffect(quantity) {
+        val q = parseMoeda(quantity)
+        if (q != null && q > 0 && precoAtual != null) {
+            price = numeroEditavel(q * precoAtual)
+        }
+    }
+
     val qty = parseMoeda(quantity)
     val preco = parseMoeda(price)
     val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && DATA_ISO.matches(date)
@@ -128,20 +138,28 @@ fun TradeDialog(
         )
         SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true)
         SiteCampo(
-            rotulo = "Preço por cota",
+            rotulo = if (precoAtual != null) "Valor total" else "Preço por cota",
             valor = price,
             onValor = { price = it },
             prefixo = "R$",
             tecladoNumerico = true,
         )
         SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
-        if (qty != null && preco != null) {
-            Text("Total: ${moeda(qty * preco)}", style = SiteSub, color = SITE_MUTED)
+        if (qty != null && qty > 0 && preco != null) {
+            if (precoAtual != null) {
+                Text("Cota: ${moeda(preco / qty)}", style = SiteSub, color = SITE_MUTED)
+            } else {
+                Text("Total: ${moeda(qty * preco)}", style = SiteSub, color = SITE_MUTED)
+            }
         }
         RodapeFolha(
             textoSalvar = "Salvar",
             habilitado = valid,
-            onSalvar = { onSave(ticker, type, qty ?: 0.0, preco ?: 0.0, date) },
+            onSalvar = {
+                val q = qty ?: 0.0
+                val unit = if (precoAtual != null && q > 0) (preco ?: 0.0) / q else preco ?: 0.0
+                onSave(ticker, type, q, unit, date)
+            },
             onCancelar = onDismiss,
         )
     }
