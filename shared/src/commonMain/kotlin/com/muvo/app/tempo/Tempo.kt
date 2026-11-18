@@ -37,6 +37,12 @@ class LocalDate private constructor(private val data: kotlinx.datetime.LocalDate
     /** Dias inteiros até outra data (negativo se a outra for anterior). */
     fun diasAte(outra: LocalDate): Long = data.daysUntil(outra.data).toLong()
 
+    /** Dias desde 1970-01-01 (calendário ISO), para índices estáveis (dica do dia). */
+    fun toEpochDay(): Long = data.toEpochDays().toLong()
+
+    /** 1 = segunda … 7 = domingo (ISO). */
+    val dayOfWeek: Int get() = data.dayOfWeek.ordinal + 1
+
     /** dd/mm/aaaa, como o site mostra. */
     fun formatBr(): String =
         "${dayOfMonth.toString().padStart(2, '0')}/${monthValue.toString().padStart(2, '0')}/${year.toString().padStart(4, '0')}"

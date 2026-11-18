@@ -3,6 +3,8 @@ package com.muvo.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,20 +26,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.muvo.app.data.BDR_CATALOG
+import com.muvo.app.data.CatalogEntry
+import com.muvo.app.data.ETF_CATALOG
+import com.muvo.app.data.FII_CATALOG
 import com.muvo.app.data.InvestmentAccount
 import com.muvo.app.data.RENDA_FIXA_CDB_LCI_LCA
 import com.muvo.app.data.RENDA_FIXA_REFERENCIA
+import com.muvo.app.data.STOCK_CATALOG
+import com.muvo.app.data.detectAssetType
 import com.muvo.app.data.taxaTitulo
 import com.muvo.app.ui.icons.Lucide
 import com.muvo.app.tempo.LocalDate
 
-private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
 private val TICKER = Regex("""[A-Z0-9]{4,7}""")
 
 /** Rodapé das folhas: botão principal à esquerda e cancelar, como no Live. */
@@ -48,6 +56,7 @@ fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -> Unit, 
         OutlinedButton(onClick = onCancelar, modifier = Modifier.weight(1f)) { Text("Cancelar") }
     }
 }
+
 
 /** Aplicar, resgatar ou lançar rendimento numa conta. */
 @Composable
@@ -62,91 +71,188 @@ fun InvestmentDialog(
     var type by remember { mutableStateOf(tipoInicial) }
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var date by remember { mutableStateOf(LocalDate.now().formatBr()) }
     val value = parseMoeda(amount)
-    val valid = accountId.isNotBlank() && value != null && value > 0 && DATA_ISO.matches(date)
+    val dataIso = dataIsoDeBr(date)
+    val valid = accountId.isNotBlank() && value != null && value > 0 && dataIso != null
+    val conta = accounts.firstOrNull { it.id == accountId }
+    val tituloFolha = when (type) {
+        "retirada" -> "Registrar resgate"
+        "rendimento" -> "Registrar rendimento"
+        else -> "Registrar aplicação"
+    }
 
-    SiteSheet(titulo = "Lançar na conta", onDismiss = onDismiss) {
-        SiteRotuloCampo("Conta")
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            accounts.forEach { a ->
-                FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
+    PaginaInvestir(
+        titulo = tituloFolha,
+        descricao = "Registre o movimento que você já fez na conta.",
+        onDismiss = onDismiss,
+    ) {
+        if (conta != null) {
+            ResumoTituloAplicacao(
+                nome = conta.name,
+                taxa = when (type) {
+                    "retirada" -> "Resgate"
+                    "rendimento" -> "Rendimento"
+                    else -> "Aplicação"
+                },
+                detalhe = conta.institution.takeIf { it.isNotBlank() } ?: "Conta de investimento",
+                destaqueVerde = false,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (contaInicial == null && accounts.size > 1) {
+                SiteRotuloCampo("Conta")
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    accounts.forEach { a ->
+                        FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
+                    }
+                }
             }
+            SiteRotuloCampo("Tipo")
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
+                FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
+                FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
+            }
+            SiteCampo(
+                rotulo = "Valor",
+                valor = amount,
+                onValor = { amount = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
+            SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
         }
-        SiteRotuloCampo("Tipo")
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
-            FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
-            FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
-        }
-        SiteCampo(
-            rotulo = "Valor",
-            valor = amount,
-            onValor = { amount = it },
-            prefixo = "R$",
-            placeholder = "0,00",
-            tecladoNumerico = true,
-            grande = true,
-        )
-        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
-        SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
+
         RodapeFolha(
-            textoSalvar = "Salvar",
+            textoSalvar = tituloFolha,
             habilitado = valid,
-            onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), date) },
+            onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), dataIso ?: LocalDate.now().toString()) },
             onCancelar = onDismiss,
         )
     }
 }
 
-/** Compra ou venda de ação ou FII. */
+/** Compra ou venda de ação, FII, ETF ou BDR. */
 @Composable
 fun TradeDialog(
     tickerInicial: String = "",
+    precoAtual: Double? = null,
     onSave: (ticker: String, type: String, quantity: Double, price: Double, date: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var type by remember { mutableStateOf("compra") }
     var ticker by remember { mutableStateOf(tickerInicial) }
     var quantity by remember { mutableStateOf("") }
+    // Com cota de referência, o campo guarda o total (quantidade × cota) e se atualiza sozinho.
     var price by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var date by remember { mutableStateOf(LocalDate.now().formatBr()) }
+
+    LaunchedEffect(quantity) {
+        val q = parseMoeda(quantity)
+        if (q != null && q > 0 && precoAtual != null) {
+            price = valorMonetarioEditavel(q * precoAtual)
+        }
+    }
+
     val qty = parseMoeda(quantity)
     val preco = parseMoeda(price)
-    val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && DATA_ISO.matches(date)
+    val dataIso = dataIsoDeBr(date)
+    val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && dataIso != null
+    val entrada = remember(tickerInicial) { nomeDoTicker(tickerInicial) }
+    val nomeAtivo = entrada?.name ?: ticker.ifBlank { "Ativo da bolsa" }
+    val tipoAtivo = entrada?.let { detectAssetType(it.ticker) } ?: if (ticker.isNotBlank()) detectAssetType(ticker) else null
 
-    SiteSheet(titulo = "Compra ou venda", onDismiss = onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
-            FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
+    PaginaInvestir(
+        titulo = if (type == "venda") "Registrar venda" else "Registrar compra",
+        descricao = "Lance a operação que você já fez na corretora.",
+        onDismiss = onDismiss,
+    ) {
+        if (tickerInicial.isNotBlank()) {
+            ResumoTituloAplicacao(
+                nome = tickerInicial,
+                taxa = precoAtual?.let { moeda(it) } ?: "Sem cotação",
+                detalhe = listOfNotNull(nomeAtivo.takeIf { it != tickerInicial }, tipoAtivo, entrada?.group?.takeIf { it.isNotBlank() })
+                    .distinct()
+                    .joinToString(" · ")
+                    .ifBlank { null },
+                destaqueVerde = precoAtual != null,
+            )
         }
-        SiteCampo(
-            rotulo = "Código (ex.: PETR4, HGLG11)",
-            valor = ticker,
-            onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
-        )
-        SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true)
-        SiteCampo(
-            rotulo = "Preço por cota",
-            valor = price,
-            onValor = { price = it },
-            prefixo = "R$",
-            tecladoNumerico = true,
-        )
-        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
-        if (qty != null && preco != null) {
-            Text("Total: ${moeda(qty * preco)}", style = SiteSub, color = SITE_MUTED)
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SiteRotuloCampo("Operação")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
+                FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
+            }
+            if (tickerInicial.isBlank()) {
+                SiteCampo(
+                    rotulo = "Código",
+                    valor = ticker,
+                    onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
+                    placeholder = "Ex.: PETR4, HGLG11",
+                )
+            }
+            SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true, placeholder = "0")
+            SiteCampo(
+                rotulo = if (precoAtual != null) "Valor total" else "Preço por cota",
+                valor = price,
+                onValor = { price = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
+            if (qty != null && qty > 0 && preco != null) {
+                val forma = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SITE_CARD_BG, forma)
+                        .border(1.dp, SITE_CARD_BORDER, forma)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (precoAtual != null) "Cota unitária" else "Total da operação", style = SiteMicro, color = SITE_MUTED)
+                    Text(
+                        if (precoAtual != null) moeda(preco / qty) else moeda(qty * preco),
+                        style = SiteNumberMd,
+                        color = SITE_GREEN_400,
+                    )
+                }
+            }
         }
+
         RodapeFolha(
-            textoSalvar = "Salvar",
+            textoSalvar = if (type == "venda") "Registrar venda" else "Registrar compra",
             habilitado = valid,
-            onSalvar = { onSave(ticker, type, qty ?: 0.0, preco ?: 0.0, date) },
+            onSalvar = {
+                val q = qty ?: 0.0
+                val unit = if (precoAtual != null && q > 0) (preco ?: 0.0) / q else preco ?: 0.0
+                onSave(ticker, type, q, unit, dataIso ?: LocalDate.now().toString())
+            },
             onCancelar = onDismiss,
         )
     }
 }
 
-/** Hub do botão Investir: aplicar, negociar ou ir ao catálogo, como a folha de Investir do site. */
+private fun nomeDoTicker(ticker: String): CatalogEntry? {
+    if (ticker.isBlank()) return null
+    val upper = ticker.uppercase()
+    return STOCK_CATALOG.firstOrNull { it.ticker == upper }
+        ?: FII_CATALOG.firstOrNull { it.ticker == upper }
+        ?: ETF_CATALOG.firstOrNull { it.ticker == upper }
+        ?: BDR_CATALOG.firstOrNull { it.ticker == upper }
+}
+
+/** Hub do botão Investir: saldo, produtos e registro na carteira. */
 @Composable
 fun HubInvestir(
     saldoEmConta: Double,
@@ -159,121 +265,181 @@ fun HubInvestir(
     onTesouro: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    PaginaInvestir(titulo = "Investir", onDismiss = onDismiss) {
-        val forma = RoundedCornerShape(8.dp)
+    PaginaInvestir(
+        titulo = "Investir",
+        descricao = "Escolha o produto ou registre o que você já aplicou.",
+        onDismiss = onDismiss,
+    ) {
+        val formaSaldo = RoundedCornerShape(16.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(forma)
-                .background(SITE_CARD_BG)
-                .border(1.dp, SITE_CARD_BORDER, forma)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .background(SITE_CARD_BG, formaSaldo)
+                .border(1.dp, SITE_CARD_BORDER, formaSaldo)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Saldo em conta", style = SiteSub, color = SITE_MUTED)
-                Text(moeda(saldoEmConta), style = SiteBodyStrong)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Saldo em conta", style = SiteMicro, color = SITE_MUTED)
+                Text(moeda(saldoEmConta), style = SiteNumberLg)
             }
             Text(
-                "Ajustar",
-                style = SiteSub.copy(fontWeight = FontWeight.Bold),
+                if (saldoEmConta > 0) "Ajustar" else "Informar",
+                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                color = SITE_FOREGROUND,
                 modifier = Modifier
+                    .heightIn(min = 36.dp)
                     .clip(CircleShape)
                     .border(1.dp, SITE_CARD_BORDER, CircleShape)
                     .clickable(onClick = onAjustarSaldo)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
-        Text("RENDA FIXA", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir("Tesouro Direto", "Títulos do governo: Selic, prefixado, IPCA+, Renda+ e Educa+", Lucide.Landmark, onTesouro)
-        DestinoInvestir("CDB", "Certificado de depósito de bancos, pós, prefixado ou atrelado à inflação", Lucide.Landmark) { onRendaFixa("CDB") }
-        DestinoInvestir("LCI · LCA", "Letras de crédito isentas de Imposto de Renda, com garantia do FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
-        DestinoEmBreve("Fundos de investimento", "Fundos que reúnem vários ativos, com gestão profissional")
 
-        Text("RENDA VARIÁVEL", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir("Ações brasileiras", "Empresas da bolsa de valores, a partir do catálogo", Lucide.TrendingUp, onCatalogo)
-        DestinoInvestir("Ações globais (BDRs)", "Empresas estrangeiras negociadas na B3, a partir do catálogo", Lucide.Globe) { onCatalogoTipo("bdr") }
-        DestinoInvestir("Fundos de índice (ETFs)", "Fundos que acompanham um índice da bolsa, a partir do catálogo", Lucide.LineChart) { onCatalogoTipo("etf") }
-        DestinoInvestir("Fundos imobiliários", "Cotas de fundos que investem em imóveis, a partir do catálogo", Lucide.Building2, onCatalogo)
-        DestinoEmBreve("Subscrições", "Direito de compra de novas ações de empresas listadas")
+        SecaoDestinos("RENDA FIXA") {
+            DestinoInvestir("Tesouro Direto", "Selic, prefixado, IPCA+", Lucide.Landmark, onTesouro)
+            DestinoDivisor()
+            DestinoInvestir("CDB", "Pós, prefixado ou IPCA", Lucide.Landmark) { onRendaFixa("CDB") }
+            DestinoDivisor()
+            DestinoInvestir("LCI · LCA", "Isentos de IR · FGC", Lucide.Landmark) { onRendaFixa("LCI · LCA") }
+            DestinoDivisor()
+            DestinoEmBreve("Fundos de investimento", "Gestão profissional")
+        }
 
-        Text("SUA CARTEIRA", style = SiteLabel, color = SITE_MUTED)
-        DestinoInvestir(
-            "Registrar compra ou venda", "Lance uma compra ou venda de ação ou FII que você já fez",
-            Lucide.Layers, onNegociar,
-        )
+        SecaoDestinos("RENDA VARIÁVEL") {
+            DestinoInvestir("Ações brasileiras", "Catálogo da B3", Lucide.TrendingUp) { onCatalogoTipo("acao") }
+            DestinoDivisor()
+            DestinoInvestir("Ações globais (BDRs)", "Empresas no exterior via B3", Lucide.Globe) { onCatalogoTipo("bdr") }
+            DestinoDivisor()
+            DestinoInvestir("Fundos de índice (ETFs)", "Acompanham um índice", Lucide.LineChart) { onCatalogoTipo("etf") }
+            DestinoDivisor()
+            DestinoInvestir("Fundos imobiliários", "Renda com FIIs", Lucide.Building2) { onCatalogoTipo("fii") }
+            DestinoDivisor()
+            DestinoEmBreve("Subscrições", "Novas ações de empresas listadas")
+        }
+
+        SecaoDestinos("SUA CARTEIRA") {
+            DestinoInvestir(
+                "Registrar compra ou venda",
+                "Lance o que você já fez na corretora",
+                Lucide.Layers,
+                onNegociar,
+            )
+        }
     }
 }
 
+@Composable
+private fun SecaoDestinos(titulo: String, conteudo: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(titulo, style = SiteLabel, color = SITE_MUTED)
+        val forma = RoundedCornerShape(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(SITE_CARD_BG, forma)
+                .border(1.dp, SITE_CARD_BORDER, forma),
+        ) {
+            conteudo()
+        }
+    }
+}
+
+@Composable
+private fun DestinoDivisor() {
+    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+}
+
 /**
- * Títulos de um grupo de renda fixa (CDB, ou LCI e LCA), com a taxa de referência e a data.
- * É só informação: a pessoa confere a taxa do dia no banco antes de aplicar.
+ * Títulos de um grupo de renda fixa (CDB, ou LCI e LCA), com a taxa de referência.
+ * Só informação: confira a taxa do dia no banco antes de aplicar.
  */
 @Composable
 fun RendaFixaSheet(grupo: String, onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Unit) {
     val titulos = RENDA_FIXA_CDB_LCI_LCA.filter { it.grupo == grupo }
     PaginaInvestir(
         titulo = grupo,
-        descricao = "Taxas de referência de $RENDA_FIXA_REFERENCIA. A taxa de hoje pode ser outra: confira no banco antes de aplicar.",
+        descricao = "Referência de $RENDA_FIXA_REFERENCIA. Confira a taxa do dia no banco.",
         onDismiss = onDismiss,
     ) {
-        titulos.forEach { t ->
-            SiteCard(
-                modifier = Modifier.fillMaxWidth().clickable {
+        GrupoListaInvestir("TÍTULOS") {
+            titulos.forEachIndexed { index, t ->
+                LinhaTituloInvestir(
+                    nome = t.nome,
+                    taxa = taxaTitulo(t.indice, t.valor),
+                    detalhe = t.descricao,
+                    icone = Lucide.Landmark,
+                ) {
                     onAplicar(TituloAplicavel(t.nome, "", t.indice, t.valor, t.grupo == "LCI · LCA"))
-                },
-                padding = 14.dp,
-            ) {
-                Text(t.nome, style = SiteBodyStrong)
-                Text(taxaTitulo(t.indice, t.valor), style = SiteBodyStrong, color = SITE_GREEN_400)
-                Text(t.descricao, style = SiteMicro, color = SITE_MUTED)
-                Text("Toque para registrar uma aplicação", style = SiteMicro, color = SITE_FOREGROUND)
+                }
+                if (index < titulos.lastIndex) DivisorListaInvestir()
             }
         }
     }
 }
 
-/** Tipo de investimento que ainda não tem tela no app: aparece para ter a visão completa, marcado como "Em breve". */
+/** Destino ainda sem tela no app. */
 @Composable
 private fun DestinoEmBreve(titulo: String, subtitulo: String) {
-    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(titulo, style = SiteBodyStrong, color = SITE_MUTED)
-                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
-            }
-            Text("Em breve", style = SiteMicro, color = SITE_MUTED)
+            Icon(Lucide.Clock, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(18.dp))
         }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong, color = SITE_MUTED)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED)
+        }
+        Text(
+            "Em breve",
+            style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+            color = SITE_MUTED,
+            modifier = Modifier
+                .background(Color(0xFF1A1A1A), RoundedCornerShape(999.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
     }
 }
 
-/** Cartão de destino do hub: ícone, título em negrito e subtítulo, como o DestCard do site. */
+/** Linha de destino do hub: ícone, título curto e chevron. */
 @Composable
 private fun DestinoInvestir(titulo: String, subtitulo: String, icone: ImageVector, onClick: () -> Unit) {
-    SiteCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), padding = 0.dp) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(icone, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(titulo, style = SiteBodyStrong)
-                Text(subtitulo, fontSize = 11.sp, lineHeight = 15.sp, color = SITE_MUTED)
-            }
-            Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
         }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong)
+            Text(subtitulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
 /** Saldo em conta: mostra o saldo atual e lança a diferença (igual ao site). */
 @Composable
 fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
-    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    var texto by remember { mutableStateOf(valorMonetarioEditavel(inicial)) }
     val valor = parseMoeda(texto)
     SiteSheet(
         titulo = "Ajustar saldo em conta",
@@ -301,7 +467,7 @@ fun CashDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit)
 /** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra. */
 @Composable
 fun TurboSaldoDialog(inicial: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
-    var texto by remember { mutableStateOf(if (inicial > 0) numeroEditavel(inicial) else "") }
+    var texto by remember { mutableStateOf(valorMonetarioEditavel(inicial)) }
     val valor = parseMoeda(texto)
     SiteSheet(
         titulo = "Atualizar Turbo",

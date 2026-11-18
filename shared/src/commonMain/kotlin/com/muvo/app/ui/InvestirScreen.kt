@@ -1,9 +1,6 @@
 package com.muvo.app.ui
 
-import com.muvo.app.plataforma.DispatcherIO
-
 import com.muvo.app.formato.formatarDecimal
-
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -12,7 +9,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import com.muvo.app.data.criarCaixinha
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,13 +43,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import com.muvo.app.data.deleteInvestment
 import com.muvo.app.data.deleteStockTrade
 import androidx.compose.ui.Alignment
@@ -61,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.muvo.app.data.CatalogEntry
 import com.muvo.app.data.FII_CATALOG
 import com.muvo.app.data.FII_GROUPS
@@ -88,13 +83,11 @@ import com.muvo.app.data.netQuantity
 import com.muvo.app.data.ResultadoConta
 import com.muvo.app.data.resultadoConta
 import com.muvo.app.data.goalAnalysis
-import com.muvo.app.data.Provento
-import com.muvo.app.data.proventos
 import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.updateAccountBalance
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.stockTrades
-import kotlinx.coroutines.Dispatchers
+import com.muvo.app.plataforma.DispatcherIO
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -113,7 +106,6 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var accounts by remember { mutableStateOf<List<InvestmentAccount>>(emptyList()) }
     var investments by remember { mutableStateOf<List<com.muvo.app.data.Investment>>(emptyList()) }
     var trades by remember { mutableStateOf<List<com.muvo.app.data.StockTrade>>(emptyList()) }
-    var proventosLista by remember { mutableStateOf<List<Provento>>(emptyList()) }
     var cdi by remember { mutableDoubleStateOf(13.65) }
     var prices by remember { mutableStateOf<Map<String, MarketPrice>>(emptyMap()) }
     var tab by remember { mutableIntStateOf(0) }
@@ -124,6 +116,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var subCaixinha by remember { mutableStateOf<String?>(null) }
     // Código pré-preenchido na compra, quando a compra vem de uma linha do catálogo.
     var tradeTicker by remember { mutableStateOf("") }
+    var tradePrice by remember { mutableStateOf<Double?>(null) }
     // Tipo pré-selecionado na folha Nova caixinha ("turbo", "emergencia" ou "investimentos").
     var novaCaixinhaTipo by remember { mutableStateOf("investimentos") }
     // Grupo de renda fixa aberto pelo menu de categorias ("CDB" ou "LCI · LCA").
@@ -146,24 +139,22 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var query by remember { mutableStateOf("") }
     var catalogPrices by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
 
-    LaunchedEffect(reloadTick, api.versaoDados) {
+    LaunchedEffect(reloadTick) {
         try {
             val data = withContext(DispatcherIO) {
                 val acc = async { api.investmentAccounts() }
                 val inv = async { api.investments() }
                 val rate = async { api.marketCdi() }
-                val prov = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
                 val tr = api.stockTrades()
                 val held = netQuantity(tr).filterValues { it > 0.0001 }.keys.toList()
                 val prices = api.marketPrices(held)
-                Loaded(acc.await(), inv.await(), tr, rate.await(), prices, prov.await())
+                Loaded(acc.await(), inv.await(), tr, rate.await(), prices)
             }
             accounts = data.accounts
             investments = data.investments
             trades = data.trades
             cdi = data.cdi
             prices = data.prices
-            proventosLista = data.proventos
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar os investimentos."
@@ -175,11 +166,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     val month = remember { YearMonth.now().toString() }
     val monthStart = "$month-01"
     val monthEnd = YearMonth.parse(month).atEndOfMonth().toString()
-    val view: PatrimonyView? = if (loading) {
-        null
-    } else {
-        patrimony(accounts, investments, trades, prices, cdi, monthStart, monthEnd, proventosLista)
-    }
+    val view: PatrimonyView? = if (loading) null else patrimony(accounts, investments, trades, prices, cdi, monthStart, monthEnd)
 
     // Ajustes pendentes do rebalanceamento: o mesmo plano que a página Metas usa.
     var ajustes by remember { mutableStateOf<Int?>(null) }
@@ -220,10 +207,6 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
         }
     }
 
-    // Alturas medidas em pixels: a lista inteira e o cabeçalho "MUVO · LIVE", para centralizar o menu.
-    var alturaListaPx by remember { mutableIntStateOf(0) }
-    var alturaCabecalhoPx by remember { mutableIntStateOf(0) }
-
     // Cada aba começa do topo: sem isso a rolagem da Carteira continua valendo nas ações, FIIs, ETFs e BDRs.
     val listaEstado = rememberLazyListState()
     LaunchedEffect(tab, secao, caixinha) { listaEstado.scrollToItem(0) }
@@ -231,28 +214,39 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = listaEstado,
-            modifier = Modifier.fillMaxSize().onSizeChanged { alturaListaPx = it.height },
-            contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 148.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            // O menu principal cabe na tela inteira, então não rola; as subseções rolam normalmente.
-            userScrollEnabled = secao != null,
         ) {
-            // No menu principal o cabeçalho sai; nas subseções ele fica, com o botão de fechar.
+            // Nas subseções: fechar. Catálogo, Rebalancear e Carteira raiz têm cabeçalho próprio.
             if (secao != null) item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().onSizeChanged { alturaCabecalhoPx = it.height },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                    if (caixinha == null && secao != null) {
-                        // Como no site: o X fecha a Live e volta ao menu.
+                val carteiraRaiz = secao == "investimentos" && tab == 0 && caixinha == null
+                val catalogoBolsa = secao == "investimentos" && tab == 2 && caixinha == null
+                val paginaPropria = catalogoBolsa || secao == "rebalancear"
+                if (!carteiraRaiz && !paginaPropria) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                        if (caixinha == null) {
+                            Box(
+                                modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                } else if (carteiraRaiz) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Box(
                             modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Lucide.X, contentDescription = "Fechar MUVO Live", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                            Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -264,13 +258,16 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
 
             if (secao == null) {
                 item {
-                    // Sem cabeçalho: o menu ocupa a lista toda, com 12 dp de margem em cima e embaixo.
-                    val alturaMenu = with(LocalDensity.current) { alturaListaPx.toDp() } - 24.dp
-                    Box(
-                        modifier = Modifier.fillMaxWidth().height(alturaMenu.coerceAtLeast(0.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LiveMenu(patrimonio = view?.totalInvested, ajustes = ajustes) { secao = it }
+                    LiveMenu(
+                        patrimonio = view?.totalInvested,
+                        ajustes = ajustes,
+                        rendaMensal = if (view != null) {
+                            rendaHoje(accounts, investments, trades, prices, cdi).total
+                        } else {
+                            null
+                        },
+                    ) { destino ->
+                        if (destino == "hub") dialog = "hub" else secao = destino
                     }
                 }
             } else if (secao == "rebalancear") {
@@ -288,20 +285,24 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                             RecomendacaoAlocacao("turbo", "Turbo e renda fixa", pctReb(cxReb.turbo + cxReb.rendaFixa), 30, "Segurança e rendimento do CDI", "turbo"),
                             RecomendacaoAlocacao("acoes", "Ações", pctReb(cxReb.acoes - fiiValor), 30, "Crescimento e dividendos", "acoes"),
                         )
-                        LiveRebalancear(recs, (100 - recs.sumOf { it.atual }).coerceAtLeast(0.0)) { acao ->
-                            caixinha = null
-                            subCaixinha = null
-                            secao = "investimentos"
-                            if (acao == "turbo") {
-                                lancarConta = null
-                                lancarTipo = "deposito"
-                                dialog = "lancar"
-                            } else {
-                                kind = if (acao == "fiis") "fii" else "acao"
-                                filter = MOST_TRADED
-                                tab = 2
-                            }
-                        }
+                        LiveRebalancear(
+                            recs = recs,
+                            foraReferencia = (100 - recs.sumOf { it.atual }).coerceAtLeast(0.0),
+                            onVoltar = { secao = null },
+                            onInvestir = { acao ->
+                                caixinha = null
+                                subCaixinha = null
+                                if (acao == "turbo") {
+                                    secao = null
+                                    dialog = "hub"
+                                } else {
+                                    secao = "investimentos"
+                                    kind = if (acao == "fiis") "fii" else "acao"
+                                    filter = MOST_TRADED
+                                    tab = 2
+                                }
+                            },
+                        )
                     }
                 } else {
                     item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
@@ -446,33 +447,19 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     }
                 }
             } else {
-            // Resumo da Carteira só na aba Carteira: Ações, FIIs, ETFs, BDRs, contas e movimentações abrem como página própria.
-            if (tab == 0) {
-                item {
-                    val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
-                    LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
-                }
-
-                item {
-                    val ativosVisao = netQuantity(trades).filterValues { it > 0.0001 }.size
-                    LiveVisaoGeral(
-                        caixinhas = calcularCaixinhas(view, accounts, investments, ativosVisao),
-                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi, proventosLista).total,
-                    )
-                }
-
-                item { LiveVencimentos(accounts, investments) }
-            }
-
-            // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
+            // Raiz da Carteira: topo unificado → CTA → caixinhas → vencimentos → movimentações.
             if (tab == 0) {
                 val ativosRaiz = netQuantity(trades).filterValues { it > 0.0001 }.size
                 val cxRaiz = calcularCaixinhas(view, accounts, investments, ativosRaiz)
                 item {
-                    Button(onClick = { dialog = "hub" }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Investir", modifier = Modifier.weight(1f))
-                        Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
-                    }
+                    LiveCarteiraTopo(
+                        caixinhas = cxRaiz,
+                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
+                        onAjustar = { dialog = "caixa" },
+                    )
+                }
+                item {
+                    AtalhoRegistrarAplicacao { dialog = "hub" }
                 }
                 item {
                     LiveCaixinhas(
@@ -486,24 +473,18 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         subCaixinha = null
                     }
                 }
-                item {
-                    LiveAtalhos(
-                        onPlanejamento = { dialog = "planejamento" },
-                        onParcelamentos = { dialog = "parcelamentos" },
-                    )
-                }
+                item { LiveVencimentos(accounts, investments) }
                 item { LinhaMovimentacoes(total = investments.size + trades.size) { tab = 3 } }
             } else {
                 if (tab == 3) {
                     item { CabecalhoMovimentacoes { tab = 0 } }
-                } else {
-                    item { LinkVoltarCarteira { tab = 0 } }
                 }
             }
 
             when (tab) {
                 0 -> {}
                 1 -> {
+                    item { LinkVoltarCarteira { tab = 0 } }
                     if (accounts.isEmpty()) {
                         item { Text("Nenhuma conta cadastrada. Crie contas no site para vê-las aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
@@ -565,36 +546,16 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 }
                 else -> {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = kind == "acao", onClick = { kind = "acao"; filter = MOST_TRADED }, label = { Text("Ações") })
-                            FilterChip(selected = kind == "fii", onClick = { kind = "fii"; filter = MOST_TRADED }, label = { Text("FIIs") })
-                            FilterChip(selected = kind == "etf", onClick = { kind = "etf"; filter = MOST_TRADED }, label = { Text("ETFs") })
-                            FilterChip(selected = kind == "bdr", onClick = { kind = "bdr"; filter = MOST_TRADED }, label = { Text("BDRs") })
-                        }
-                    }
-                    item {
-                        CampoBusca(
-                            valor = query,
-                            onValor = { query = it },
-                            placeholder = when (kind) {
-                                "acao" -> "Buscar ação por nome ou código"
-                                "bdr" -> "Buscar BDR por empresa ou código"
-                                "etf" -> "Buscar ETF por nome ou código"
-                                else -> "Buscar fundo por nome ou código"
-                            },
+                        CabecalhoCatalogoBolsa(
+                            kind = kind,
+                            onKind = { kind = it; filter = MOST_TRADED; query = "" },
+                            onVoltar = { tab = 0 },
+                            query = query,
+                            onQuery = { query = it },
+                            filter = filter,
+                            onFilter = { filter = it },
+                            groups = groups,
                         )
-                    }
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterChip(selected = filter == MOST_TRADED, onClick = { filter = MOST_TRADED }, label = { Text(MOST_TRADED) })
-                            FilterChip(selected = filter == ALL, onClick = { filter = ALL }, label = { Text(ALL) })
-                            groups.forEach { g ->
-                                FilterChip(selected = filter == g, onClick = { filter = g }, label = { Text(g) })
-                            }
-                        }
                     }
                     item {
                         val palavra = when (kind) {
@@ -603,27 +564,40 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                             "etf" -> if (shown.size == 1) "ETF" else "ETFs"
                             else -> if (shown.size == 1) "fundo" else "fundos"
                         }
-                        Text(
-                            if (shown.isEmpty()) "Nenhum resultado na lista." else "${shown.size} $palavra",
-                            style = SiteMicro,
-                            color = SITE_MUTED,
-                        )
-                    }
-                    items(shown, key = { it.ticker }) { entry ->
-                        val price = prices[entry.ticker]?.price ?: catalogPrices[entry.ticker]
-                        CatalogRow(
-                            entry = entry,
-                            price = price,
-                            onComprar = {
-                                tradeTicker = entry.ticker
-                                dialog = "trade"
-                            },
-                            onInfo = { fichaTicker = entry.ticker },
-                        )
+                        val iconeKind = when (kind) {
+                            "fii" -> Lucide.Building2
+                            "etf" -> Lucide.LineChart
+                            "bdr" -> Lucide.Globe
+                            else -> Lucide.TrendingUp
+                        }
+                        if (shown.isEmpty()) {
+                            Text("Nenhum resultado na lista.", style = SiteMicro, color = SITE_MUTED)
+                        } else {
+                            GrupoListaInvestir("${shown.size} $palavra".uppercase()) {
+                                shown.forEachIndexed { index, entry ->
+                                    val price = prices[entry.ticker]?.price ?: catalogPrices[entry.ticker]
+                                    LinhaAtivoCatalogo(
+                                        ticker = entry.ticker,
+                                        nome = entry.name,
+                                        preco = price?.let { moeda(it) },
+                                        detalhe = entry.group.takeIf { it.isNotBlank() },
+                                        icone = iconeKind,
+                                        onClick = {
+                                            tradeTicker = entry.ticker
+                                            tradePrice = price
+                                            dialog = "trade"
+                                        },
+                                        onInfo = { fichaTicker = entry.ticker },
+                                    )
+                                    if (index < shown.lastIndex) DivisorListaInvestir()
+                                }
+                            }
+                        }
                     }
                     item {
                         BotaoCodigoManual(fii = kind == "fii") {
                             tradeTicker = ""
+                            tradePrice = null
                             dialog = "trade"
                         }
                     }
@@ -659,6 +633,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
         )
         "trade" -> TradeDialog(
             tickerInicial = tradeTicker,
+            precoAtual = tradePrice,
             onSave = { ticker, type, quantity, price, date ->
                 dialog = null
                 submit { api.addStockTrade(ticker, type, quantity, price, date) }
@@ -871,34 +846,52 @@ private data class LancamentoLinha(
     val pendente: PendingDelete,
 )
 
-/** Botão "Não achou? Digitar o código" do catálogo, com o texto do site (`copy.manual` e `copy.manualHint`). */
+/** Atalho discreto da Carteira para abrir o hub de aplicação. */
 @Composable
-private fun BotaoCodigoManual(fii: Boolean, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
+private fun AtalhoRegistrarAplicacao(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 44.dp)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text("Registrar aplicação", style = SiteBodyStrong, color = SITE_MUTED)
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Botão "Não achou? Digitar o código" do catálogo, com o texto do site (`copy.manual` e `copy.manualHint`). */
+@Composable
+private fun BotaoCodigoManual(fii: Boolean, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 72.dp)
+            .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            modifier = Modifier.size(36.dp).background(Color(0xFF1F1F1F), CircleShape),
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Lucide.Plus, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            Icon(Lucide.Plus, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Não achou? Digitar o código", style = SiteBody, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Não achou? Digitar o código", style = SiteBodyStrong)
             Text(
                 if (fii) "Qualquer fundo imobiliário, com quantidade e preço" else "Qualquer ação da bolsa, com quantidade e preço",
                 style = SiteMicro,
                 color = SITE_MUTED,
             )
         }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -908,7 +901,6 @@ private data class Loaded(
     val trades: List<com.muvo.app.data.StockTrade>,
     val cdi: Double,
     val prices: Map<String, MarketPrice>,
-    val proventos: List<Provento> = emptyList(),
 )
 
 @Composable
@@ -979,60 +971,108 @@ private fun AccountRow(account: InvestmentAccount, balance: Double, resultado: R
     }
 }
 
-/** Linha do catálogo (ROW do site): toque na linha para comprar e no ícone de info para a ficha. */
+private val CATALOGO_KINDS = listOf(
+    Triple("acao", "Ações", "Ações brasileiras"),
+    Triple("fii", "FIIs", "Fundos imobiliários"),
+    Triple("etf", "ETFs", "Fundos de índice"),
+    Triple("bdr", "BDRs", "Ações globais"),
+)
+
+/** Cabeçalho do catálogo: título no padrão do hub, seletor, busca e filtros. */
 @Composable
-private fun CatalogRow(entry: CatalogEntry, price: Double?, onComprar: () -> Unit, onInfo: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .background(SITE_CARD_BG, forma)
-            .border(1.dp, SITE_CARD_BORDER, forma),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun CabecalhoCatalogoBolsa(
+    kind: String,
+    onKind: (String) -> Unit,
+    onVoltar: () -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    filter: String,
+    onFilter: (String) -> Unit,
+    groups: List<String>,
+) {
+    val atual = CATALOGO_KINDS.firstOrNull { it.first == kind } ?: CATALOGO_KINDS.first()
+    val descricao = when (kind) {
+        "acao" -> "Catálogo da B3. Toque para registrar a compra."
+        "fii" -> "Renda com FIIs. Toque para registrar a compra."
+        "etf" -> "Acompanham um índice. Toque para registrar a compra."
+        else -> "Empresas no exterior via B3. Toque para registrar a compra."
+    }
+    val placeholder = when (kind) {
+        "acao" -> "Buscar ação por nome ou código"
+        "bdr" -> "Buscar BDR por empresa ou código"
+        "etf" -> "Buscar ETF por nome ou código"
+        else -> "Buscar fundo por nome ou código"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onComprar)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(
-                    entry.name + if (entry.group.isNotBlank()) " · ${entry.group}" else "",
-                    style = SiteMicro,
-                    color = SITE_MUTED,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 4.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(atual.third, style = SiteHeading)
+                Text(descricao, style = SiteBody, color = SITE_MUTED)
             }
-            if (price == null) {
-                Text("Sem cotação", style = SiteMicro, color = SITE_MUTED)
-            } else {
-                Text(moeda(price), style = SiteNumberMd.copy(fontSize = 14.sp, lineHeight = 18.sp))
+            Box(
+                modifier = Modifier.size(44.dp).clickable(onClick = onVoltar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.X, contentDescription = "Voltar para a Carteira", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
             }
         }
-        Box(
+
+        val formaSeg = RoundedCornerShape(16.dp)
+        Row(
             modifier = Modifier
-                .width(44.dp)
-                .fillMaxHeight()
-                .background(SITE_CARD_BORDER.copy(alpha = 0.0f))
-                .clickable(onClick = onInfo),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .background(SITE_CARD_BG, formaSeg)
+                .border(1.dp, SITE_CARD_BORDER, formaSeg)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(SITE_CARD_BORDER))
-            Icon(Lucide.Info, contentDescription = "Ver detalhes de ${entry.ticker}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+            CATALOGO_KINDS.forEach { (id, rotulo, _) ->
+                val selecionado = kind == id
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selecionado) SITE_FOREGROUND else Color.Transparent)
+                        .clickable { onKind(id) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        rotulo,
+                        style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                        color = if (selecionado) Color(0xFF0D0D0D) else SITE_MUTED,
+                    )
+                }
+            }
+        }
+
+        CampoBusca(valor = query, onValor = onQuery, placeholder = placeholder)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(selected = filter == MOST_TRADED, onClick = { onFilter(MOST_TRADED) }, label = { Text(MOST_TRADED) })
+            FilterChip(selected = filter == ALL, onClick = { onFilter(ALL) }, label = { Text(ALL) })
+            groups.forEach { g ->
+                FilterChip(selected = filter == g, onClick = { onFilter(g) }, label = { Text(g) })
+            }
         }
     }
 }
 
-/** Campo de busca (INPUT_BOX do site): ícone de lupa, texto e placeholder. */
+/** Campo de busca: lupa, texto e placeholder, no mesmo raio dos cards do Investir. */
 @Composable
 private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: String) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = RoundedCornerShape(16.dp)
     BasicTextField(
         value = valor,
         onValueChange = onValor,
@@ -1044,7 +1084,7 @@ private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: St
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .background(Color(0x661F1F1F), forma)
+                    .background(SITE_CARD_BG, forma)
                     .border(1.dp, SITE_CARD_BORDER, forma)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

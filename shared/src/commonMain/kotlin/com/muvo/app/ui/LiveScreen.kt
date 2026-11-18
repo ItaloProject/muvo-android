@@ -1,7 +1,5 @@
 package com.muvo.app.ui
 
-import com.muvo.app.formato.arredondar
-
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.geometry.CornerRadius
@@ -35,21 +33,21 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -136,48 +134,88 @@ fun calcularCaixinhas(
     )
 }
 
-/** Menu da Live: patrimônio no topo e três tiles centralizados, como o menu do site no celular. */
+/**
+ * Hub de Investir: patrimônio, aplicar em destaque, depois Carteira, Rebalancear e Simulador.
+ */
 @Composable
-fun LiveMenu(patrimonio: Double?, ajustes: Int?, onSelect: (String) -> Unit) {
+fun LiveMenu(
+    patrimonio: Double?,
+    ajustes: Int?,
+    rendaMensal: Double? = null,
+    onSelect: (String) -> Unit,
+) {
+    val pendentes = ajustes?.takeIf { it > 0 }
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Investir", style = SiteHeading)
+            Text("Aplique, acompanhe a carteira e simule.", style = SiteBody, color = SITE_MUTED)
+        }
+
         if (patrimonio != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PATRIMÔNIO", style = SiteLabel, color = SITE_MUTED)
-                Text(moeda(patrimonio), style = SiteNumberXl)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    moeda(patrimonio),
+                    style = SiteNumberXl.copy(fontSize = 34.sp, lineHeight = 38.sp),
+                )
+                if (rendaMensal != null && rendaMensal > 0.005) {
+                    Text(
+                        "Renda estimada ${moeda(rendaMensal)} / mês",
+                        style = SiteBodyStrong,
+                        color = SITE_GREEN_400,
+                    )
+                }
             }
         }
-        LiveMenuTile("Carteira", 0, IconeLive.Carteira, "Contas, ações e FIIs") { onSelect("investimentos") }
-        LiveMenuTile(
-            label = "Rebalancear",
-            indice = 1,
-            icone = IconeLive.Rebalancear,
-            descricao = ajustes?.takeIf { it > 0 }?.let { "$it ajustes pendentes" } ?: "Ajuste sua alocação ao perfil",
-            destaque = (ajustes ?: 0) > 0,
-        ) { onSelect("rebalancear") }
-        LiveMenuTile("Simulador", 2, IconeLive.Simulador, "Simule aportes e metas") { onSelect("simular") }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiveMenuPrimario(
+                label = "Aplicar agora",
+                descricao = "Tesouro, CDB, ações, FIIs e ETFs",
+                icone = IconeLive.Investir,
+                indice = 0,
+                onClick = { onSelect("hub") },
+            )
+            LiveMenuLinha(
+                label = "Carteira",
+                indice = 1,
+                icone = IconeLive.Carteira,
+                descricao = "Contas, ações, FIIs e caixinhas",
+                onClick = { onSelect("investimentos") },
+            )
+            LiveMenuLinha(
+                label = "Rebalancear",
+                indice = 2,
+                icone = IconeLive.Rebalancear,
+                descricao = if (pendentes != null) "Alocação fora da referência" else "Ajuste a alocação ao perfil",
+                badge = pendentes?.let { "$it pendente${if (it == 1) "" else "s"}" },
+                onClick = { onSelect("rebalancear") },
+            )
+            LiveMenuLinha(
+                label = "Simulador",
+                indice = 3,
+                icone = IconeLive.Simulador,
+                descricao = "Simule aportes e metas",
+                onClick = { onSelect("simular") },
+            )
+        }
     }
 }
 
-private enum class IconeLive { Carteira, Rebalancear, Simulador }
+private enum class IconeLive { Investir, Carteira, Rebalancear, Simulador }
 
-/**
- * Tile do menu Live, como o `.l3d` do site: entrada com fade, subida de 12dp e escala de 0.97 em 500ms
- * (com atraso de 70ms por tile); ao tocar, o cartão encolhe para 0.95, o rótulo desce 1dp e o ícone anima.
- */
+/** Destino principal do hub: aplicar com mais peso visual. */
 @Composable
-private fun LiveMenuTile(
+private fun LiveMenuPrimario(
     label: String,
-    indice: Int,
-    icone: IconeLive,
     descricao: String,
-    destaque: Boolean = false,
+    icone: IconeLive,
+    indice: Int,
     onClick: () -> Unit,
 ) {
-    val forma = RoundedCornerShape(24.dp)
+    val forma = RoundedCornerShape(16.dp)
     val interacao = remember { MutableInteractionSource() }
     val pressionado by interacao.collectIsPressedAsState()
     val entrada = remember { Animatable(0f) }
@@ -186,66 +224,146 @@ private fun LiveMenuTile(
         entrada.animateTo(1f, tween(durationMillis = 500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
     }
     val escala by animateFloatAsState(
-        targetValue = if (pressionado) 0.95f else 1f,
+        targetValue = if (pressionado) 0.98f else 1f,
         animationSpec = tween(durationMillis = if (pressionado) 90 else 180),
-        label = "escala-tile",
-    )
-    val descida by animateDpAsState(
-        targetValue = if (pressionado) 1.dp else 0.dp,
-        animationSpec = tween(durationMillis = 90),
-        label = "descida-rotulo",
+        label = "escala-primario",
     )
     val e = entrada.value
-    Column(
+    Row(
         modifier = Modifier
+            .fillMaxWidth()
             .graphicsLayer {
                 alpha = e
-                translationY = (1f - e) * 12.dp.toPx()
-                scaleX = 0.97f + 0.03f * e
-                scaleY = 0.97f + 0.03f * e
+                translationY = (1f - e) * 10.dp.toPx()
+                scaleX = 0.98f + 0.02f * e
+                scaleY = 0.98f + 0.02f * e
             }
+            .graphicsLayer { scaleX = escala; scaleY = escala }
+            .heightIn(min = 92.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, Color(0xFF3A3A3A), forma)
             .clickable(interactionSource = interacao, indication = null, onClick = onClick)
-            .padding(top = 8.dp, bottom = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.4.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(108.dp)
-                .graphicsLayer { scaleX = escala; scaleY = escala }
-                .background(SITE_CARD_BG, forma)
-                .border(1.dp, Color(0xFF434343), forma),
+                .size(64.dp)
+                .background(Color(0xFF1A1A1A), RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            IconeLiveAnimado(icone, pressionado)
+            IconeLiveAnimado(icone, pressionado, tamanho = 28.dp)
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.offset(y = descida),
-        ) {
-            Text(
-                label,
-                style = SiteBodyStrong.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
-                color = SITE_MUTED,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                descricao,
-                style = SiteMicro,
-                color = if (destaque) Color(0xFFFBBF24) else SITE_MUTED.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center,
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = SiteBodyStrong.copy(fontSize = 16.sp, lineHeight = 20.sp))
+            Text(descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 2)
         }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
     }
 }
 
-/** Ícone de 44px com os mesmos movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
+/**
+ * Linha secundária do hub: ícone animado, título, descrição e badge opcional.
+ */
 @Composable
-private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean) {
+private fun LiveMenuLinha(
+    label: String,
+    indice: Int,
+    icone: IconeLive,
+    descricao: String,
+    badge: String? = null,
+    onClick: () -> Unit,
+) {
+    val forma = RoundedCornerShape(14.dp)
+    val interacao = remember { MutableInteractionSource() }
+    val pressionado by interacao.collectIsPressedAsState()
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(indice * 70L)
+        entrada.animateTo(1f, tween(durationMillis = 500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
+    val escala by animateFloatAsState(
+        targetValue = if (pressionado) 0.98f else 1f,
+        animationSpec = tween(durationMillis = if (pressionado) 90 else 180),
+        label = "escala-linha",
+    )
+    val e = entrada.value
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = e
+                translationY = (1f - e) * 10.dp.toPx()
+                scaleX = 0.98f + 0.02f * e
+                scaleY = 0.98f + 0.02f * e
+            }
+            .graphicsLayer { scaleX = escala; scaleY = escala }
+            .heightIn(min = 68.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .clickable(interactionSource = interacao, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(Color(0xFF1A1A1A), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconeLiveAnimado(icone, pressionado, tamanho = 24.dp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(label, style = SiteBodyStrong)
+                if (badge != null) {
+                    Text(
+                        badge,
+                        style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFFFBBF24),
+                        modifier = Modifier
+                            .background(Color(0x26FBBF24), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Text(descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Ícone com os movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
+@Composable
+private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean, tamanho: Dp = 24.dp) {
     val cor = SITE_FOREGROUND.copy(alpha = 0.9f)
-    val tamanho = 44.dp
     when (icone) {
+        IconeLive.Investir -> {
+            val p by animateFloatAsState(
+                targetValue = if (pressionado) 1f else 0f,
+                animationSpec = tween(durationMillis = 420),
+                label = "investir",
+            )
+            val pico = if (p < 0.5f) p / 0.5f else (1f - p) / 0.5f
+            Icon(
+                Lucide.TrendingUp,
+                contentDescription = null,
+                tint = cor,
+                modifier = Modifier
+                    .size(tamanho)
+                    .graphicsLayer {
+                        translationY = -2.5f * pico * (tamanho.toPx() / 24f)
+                        translationX = 2f * pico * (tamanho.toPx() / 24f)
+                        scaleX = 1f + 0.06f * pico
+                        scaleY = 1f + 0.06f * pico
+                    },
+            )
+        }
         IconeLive.Carteira -> {
             val p by animateFloatAsState(
                 targetValue = if (pressionado) 1f else 0f,
@@ -342,70 +460,43 @@ fun LiveEmBreve(titulo: String) {
     }
 }
 
-/** Resumo da Live: patrimônio, investido e em conta (com Ajustar), como o topo da Live no site. */
-@Composable
-fun LiveResumo(caixinhas: Caixinhas, onAjustar: () -> Unit) {
-    val investido = (caixinhas.patrimonio - caixinhas.emConta).coerceAtLeast(0.0)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("PATRIMÔNIO", style = SiteLabel, color = SITE_MUTED)
-            Text(moeda(caixinhas.patrimonio), style = SiteNumberXl.copy(fontSize = 28.sp, lineHeight = 32.sp))
-        }
-
-        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-            LinhaValor("Investido", moeda(investido))
-            LinhaDivisor()
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Em conta", style = SiteBody, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                Text(moeda(caixinhas.emConta), style = SiteBodyStrong)
-                Row(
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .heightIn(min = 44.dp)
-                        .clickable(onClick = onAjustar)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(Lucide.Pencil, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
-                    Text(if (caixinhas.emConta > 0) "Ajustar" else "Informar", style = SiteSub.copy(fontWeight = FontWeight.Bold), color = SITE_MUTED)
-                }
-            }
-        }
-    }
-}
-
-/** Caixinhas da Carteira: Turbo, Emergência e Bolsa e renda fixa. */
+/** Caixinhas da Carteira: Turbo, Emergência e Bolsa — valor + peso no patrimônio. */
 @Composable
 fun LiveCaixinhas(caixinhas: Caixinhas, onNova: () -> Unit = {}, onSelecionar: (String) -> Unit) {
+    val total = caixinhas.patrimonio
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("CAIXINHAS", style = SiteLabel, color = SITE_MUTED)
         CaixinhaLinha(
             titulo = "Turbo",
-            subtitulo = "${caixinhas.contasTurbo} conta${if (caixinhas.contasTurbo != 1) "s" else ""}",
+            subtitulo = buildString {
+                append("${caixinhas.contasTurbo} conta${if (caixinhas.contasTurbo != 1) "s" else ""}")
+                if (total > 0) append(" · ${pesoCaixinha(caixinhas.turbo, total)}")
+            },
             valor = caixinhas.turbo,
             icone = Lucide.Zap,
             onClick = { onSelecionar("turbo") },
         )
         CaixinhaLinha(
             titulo = "Emergência",
-            subtitulo = "${caixinhas.contasEmergencia} conta${if (caixinhas.contasEmergencia != 1) "s" else ""}",
+            subtitulo = buildString {
+                append("${caixinhas.contasEmergencia} conta${if (caixinhas.contasEmergencia != 1) "s" else ""}")
+                if (total > 0) append(" · ${pesoCaixinha(caixinhas.emergencia, total)}")
+            },
             valor = caixinhas.emergencia,
             icone = Lucide.Shield,
             onClick = { onSelecionar("emergencia") },
         )
         CaixinhaLinha(
             titulo = "Bolsa e renda fixa",
-            subtitulo = "${caixinhas.ativosInvestimentos} ativo${if (caixinhas.ativosInvestimentos != 1) "s" else ""}",
+            subtitulo = buildString {
+                append("${caixinhas.ativosInvestimentos} ativo${if (caixinhas.ativosInvestimentos != 1) "s" else ""}")
+                if (total > 0) append(" · ${pesoCaixinha(caixinhas.investimentos, total)}")
+            },
             valor = caixinhas.investimentos,
             icone = Lucide.Landmark,
             onClick = { onSelecionar("investimentos") },
         )
-        // Nova caixinha: botão tracejado no fim da lista, como no site (botão dashed).
-        val forma = RoundedCornerShape(12.dp)
+        val forma = RoundedCornerShape(14.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -470,7 +561,7 @@ fun MuvoApi.ajustarSaldoEmConta(novo: Double) {
     }
     val investimentos = investments()
     val atual = if (caixa.isTurbo) caixa.currentBalance else accountBalance(investimentos, caixa.id)
-    val delta = arredondar((novo - atual) * 100) / 100.0
+    val delta = Math.round((novo - atual) * 100) / 100.0
     if (kotlin.math.abs(delta) < 0.005) return
     addInvestment(
         caixa.id,
@@ -481,30 +572,14 @@ fun MuvoApi.ajustarSaldoEmConta(novo: Double) {
     )
 }
 
-@Composable
-private fun LinhaValor(rotulo: String, valor: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(rotulo, style = SiteBody, color = SITE_MUTED, modifier = Modifier.weight(1f))
-        Text(valor, style = SiteBodyStrong)
-    }
-}
-
-@Composable
-private fun LinhaDivisor() {
-    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
-}
-
-/** Linha de caixinha, como CaixinhaRow do site: ícone em círculo, nome, subtítulo e valor. */
-/** Linha "Últimas movimentações" da Carteira: ícone de recibo, título, contagem e chevron (ROW do site). */
+/** Linha "Últimas movimentações" da Carteira. */
 @Composable
 fun LinhaMovimentacoes(total: Int, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(onClick = onClick)
@@ -512,16 +587,16 @@ fun LinhaMovimentacoes(total: Int, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(Lucide.Receipt, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Últimas movimentações", style = SiteBody, fontWeight = FontWeight.SemiBold)
+        Icon(Lucide.Receipt, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Movimentações", style = SiteBodyStrong)
             Text(
-                if (total == 0) "Nenhuma ainda · toque para ver" else "$total lançamento${if (total != 1) "s" else ""} · toque para ver",
+                if (total == 0) "Nenhum lançamento ainda" else "$total lançamento${if (total != 1) "s" else ""}",
                 style = SiteMicro,
                 color = SITE_MUTED,
             )
         }
-        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -549,83 +624,151 @@ data class RecomendacaoAlocacao(
 
 /** Rebalancear da Live (alocação atual vs. referência), com a mesma regra de tolerância de 2 pontos do site. */
 @Composable
-fun LiveRebalancear(recs: List<RecomendacaoAlocacao>, foraReferencia: Double, onInvestir: (String) -> Unit) {
+fun LiveRebalancear(
+    recs: List<RecomendacaoAlocacao>,
+    foraReferencia: Double,
+    onVoltar: () -> Unit,
+    onInvestir: (String) -> Unit,
+) {
     val tolerancia = 2.0
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(
-            "ALOCAÇÃO ATUAL VS. REFERÊNCIA",
-            style = SiteLabel,
-            color = SITE_MUTED,
-            textAlign = TextAlign.Center,
+    val statusPorRec = recs.map { r ->
+        val falta = r.ideal - r.atual
+        when {
+            falta > tolerancia -> "falta"
+            falta < -tolerancia -> "excede"
+            else -> "ok"
+        }
+    }
+    val noAlvo = statusPorRec.count { it == "ok" }
+    val fora = recs.size - noAlvo
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 4.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("Rebalancear", style = SiteHeading)
+                Text("Compare sua alocação com a referência.", style = SiteBody, color = SITE_MUTED)
+            }
+            Box(
+                modifier = Modifier.size(44.dp).clickable(onClick = onVoltar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.X, contentDescription = "Voltar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+            }
+        }
+
+        ResumoTituloAplicacao(
+            nome = if (fora == 0) "Alocação no alvo" else "$fora classe${if (fora == 1) "" else "s"} fora da referência",
+            taxa = "$noAlvo de ${recs.size} no alvo",
+            detalhe = if (foraReferencia >= 1) {
+                "Saldo em conta e Emergência somam ${foraReferencia.roundToInt()}% e ficam fora da referência."
+            } else {
+                "Referência: FIIs 40% · Turbo e renda fixa 30% · ações 30%."
+            },
+            destaqueVerde = fora == 0,
         )
-        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                recs.forEach { r ->
-                    val falta = r.ideal - r.atual
-                    val status = when {
-                        falta > tolerancia -> "falta"
-                        falta < -tolerancia -> "excede"
-                        else -> "ok"
+
+        GrupoListaInvestir("ALOCAÇÃO") {
+            recs.forEachIndexed { index, r ->
+                val status = statusPorRec[index]
+                val pontos = kotlin.math.abs(r.ideal - r.atual).roundToInt()
+                val corBarra = when (r.id) {
+                    "fii" -> Color(0xFF14B8A6)
+                    "turbo" -> Color(0xFFF5C425)
+                    else -> Color(0xFF38BDF8)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(r.rotulo, style = SiteBodyStrong, maxLines = 1)
+                            Text(r.descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${r.atual.roundToInt()}%", style = SiteNumberMd)
+                            Text("alvo ${r.ideal}%", style = SiteMicro, color = SITE_MUTED)
+                        }
                     }
-                    val pontos = kotlin.math.abs(falta).roundToInt()
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.rotulo, style = SiteBodyStrong, maxLines = 1, modifier = Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("${r.atual.roundToInt()}%", style = SiteNumberMd)
-                                Text("alvo ${r.ideal}%", style = SiteMicro, color = SITE_MUTED)
+                    Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+                        val altura = 8.dp.toPx()
+                        val topo = (size.height - altura) / 2
+                        drawRoundRect(
+                            color = Color(0xFF1F1F1F),
+                            topLeft = Offset(0f, topo),
+                            size = Size(size.width, altura),
+                            cornerRadius = CornerRadius(altura / 2),
+                        )
+                        val larguraAtual = size.width * (r.atual.coerceIn(0.0, 100.0) / 100).toFloat()
+                        drawRoundRect(
+                            color = corBarra,
+                            topLeft = Offset(0f, topo),
+                            size = Size(larguraAtual, altura),
+                            cornerRadius = CornerRadius(altura / 2),
+                        )
+                        val x = size.width * (r.ideal.coerceIn(0, 100) / 100f)
+                        drawRoundRect(
+                            color = SITE_FOREGROUND,
+                            topLeft = Offset(x - 1.dp.toPx(), 0f),
+                            size = Size(2.dp.toPx(), size.height),
+                            cornerRadius = CornerRadius(1.dp.toPx()),
+                        )
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        when (status) {
+                            "ok" -> Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Icon(Lucide.Check, contentDescription = null, tint = SITE_GREEN_400, modifier = Modifier.size(14.dp))
+                                Text("No alvo", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_GREEN_400)
                             }
-                        }
-                        Canvas(modifier = Modifier.fillMaxWidth().height(14.dp)) {
-                            val altura = 8.dp.toPx()
-                            val topo = (size.height - altura) / 2
-                            drawRoundRect(
-                                color = Color(0xFF1F1F1F),
-                                topLeft = Offset(0f, topo),
-                                size = Size(size.width, altura),
-                                cornerRadius = CornerRadius(altura / 2),
-                            )
-                            val larguraAtual = size.width * (r.atual.coerceIn(0.0, 100.0) / 100).toFloat()
-                            drawRoundRect(
-                                color = SITE_FOREGROUND.copy(alpha = 0.8f),
-                                topLeft = Offset(0f, topo),
-                                size = Size(larguraAtual, altura),
-                                cornerRadius = CornerRadius(altura / 2),
-                            )
-                            val x = size.width * (r.ideal.coerceIn(0, 100) / 100f)
-                            drawRoundRect(
+                            "falta" -> Text(
+                                "Faltam $pontos pontos",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
                                 color = SITE_FOREGROUND,
-                                topLeft = Offset(x - 1.dp.toPx(), 0f),
-                                size = Size(2.dp.toPx(), size.height),
-                                cornerRadius = CornerRadius(1.dp.toPx()),
+                                modifier = Modifier.weight(1f),
                             )
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.descricao, style = SiteMicro, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                            when (status) {
-                                "ok" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Icon(Lucide.Check, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(14.dp))
-                                    Text("No alvo", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFF34D399))
-                                }
-                                "falta" -> Text("Faltam $pontos pontos", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_FOREGROUND.copy(alpha = 0.8f))
-                                else -> Text("$pontos pontos acima", style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = Color(0xFFFBBF24))
-                            }
+                            else -> Text(
+                                "$pontos pontos acima",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                                color = Color(0xFFFBBF24),
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                         if (status == "falta") {
-                            SitePillButton("Investir em ${r.rotulo}", onClick = { onInvestir(r.acao) }, modifier = Modifier.fillMaxWidth())
+                            Text(
+                                "Aplicar",
+                                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                                color = SITE_FOREGROUND,
+                                modifier = Modifier
+                                    .heightIn(min = 36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                    .clickable { onInvestir(r.acao) }
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            )
                         }
                     }
                 }
+                if (index < recs.lastIndex) DivisorListaInvestir()
             }
         }
-        val texto = buildString {
-            append("Referência: fundos imobiliários 40% · Turbo e renda fixa 30% · ações 30% do patrimônio.")
-            if (foraReferencia >= 1) {
-                append(" Saldo em conta e Emergência somam ${foraReferencia.roundToInt()}% e ficam fora da referência.")
-            }
-        }
-        Text(texto, style = SiteMicro, color = SITE_MUTED, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+
+        Text(
+            "A marca branca na barra é o alvo. Ajuste aos poucos — sem precisar zerar a diferença de uma vez.",
+            style = SiteMicro,
+            color = SITE_MUTED,
+        )
     }
 }
 
@@ -647,28 +790,29 @@ fun LiveCabecalhoCaixinha(voltarLabel: String, titulo: String, subtitulo: String
 
 @Composable
 fun CaixinhaLinha(titulo: String, subtitulo: String, valor: Double, icone: ImageVector, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 64.dp)
             .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            modifier = Modifier.size(36.dp).background(Color(0xFF1F1F1F), CircleShape),
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            Icon(icone, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(titulo, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong, maxLines = 1)
             Text(subtitulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
         }
         Text(moeda(valor), style = SiteNumberMd)
-        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }

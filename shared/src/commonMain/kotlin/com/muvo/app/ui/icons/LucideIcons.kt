@@ -47,6 +47,13 @@ object Lucide {
         }
     }
 
+    val ArrowDown: ImageVector by lazy {
+        lucide("ArrowDown") {
+            traco("M12 5v14")
+            traco("m19 12-7 7-7-7")
+        }
+    }
+
     val ArrowDownCircle: ImageVector by lazy {
         lucide("ArrowDownCircle") {
             traco("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0")
@@ -88,6 +95,14 @@ object Lucide {
         lucide("ArrowUp") {
             traco("m5 12 7-7 7 7")
             traco("M12 19V5")
+        }
+    }
+
+    val Lightbulb: ImageVector by lazy {
+        lucide("Lightbulb") {
+            traco("M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5")
+            traco("M9 18h6")
+            traco("M10 22h4")
         }
     }
 

@@ -3,13 +3,19 @@ package com.muvo.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -18,22 +24,40 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muvo.app.ui.icons.Lucide
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** O campo focado pode pedir que a folha role sem cada formulário gerenciar seu próprio estado. */
+private val LocalSiteSheetScrollState = compositionLocalOf<ScrollState?> { null }
 
 /**
  * Folha de baixo no estilo do MUVO Live (live-ui.tsx): fundo `bg-card`, cantos de cima arredondados,
@@ -47,37 +71,49 @@ fun SiteSheet(
     onDismiss: () -> Unit,
     conteudo: @Composable ColumnScope.() -> Unit,
 ) {
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val scrollState = rememberScrollState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = SITE_CARD_BG,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         dragHandle = null,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Column(modifier = Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(titulo, style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp))
-                    if (descricao != null) {
-                        Text(descricao, style = SiteSub, color = SITE_MUTED)
-                    }
-                }
-                Box(
+        // BoxWithConstraints no lugar de LocalConfiguration (Android-only) para limitar a folha à área visível.
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val visibleMaxHeight = (maxHeight - imeBottom - 24.dp).coerceAtLeast(240.dp)
+            CompositionLocalProvider(LocalSiteSheetScrollState provides scrollState) {
+                Column(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismiss),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .heightIn(max = visibleMaxHeight)
+                        .verticalScroll(scrollState)
+                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 28.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Column(modifier = Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(titulo, style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp))
+                            if (descricao != null) {
+                                Text(descricao, style = SiteSub, color = SITE_MUTED)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    conteudo()
                 }
             }
-            conteudo()
         }
     }
 }
@@ -93,6 +129,7 @@ fun SiteRotuloCampo(texto: String) {
  * para valores.
  */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun SiteCampo(
     rotulo: String,
     valor: String,
@@ -104,16 +141,41 @@ fun SiteCampo(
     grande: Boolean = false,
 ) {
     val forma = RoundedCornerShape(12.dp)
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val sheetScrollState = LocalSiteSheetScrollState.current
+    val mascaraAtiva = prefixo == "R$"
+    var campo by remember {
+        mutableStateOf(TextFieldValue(valor, TextRange(valor.length)))
+    }
+    LaunchedEffect(valor) {
+        if (valor != campo.text) {
+            campo = TextFieldValue(valor, TextRange(valor.length))
+        }
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SiteRotuloCampo(rotulo)
         BasicTextField(
-            value = valor,
-            onValueChange = onValor,
+            value = campo,
+            onValueChange = { digitado ->
+                if (mascaraAtiva) {
+                    val mascarado = mascaraMoeda(digitado.text)
+                    campo = TextFieldValue(mascarado, TextRange(mascarado.length))
+                    onValor(mascarado)
+                } else {
+                    campo = digitado
+                    onValor(digitado.text)
+                }
+            },
             singleLine = true,
             textStyle = (if (grande) SiteNumberLg else SiteBodyStrong).copy(color = SITE_FOREGROUND),
             cursorBrush = SolidColor(SITE_FOREGROUND),
             keyboardOptions = KeyboardOptions(
-                keyboardType = if (tecladoNumerico) KeyboardType.Decimal else KeyboardType.Text,
+                keyboardType = when {
+                    mascaraAtiva -> KeyboardType.Number
+                    tecladoNumerico -> KeyboardType.Decimal
+                    else -> KeyboardType.Text
+                },
                 imeAction = ImeAction.Done,
             ),
             decorationBox = { inner ->
@@ -138,7 +200,24 @@ fun SiteCampo(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        if (mascaraAtiva && campo.text.isNotEmpty()) {
+                            campo = campo.copy(selection = TextRange(campo.text.length))
+                        }
+                        scope.launch {
+                            delay(550)
+                            if (tecladoNumerico && sheetScrollState != null) {
+                                sheetScrollState.animateScrollTo(sheetScrollState.maxValue)
+                            } else {
+                                bringIntoViewRequester.bringIntoView()
+                            }
+                        }
+                    }
+                },
         )
     }
 }

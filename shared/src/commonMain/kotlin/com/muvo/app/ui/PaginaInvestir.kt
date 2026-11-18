@@ -25,8 +25,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.muvo.app.ui.icons.Lucide
 
 /**
- * Página inteira do Investir, no lugar da folha de baixo: cabeçalho com o título e o botão de fechar,
- * e o conteúdo com rolagem. Mesmo formato de SiteSheet, para trocar sem mexer no conteúdo.
+ * Página cheia do fluxo Investir: título no padrão do app, fechar à direita e conteúdo rolável.
  */
 @Composable
 fun PaginaInvestir(
@@ -39,11 +38,20 @@ fun PaginaInvestir(
         Box(modifier = Modifier.fillMaxSize().background(SITE_BACKGROUND).statusBarsPadding()) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    Text(titulo, style = SiteCardTitle)
+                    Column(
+                        modifier = Modifier.weight(1f).padding(top = 4.dp, end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(titulo, style = SiteHeading)
+                        if (descricao != null) {
+                            Text(descricao, style = SiteBody, color = SITE_MUTED)
+                        }
+                    }
                     Box(
                         modifier = Modifier.size(44.dp).clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center,
@@ -56,12 +64,10 @@ fun PaginaInvestir(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (descricao != null) Text(descricao, style = SiteSub, color = SITE_MUTED)
-                    conteudo()
-                }
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    content = conteudo,
+                )
             }
         }
     }
