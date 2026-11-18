@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
 import com.muvo.app.ui.icons.Lucide
@@ -206,6 +205,11 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
             ?: projectGoal(incomeGoal, a.patrimonio, aporteAtual, a.retorno12m, a.ipca12m ?: 4.5, deadline))
     val conservador: GoalProjection? = if (goal != null && a != null) conservativeGoal(goal, a.cdi) else null
 
+    if (loading && error == null) {
+        SplashLoading()
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxWidth().siteBackground(),
         contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 100.dp),
@@ -233,9 +237,7 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
             item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
         }
 
-        if (loading) {
-            item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 16.dp)) }
-        } else if (a == null) {
+        if (a == null) {
             item {
                 Text(
                     "As metas ficam disponíveis para contas com acesso ao assistente.",

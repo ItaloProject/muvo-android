@@ -5,26 +5,33 @@ import androidx.compose.runtime.getValue
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import coil.ImageLoader
+import coil.decode.GifDecoder
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.ui.AppShell
 import com.muvo.app.ui.LoginScreen
+import com.muvo.app.ui.SplashLoading
 import com.muvo.app.ui.theme.MuvoTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.LaunchedEffect
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Configura Coil com suporte a GIF animado
+        val imageLoader = ImageLoader.Builder(this)
+            .components { add(GifDecoder.Factory()) }
+            .build()
+        coil.Coil.setImageLoader(imageLoader)
+
         setContent {
             MuvoTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -45,7 +52,6 @@ private sealed class Screen {
 fun MuvoApp(api: MuvoApi) {
     var screen by remember { mutableStateOf<Screen>(Screen.Checking) }
 
-    // Ao abrir o app, confere se a sessão salva ainda vale.
     LaunchedEffect(Unit) {
         val name = withContext(Dispatchers.IO) {
             runCatching { api.currentUserName() }.getOrNull()
@@ -54,9 +60,7 @@ fun MuvoApp(api: MuvoApi) {
     }
 
     when (val current = screen) {
-        Screen.Checking -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        Screen.Checking -> SplashLoading()
         Screen.Login -> LoginScreen(api) { name -> screen = Screen.Home(name) }
         is Screen.Home -> AppShell(api, current.name) {
             api.logout()
