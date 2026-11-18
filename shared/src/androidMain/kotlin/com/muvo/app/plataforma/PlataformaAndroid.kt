@@ -3,7 +3,14 @@ package com.muvo.app.plataforma
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -63,6 +70,39 @@ actual fun abrirPdf(bytes: ByteArray, nome: String) {
 
 actual fun mostrarAviso(texto: String) {
     Toast.makeText(PlataformaAndroid.contexto, texto, Toast.LENGTH_LONG).show()
+}
+
+@Composable
+actual fun PrepararDialogParaTeclado() {
+    val view = LocalView.current
+    // SideEffect: reaplica a cada frame — o Dialog às vezes monta a Window depois do primeiro DisposableEffect.
+    SideEffect {
+        var atual: Any? = view.parent
+        while (atual != null) {
+            if (atual is DialogWindowProvider) {
+                atual.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+                break
+            }
+            atual = (atual as? View)?.parent
+        }
+    }
+    DisposableEffect(view) {
+        var atual: Any? = view.parent
+        var janela: android.view.Window? = null
+        while (atual != null) {
+            if (atual is DialogWindowProvider) {
+                janela = atual.window
+                break
+            }
+            atual = (atual as? View)?.parent
+        }
+        val anterior = janela?.attributes?.softInputMode
+        // Só o Compose sobe o composer; o window não empilha outro adjustResize.
+        janela?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+        onDispose {
+            if (anterior != null) janela?.setSoftInputMode(anterior)
+        }
+    }
 }
 
 actual val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO

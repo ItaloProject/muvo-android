@@ -17,14 +17,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,6 +78,7 @@ import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
+import com.muvo.app.plataforma.PrepararDialogParaTeclado
 import com.muvo.app.ui.icons.Lucide
 import com.muvo.app.ui.theme.DmSans
 import com.muvo.app.ui.theme.FunnelDisplay
@@ -97,8 +104,7 @@ private val SUGESTOES = listOf(
 )
 
 private const val SAUDACAO = "Olá, eu sou o Muvo."
-private const val APRESENTACAO =
-    "Leio a sua carteira, mostro como **rebalancear** pelo seu perfil, respondo suas dúvidas e acompanho os seus **avisos** e a sua **meta**. Por onde começamos?"
+private const val APRESENTACAO = "Posso ajudar com a carteira agora. Por onde começamos?"
 
 // Brancos com transparência, como `text-white/xx`, `bg-white/[0.04]` e `border-white/10` do site.
 private val BRANCO_80 = Color(0xCCFFFFFF)
@@ -168,17 +174,19 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
 
     val podeEnviar = !busy && input.isNotBlank()
 
-    // Dialog fullscreen não herda bem o adjustResize: imePadding sobe a barra com o teclado.
+    PrepararDialogParaTeclado()
+
+    // Insets só no header (status) e no rodapé (IME ∪ nav): evita vão preto entre teclado e input.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PRETO_SITE)
-            .imePadding(),
+            .background(PRETO_SITE),
     ) {
         // Cabeçalho: avatar com anel fino, título em Funnel e subtítulo cinza, como o painel do site.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .drawBehind { linhaInferior(BRANCO_8) }
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -207,13 +215,13 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Assistente {
                     Text(SAUDACAO, style = TituloSaudacao, color = Color.White)
-                    Resposta(APRESENTACAO)
+                    Text(APRESENTACAO, style = TextoResposta, color = BRANCO_80)
                     if (lines.isEmpty()) {
                         ListaSugestoes(onEscolher = { send(it) })
                     }
@@ -286,21 +294,24 @@ private fun RodapeComposer(
     val fonte = DmSans
     val estiloCampo = TextStyle(fontFamily = fonte, fontSize = 14.sp, lineHeight = 20.sp, color = Color.White)
     val estiloPlaceholder = TextStyle(fontFamily = fonte, fontSize = 14.sp, lineHeight = 20.sp, color = BRANCO_35)
+    // Com teclado aberto o IME já empurra: zero padding extra (senão nasce faixa preta).
+    val tecladoAberto = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
+    val paddingBaixo = if (tecladoAberto) 0.dp else 8.dp
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .drawBehind { linhaSuperior(BRANCO_8) }
-            .navigationBarsPadding()
-            .padding(12.dp),
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = paddingBaixo),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
                 .clip(formaCampo)
-                .background(BRANCO_4)
-                .border(1.dp, BRANCO_10, formaCampo)
+                .background(BRANCO_8)
+                .border(1.dp, BRANCO_15, formaCampo)
                 .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -441,17 +452,23 @@ private fun ItemLista(marcador: String, conteudo: String) {
 }
 
 /**
- * Menu inicial do assistente: uma opção por linha (título + detalhe + seta),
- * como as ações full-width do site — mais escaneável que pílulas em grade.
+ * Menu inicial: um bloco só com divisores (sem card por linha).
+ * Ícone + título + detalhe + seta, full-width.
  */
 @Composable
 private fun ListaSugestoes(onEscolher: (String) -> Unit) {
-    val forma = remember { RoundedCornerShape(10.dp) }
+    val forma = remember { RoundedCornerShape(12.dp) }
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(BRANCO_4)
+            .border(1.dp, BRANCO_10, forma),
     ) {
-        SUGESTOES.forEach { s ->
+        SUGESTOES.forEachIndexed { index, s ->
+            if (index > 0) {
+                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(BRANCO_8))
+            }
             val icone = when (s.titulo) {
                 "Visão da carteira" -> Lucide.Wallet
                 "Rebalancear carteira" -> Lucide.Scale
@@ -462,23 +479,12 @@ private fun ListaSugestoes(onEscolher: (String) -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
-                    .clip(forma)
-                    .background(BRANCO_6)
-                    .border(1.dp, BRANCO_15, forma)
                     .clickable { onEscolher(s.pergunta) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(BRANCO_8),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icone, contentDescription = null, tint = BRANCO_75, modifier = Modifier.size(18.dp))
-                }
+                Icon(icone, contentDescription = null, tint = BRANCO_60, modifier = Modifier.size(18.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(s.titulo, style = TextoSugestaoTitulo, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.detalhe, style = TextoSugestaoDetalhe, color = BRANCO_45, maxLines = 1, overflow = TextOverflow.Ellipsis)

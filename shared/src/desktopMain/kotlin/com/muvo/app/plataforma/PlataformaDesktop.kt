@@ -1,5 +1,6 @@
 package com.muvo.app.plataforma
 
+import androidx.compose.runtime.Composable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import java.awt.Desktop
@@ -36,6 +37,9 @@ actual fun abrirPdf(bytes: ByteArray, nome: String) {
 actual fun mostrarAviso(texto: String) {
     JOptionPane.showMessageDialog(null, texto)
 }
+
+@Composable
+actual fun PrepararDialogParaTeclado() = Unit
 
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.IO
 

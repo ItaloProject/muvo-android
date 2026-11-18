@@ -201,7 +201,11 @@ fun AppShell(
     if (botOpen) {
         Dialog(
             onDismissRequest = { botOpen = false; perguntaBot = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            // Sem decor do sistema: o BotScreen aplica status/IME/nav e o teclado cola no composer.
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
                 BotScreen(

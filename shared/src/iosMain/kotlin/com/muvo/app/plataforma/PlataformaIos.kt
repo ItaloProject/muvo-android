@@ -1,5 +1,6 @@
 package com.muvo.app.plataforma
 
+import androidx.compose.runtime.Composable
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
@@ -75,6 +76,9 @@ actual fun mostrarAviso(texto: String) {
         controladorDoTopo()?.presentViewController(alerta, animated = true, completion = null)
     }
 }
+
+@Composable
+actual fun PrepararDialogParaTeclado() = Unit
 
 // No iOS não há um pool separado para I/O; as chamadas de rede bloqueantes rodam no pool padrão.
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.Default
