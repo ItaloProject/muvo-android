@@ -217,21 +217,29 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             contentPadding = PaddingValues(start = 16.dp, top = 18.dp, end = 16.dp, bottom = 148.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Nas subseções: fechar. Na raiz da Carteira o título vive no topo da página.
+            // Nas subseções: fechar. Catálogo e Carteira raiz têm cabeçalho próprio.
             if (secao != null) item {
                 val carteiraRaiz = secao == "investimentos" && tab == 0 && caixinha == null
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!carteiraRaiz) {
+                val catalogoBolsa = secao == "investimentos" && tab == 2 && caixinha == null
+                if (!carteiraRaiz && !catalogoBolsa) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
                         Spacer(Modifier.width(8.dp))
                         Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
-                    } else {
-                        Spacer(Modifier.weight(1f))
+                        if (caixinha == null) {
+                            Box(
+                                modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                            }
+                        }
                     }
-                    if (caixinha == null && secao != null) {
+                } else if (carteiraRaiz) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         Box(
                             modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
                             contentAlignment = Alignment.Center,
@@ -465,14 +473,13 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             } else {
                 if (tab == 3) {
                     item { CabecalhoMovimentacoes { tab = 0 } }
-                } else {
-                    item { LinkVoltarCarteira { tab = 0 } }
                 }
             }
 
             when (tab) {
                 0 -> {}
                 1 -> {
+                    item { LinkVoltarCarteira { tab = 0 } }
                     if (accounts.isEmpty()) {
                         item { Text("Nenhuma conta cadastrada. Crie contas no site para vê-las aqui.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
@@ -534,36 +541,16 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 }
                 else -> {
                     item {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = kind == "acao", onClick = { kind = "acao"; filter = MOST_TRADED }, label = { Text("Ações") })
-                            FilterChip(selected = kind == "fii", onClick = { kind = "fii"; filter = MOST_TRADED }, label = { Text("FIIs") })
-                            FilterChip(selected = kind == "etf", onClick = { kind = "etf"; filter = MOST_TRADED }, label = { Text("ETFs") })
-                            FilterChip(selected = kind == "bdr", onClick = { kind = "bdr"; filter = MOST_TRADED }, label = { Text("BDRs") })
-                        }
-                    }
-                    item {
-                        CampoBusca(
-                            valor = query,
-                            onValor = { query = it },
-                            placeholder = when (kind) {
-                                "acao" -> "Buscar ação por nome ou código"
-                                "bdr" -> "Buscar BDR por empresa ou código"
-                                "etf" -> "Buscar ETF por nome ou código"
-                                else -> "Buscar fundo por nome ou código"
-                            },
+                        CabecalhoCatalogoBolsa(
+                            kind = kind,
+                            onKind = { kind = it; filter = MOST_TRADED; query = "" },
+                            onVoltar = { tab = 0 },
+                            query = query,
+                            onQuery = { query = it },
+                            filter = filter,
+                            onFilter = { filter = it },
+                            groups = groups,
                         )
-                    }
-                    item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilterChip(selected = filter == MOST_TRADED, onClick = { filter = MOST_TRADED }, label = { Text(MOST_TRADED) })
-                            FilterChip(selected = filter == ALL, onClick = { filter = ALL }, label = { Text(ALL) })
-                            groups.forEach { g ->
-                                FilterChip(selected = filter == g, onClick = { filter = g }, label = { Text(g) })
-                            }
-                        }
                     }
                     item {
                         val palavra = when (kind) {
@@ -963,10 +950,108 @@ private fun AccountRow(account: InvestmentAccount, balance: Double, resultado: R
     }
 }
 
-/** Campo de busca (INPUT_BOX do site): ícone de lupa, texto e placeholder. */
+private val CATALOGO_KINDS = listOf(
+    Triple("acao", "Ações", "Ações brasileiras"),
+    Triple("fii", "FIIs", "Fundos imobiliários"),
+    Triple("etf", "ETFs", "Fundos de índice"),
+    Triple("bdr", "BDRs", "Ações globais"),
+)
+
+/** Cabeçalho do catálogo: título no padrão do hub, seletor, busca e filtros. */
+@Composable
+private fun CabecalhoCatalogoBolsa(
+    kind: String,
+    onKind: (String) -> Unit,
+    onVoltar: () -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    filter: String,
+    onFilter: (String) -> Unit,
+    groups: List<String>,
+) {
+    val atual = CATALOGO_KINDS.firstOrNull { it.first == kind } ?: CATALOGO_KINDS.first()
+    val descricao = when (kind) {
+        "acao" -> "Catálogo da B3. Toque para registrar a compra."
+        "fii" -> "Renda com FIIs. Toque para registrar a compra."
+        "etf" -> "Acompanham um índice. Toque para registrar a compra."
+        else -> "Empresas no exterior via B3. Toque para registrar a compra."
+    }
+    val placeholder = when (kind) {
+        "acao" -> "Buscar ação por nome ou código"
+        "bdr" -> "Buscar BDR por empresa ou código"
+        "etf" -> "Buscar ETF por nome ou código"
+        else -> "Buscar fundo por nome ou código"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 4.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(atual.third, style = SiteHeading)
+                Text(descricao, style = SiteBody, color = SITE_MUTED)
+            }
+            Box(
+                modifier = Modifier.size(44.dp).clickable(onClick = onVoltar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.X, contentDescription = "Voltar para a Carteira", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+            }
+        }
+
+        val formaSeg = RoundedCornerShape(16.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(SITE_CARD_BG, formaSeg)
+                .border(1.dp, SITE_CARD_BORDER, formaSeg)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CATALOGO_KINDS.forEach { (id, rotulo, _) ->
+                val selecionado = kind == id
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selecionado) SITE_FOREGROUND else Color.Transparent)
+                        .clickable { onKind(id) }
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        rotulo,
+                        style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                        color = if (selecionado) Color(0xFF0D0D0D) else SITE_MUTED,
+                    )
+                }
+            }
+        }
+
+        CampoBusca(valor = query, onValor = onQuery, placeholder = placeholder)
+
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(selected = filter == MOST_TRADED, onClick = { onFilter(MOST_TRADED) }, label = { Text(MOST_TRADED) })
+            FilterChip(selected = filter == ALL, onClick = { onFilter(ALL) }, label = { Text(ALL) })
+            groups.forEach { g ->
+                FilterChip(selected = filter == g, onClick = { onFilter(g) }, label = { Text(g) })
+            }
+        }
+    }
+}
+
+/** Campo de busca: lupa, texto e placeholder, no mesmo raio dos cards do Investir. */
 @Composable
 private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: String) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = RoundedCornerShape(16.dp)
     BasicTextField(
         value = valor,
         onValueChange = onValor,
@@ -978,7 +1063,7 @@ private fun CampoBusca(valor: String, onValor: (String) -> Unit, placeholder: St
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .background(Color(0x661F1F1F), forma)
+                    .background(SITE_CARD_BG, forma)
                     .border(1.dp, SITE_CARD_BORDER, forma)
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
