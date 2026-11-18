@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,7 +57,6 @@ import androidx.compose.ui.layout.ContentScale
 import org.jetbrains.compose.resources.painterResource
 import com.muvo.app.recursos.Res
 import com.muvo.app.recursos.muvo_bot
-import com.muvo.app.recursos.muvo_lockup_dark
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -157,7 +157,13 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
 
     val podeEnviar = !busy && input.isNotBlank()
 
-    Column(modifier = Modifier.fillMaxSize().background(PRETO_SITE)) {
+    // Dialog fullscreen não herda bem o adjustResize: imePadding sobe a barra com o teclado.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PRETO_SITE)
+            .imePadding(),
+    ) {
         // Cabeçalho: avatar com anel fino, título em Funnel e subtítulo cinza, como o painel do site.
         Row(
             modifier = Modifier
@@ -214,7 +220,7 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                 }
             }
 
-            items(lines) { line ->
+            items(lines, key = { "${it.message.role}-${it.message.content.hashCode()}" }) { line ->
                 if (line.message.role == "user") {
                     MensagemUsuario(line.message.content)
                 } else {
@@ -240,72 +246,107 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
             }
 
             if (busy) {
-                item {
+                item(key = "digitando") {
                     Assistente { PontosDigitando() }
                 }
             }
 
             error?.let { message ->
-                item { Text(message, style = TextoSubtitulo, color = Color(0xFFF87171)) }
+                item(key = "erro") { Text(message, style = TextoSubtitulo, color = Color(0xFFF87171)) }
             }
         }
 
-        // Campo de mensagem no rodapé: borda fina, fundo quase transparente e botão branco de envio.
+        LaunchedEffect(lines.size, busy, error) {
+            val ultimo = listState.layoutInfo.totalItemsCount - 1
+            if (ultimo >= 0) listState.animateScrollToItem(ultimo)
+        }
+
+        RodapeComposer(
+            valor = input,
+            onValor = { input = it.take(2000) },
+            podeEnviar = podeEnviar,
+            onEnviar = { send(input) },
+        )
+    }
+}
+
+/**
+ * Rodapé do chat — espelha o form do site (`p-3`, campo `rounded-xl`, botão 40dp).
+ * Só a barra de input; balões e lista ficam intactos.
+ */
+@Composable
+private fun RodapeComposer(
+    valor: String,
+    onValor: (String) -> Unit,
+    podeEnviar: Boolean,
+    onEnviar: () -> Unit,
+) {
+    val formaCampo = remember { RoundedCornerShape(12.dp) }
+    val formaBotao = remember { RoundedCornerShape(8.dp) }
+    val fonte = DmSans
+    val estiloCampo = TextStyle(fontFamily = fonte, fontSize = 14.sp, lineHeight = 20.sp, color = Color.White)
+    val estiloPlaceholder = TextStyle(fontFamily = fonte, fontSize = 14.sp, lineHeight = 20.sp, color = BRANCO_35)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind { linhaSuperior(BRANCO_8) }
+            .navigationBarsPadding()
+            .padding(12.dp),
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind { linhaSuperior(BRANCO_8) }
-                .navigationBarsPadding()
-                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 36.dp),
+                .heightIn(min = 48.dp)
+                .clip(formaCampo)
+                .background(BRANCO_4)
+                .border(1.dp, BRANCO_10, formaCampo)
+                .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val formaCampo = RoundedCornerShape(12.dp)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(formaCampo)
-                    .background(BRANCO_4)
-                    .border(1.dp, BRANCO_10, formaCampo)
-                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicTextField(
-                    value = input,
-                    onValueChange = { input = it.take(2000) },
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = DmSans, fontSize = 14.sp, color = Color.White),
-                    cursorBrush = SolidColor(Color.White),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { send(input) }),
-                    decorationBox = { campo ->
-                        Box(modifier = Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
-                            if (input.isEmpty()) {
-                                Text(
-                                    "Pergunte sobre sua carteira",
-                                    style = TextStyle(fontFamily = DmSans, fontSize = 14.sp),
-                                    color = BRANCO_35,
-                                )
-                            }
-                            campo()
+            BasicTextField(
+                value = valor,
+                onValueChange = onValor,
+                singleLine = true,
+                textStyle = estiloCampo,
+                cursorBrush = SolidColor(Color.White),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (podeEnviar) onEnviar() }),
+                decorationBox = { campo ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 40.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (valor.isEmpty()) {
+                            Text(
+                                "Pergunte sobre sua carteira",
+                                style = estiloPlaceholder,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                    },
-                    modifier = Modifier.weight(1f),
+                        campo()
+                    }
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(formaBotao)
+                    .background(if (podeEnviar) Color.White else BRANCO_8)
+                    .clickable(enabled = podeEnviar, onClick = onEnviar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.ArrowUp,
+                    contentDescription = "Enviar",
+                    tint = if (podeEnviar) PRETO_SITE else BRANCO_35,
+                    modifier = Modifier.size(16.dp),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (podeEnviar) Color.White else BRANCO_8)
-                        .clickable(enabled = podeEnviar) { send(input) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Lucide.ArrowUp,
-                        contentDescription = "Enviar",
-                        tint = if (podeEnviar) PRETO_SITE else BRANCO_35,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
             }
         }
     }
