@@ -44,14 +44,14 @@ private val PREFIXOS_COM_DISCO = listOf(
     "/api/plan-groups", "/api/plan-items", "/api/plan-income", "/api/plan-salary",
 )
 
-/** Depois de um dia a cópia em disco não é mais usada. */
-private const val VALIDADE_DISCO_MS = 24L * 60 * 60 * 1000
+/** Depois de 2h a cópia em disco não é mais usada (dados financeiros não podem ficar um dia velhos). */
+private const val VALIDADE_DISCO_MS = 2L * 60 * 60 * 1000
 
 /** Liga um log com o tempo de cada chamada (aparece no Logcat como System.out e no console do desktop). */
 private const val LOG_REDE = false
 
-/** Mesmo servidor do site: o app usa as rotas /api que já existem. */
-const val BASE_URL = "https://ibank-rho.vercel.app"
+/** Mesmo servidor do site (domínio próprio): o app usa as rotas /api que já existem. */
+const val BASE_URL = "https://muvo.dev.br"
 
 private const val SESSION_COOKIE = "ibank_session"
 

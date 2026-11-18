@@ -1,7 +1,7 @@
 # Muvo Android
 
 App nativo (Kotlin + Jetpack Compose) do Muvo. Usa as rotas `/api` do site em
-https://ibank-rho.vercel.app. Pelo site e pelo app a mesma conta fica conectada em um aparelho por vez.
+https://muvo.dev.br. Pelo site e pelo app a mesma conta fica conectada em um aparelho por vez.
 
 ## Como abrir e rodar
 

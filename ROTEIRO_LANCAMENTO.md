@@ -180,7 +180,7 @@ Testado: 460 testes, `tsc`, tokens falsos, de outro app e vencidos recusados, us
 ### O que só você pode fazer: Google Cloud
 
 1. Em console.cloud.google.com, criar o projeto "Muvo" e configurar a **tela de consentimento OAuth** (usuário externo, nome, e-mail de suporte, URL da política de privacidade e domínio). Publicar em **produção**: em modo de teste só 100 usuários entram.
-2. Criar um **ID de cliente OAuth do tipo Web**, com a origem `https://ibank-rho.vercel.app` (e o domínio próprio, quando houver).
+2. Criar um **ID de cliente OAuth do tipo Web**, com a origem `https://muvo.dev.br` (e o alias Vercel, se ainda usar).
 3. Criar um **ID de cliente OAuth do tipo Android**: pacote `com.muvo.app` e a impressão digital **SHA-1** de cada chave que assinar o app (debug para testar, a chave de upload e a chave de assinatura do Play App Signing, que o Play Console mostra). Sem o SHA-1 certo o seletor de contas falha.
 4. Na Vercel, definir `GOOGLE_CLIENT_IDS` (o ID Web) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (o mesmo). No app, definir `googleWebClientId=<ID Web>` em `~/.gradle/gradle.properties` ou `-PgoogleWebClientId=...`. Sem isso o botão do Google não aparece.
 

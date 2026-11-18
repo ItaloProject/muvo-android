@@ -31,8 +31,8 @@ O Muvo é uma ferramenta de organização e informação. Os cálculos e as suge
 
 - Coletados: nome, e-mail, ID da conta Google (se entrar com o Google), dados financeiros que a própria pessoa digita (renda, gastos, investimentos, metas) e registros de erro.
 - Compartilhados com terceiros: não vendemos dados. Serviços usados: Supabase (banco de dados), Vercel (servidor) e Sentry (erros).
-- Criptografia em trânsito: sim (HTTPS). Exclusão: no app (Mais → Configurações → Excluir minha conta) e em https://ibank-rho.vercel.app/excluir-conta
-- Política de privacidade: https://ibank-rho.vercel.app/politica-privacidade (revisar as seções 1 a 5 antes de enviar).
+- Criptografia em trânsito: sim (HTTPS). Exclusão: no app (Mais → Configurações → Excluir minha conta) e em https://muvo.dev.br/excluir-conta
+- Política de privacidade: https://muvo.dev.br/politica-privacidade (revisar as seções 1 a 5 antes de enviar).
 
 ## Acesso para a revisão da Google (campo "Acesso ao app")
 
