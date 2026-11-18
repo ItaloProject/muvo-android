@@ -62,7 +62,7 @@ fun MuvoApp(api: MuvoApi) {
     /** Sobe quando uma compra é confirmada: a conta é relida e a tela de bloqueio sai. */
     var recarregar by remember { mutableIntStateOf(0) }
 
-    // Qualquer chamada que o servidor recuse por falta de assinatura (402) leva à tela de bloqueio.
+    // Só ASSINATURA_EXPIRADA (não UPGRADE_REQUIRED do plano grátis) abre a tela de bloqueio.
     LaunchedEffect(api) { api.aoExpirarAssinatura = { expirada = true } }
 
     // Ao abrir o app, confere se a sessão salva ainda vale.
@@ -108,7 +108,13 @@ fun MuvoApp(api: MuvoApi) {
                     onSair = ::sair,
                 )
             } else {
-                AppShell(api, current.name, onLogout = ::sair, diasDeTeste = if (conta?.trialActive == true) conta?.trialDaysLeft ?: 0 else 0)
+                AppShell(
+                    api,
+                    current.name,
+                    onLogout = ::sair,
+                    diasDeTeste = if (conta?.trialActive == true) conta?.trialDaysLeft ?: 0 else 0,
+                    botEnabled = conta?.botEnabled == true,
+                )
             }
     }
 }

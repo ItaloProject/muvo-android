@@ -29,21 +29,53 @@ fun netQuantity(trades: List<StockTrade>): Map<String, Double> {
 }
 
 /** Uma fonte de renda passiva mensal, com o detalhe mostrado ao usuário. */
-data class IncomeSource(val label: String, val value: Double, val detail: String)
+data class IncomeSource(
+    val label: String,
+    val value: Double,
+    val detail: String,
+    /** "registrado" = provento/RF lançados; "estimado" = heurística. */
+    val origem: String = "estimado",
+)
 
 data class PassiveIncome(val sources: List<IncomeSource>, val total: Double)
 
 private const val FII_MONTHLY_YIELD = 0.0085
 private const val DIVIDEND_MONTHLY_YIELD = 0.004
 
+private val PROVENTO_TYPE_LABEL = mapOf(
+    "dividendo" to "Dividendo",
+    "rendimento" to "Rendimento",
+    "juros" to "Juros s/ Capital",
+)
+
 private fun toMonthly(annualPercent: Double): Double = ((1 + annualPercent / 100).pow(1.0 / 12) - 1) * 100
 
-/** Renda passiva mensal, igual à de src/lib/passive-income.ts: TURBO, FIIs, renda fixa e dividendos. */
+/** Soma proventos do mesmo ticker (vários tipos/dias), como em passive-income.ts. */
+fun aggregateProventos(proventos: List<Provento>): List<Provento> {
+    val map = LinkedHashMap<String, Provento>()
+    for (p in proventos) {
+        val ticker = p.ticker.uppercase().trim()
+        if (ticker.isEmpty() || p.amount <= 0) continue
+        val cur = map[ticker]
+        map[ticker] = if (cur == null) {
+            p.copy(ticker = ticker)
+        } else {
+            cur.copy(
+                amount = cur.amount + p.amount,
+                paymentDay = minOf(cur.paymentDay, p.paymentDay),
+            )
+        }
+    }
+    return map.values.sortedBy { it.ticker }
+}
+
+/** Renda passiva mensal, igual à de src/lib/passive-income.ts: TURBO, proventos, FIIs, RF e dividendos. */
 fun passiveIncome(
     accounts: List<InvestmentAccount>,
     investments: List<Investment>,
     trades: List<StockTrade>,
     cdiAnual: Double,
+    proventos: List<Provento> = emptyList(),
 ): PassiveIncome {
     val sources = mutableListOf<IncomeSource>()
     val cdiMensal = toMonthly(cdiAnual) / 100
@@ -52,16 +84,32 @@ fun passiveIncome(
     accounts.filter { it.isTurbo }.forEach { a ->
         val pct = (a.cdiPercent ?: 115.0) / 100
         val value = a.currentBalance * pct * cdiMensal
-        if (value > 0) sources.add(IncomeSource(a.name, value, "TURBO · ${(a.cdiPercent ?: 115.0).toInt()}% CDI"))
+        if (value > 0) {
+            sources.add(
+                IncomeSource(a.name, value, "TURBO · ${(a.cdiPercent ?: 115.0).toInt()}% CDI", "estimado"),
+            )
+        }
+    }
+
+    // Proventos cadastrados — fonte da verdade por ticker (não entra na estimativa FII/dividendo)
+    val registered = aggregateProventos(proventos)
+    val covered = registered.map { it.ticker }.toSet()
+    for (p in registered) {
+        val tipo = PROVENTO_TYPE_LABEL[p.type] ?: p.type.ifBlank { "Provento" }
+        sources.add(
+            IncomeSource(p.ticker, p.amount, "Cadastrado · $tipo · dia ${p.paymentDay}", "registrado"),
+        )
     }
 
     // Posições em aberto (quantidade maior que zero), com o capital investido
     val positions = openPositions(trades)
 
-    // FIIs: ~0,85% ao mês sobre o capital
-    val fiiCapital = positions.filter { detectPassiveKind(it.ticker) == "FII" }.sumOf { it.invested }
+    // FIIs: ~0,85% ao mês só sobre capital sem provento cadastrado
+    val fiiCapital = positions
+        .filter { detectAssetType(it.ticker) == "FII" && it.ticker.uppercase() !in covered }
+        .sumOf { it.invested }
     if (fiiCapital > 0) {
-        sources.add(IncomeSource("FIIs", fiiCapital * FII_MONTHLY_YIELD, "~0,85%/mês (estimativa)"))
+        sources.add(IncomeSource("FIIs", fiiCapital * FII_MONTHLY_YIELD, "~0,85%/mês (estimativa)", "estimado"))
     }
 
     // Renda fixa (não TURBO): média mensal dos rendimentos lançados
@@ -71,16 +119,30 @@ fun passiveIncome(
         val byMonth = rends.groupBy { it.date.take(7) }.mapValues { (_, list) -> list.sumOf { it.amount } }
         val avg = byMonth.values.sum() / byMonth.size
         val n = byMonth.size
-        sources.add(IncomeSource(a.name, avg, "$n ${if (n == 1) "mês registrado" else "meses registrados"}"))
+        sources.add(
+            IncomeSource(
+                a.name,
+                avg,
+                "$n ${if (n == 1) "mês registrado" else "meses registrados"}",
+                "registrado",
+            ),
+        )
     }
 
-    // Dividendos de ações, BDR e ETF: ~0,4% ao mês
+    // Dividendos de ações, BDR e ETF: ~0,4% ao mês, excluindo tickers já cadastrados
     val dividendCapital = positions.filter {
-        val kind = detectPassiveKind(it.ticker)
-        kind == "Ação" || kind == "BDR" || kind == "ETF"
+        val kind = detectAssetType(it.ticker)
+        (kind == "Ação" || kind == "BDR" || kind == "ETF") && it.ticker.uppercase() !in covered
     }.sumOf { it.invested }
     if (dividendCapital > 0) {
-        sources.add(IncomeSource("Dividendos de ações", dividendCapital * DIVIDEND_MONTHLY_YIELD, "~0,4%/mês (estimativa)"))
+        sources.add(
+            IncomeSource(
+                "Dividendos de ações",
+                dividendCapital * DIVIDEND_MONTHLY_YIELD,
+                "~0,4%/mês (estimativa)",
+                "estimado",
+            ),
+        )
     }
 
     return PassiveIncome(sources, sources.sumOf { it.value })
@@ -100,14 +162,6 @@ private fun openPositions(trades: List<StockTrade>): List<Position> {
     }
     return map.filter { it.value.first > 0.0001 }
         .map { (ticker, v) -> Position(ticker, v.first, maxOf(0.0, v.second)) }
-}
-
-/** Tipo usado na renda passiva (mesma regra simples do site, sem o catálogo). */
-private fun detectPassiveKind(ticker: String): String {
-    val upper = ticker.uppercase().replace(" ", "")
-    if (upper.endsWith("34") || upper.endsWith("35")) return "BDR"
-    if (upper.endsWith("11")) return "FII"
-    return "Ação"
 }
 
 /**
@@ -136,6 +190,7 @@ fun fontesDeRenda(
     trades: List<StockTrade>,
     prices: Map<String, MarketPrice>,
     cdiAnual: Double,
+    proventos: List<Provento> = emptyList(),
 ): List<FonteRenda> {
     val cdiMensal = toMonthly(cdiAnual) / 100
     val fontes = mutableListOf<FonteRenda>()
@@ -151,9 +206,27 @@ fun fontesDeRenda(
         )
     }
 
+    val registered = aggregateProventos(proventos)
+    val covered = registered.map { it.ticker }.toSet()
     val positions = openPositions(trades)
     fun capital(p: Position): Double = prices[p.ticker]?.let { it.price * p.quantity } ?: p.invested
-    val fiiCapital = positions.filter { detectAssetType(it.ticker) == "FII" }.sumOf { capital(it) }
+
+    for (p in registered) {
+        val pos = positions.find { it.ticker.equals(p.ticker, ignoreCase = true) }
+        val tipo = PROVENTO_TYPE_LABEL[p.type] ?: p.type.ifBlank { "Provento" }
+        fontes += FonteRenda(
+            nome = p.ticker,
+            tipo = "Provento",
+            origem = "registrado",
+            rendaMensal = p.amount,
+            capital = pos?.let { capital(it) } ?: 0.0,
+            badge = "Cadastrado · $tipo · dia ${p.paymentDay}",
+        )
+    }
+
+    val fiiCapital = positions
+        .filter { detectAssetType(it.ticker) == "FII" && it.ticker.uppercase() !in covered }
+        .sumOf { capital(it) }
     if (fiiCapital > 0) {
         fontes += FonteRenda(
             nome = "FIIs",
@@ -166,7 +239,7 @@ fun fontesDeRenda(
     }
     val dividendCapital = positions.filter {
         val tipo = detectAssetType(it.ticker)
-        tipo == "Ação" || tipo == "BDR" || tipo == "ETF"
+        (tipo == "Ação" || tipo == "BDR" || tipo == "ETF") && it.ticker.uppercase() !in covered
     }.sumOf { capital(it) }
     if (dividendCapital > 0) {
         fontes += FonteRenda(
@@ -202,8 +275,9 @@ fun rendaHoje(
     trades: List<StockTrade>,
     prices: Map<String, MarketPrice>,
     cdiAnual: Double,
+    proventos: List<Provento> = emptyList(),
 ): RendaHoje {
-    val fontes = fontesDeRenda(accounts, investments, trades, prices, cdiAnual)
+    val fontes = fontesDeRenda(accounts, investments, trades, prices, cdiAnual, proventos)
     return RendaHoje(
         registrada = fontes.filter { it.origem == "registrado" }.sumOf { it.rendaMensal },
         estimada = fontes.filter { it.origem == "estimado" }.sumOf { it.rendaMensal },
@@ -233,6 +307,7 @@ fun patrimony(
     cdiAnual: Double,
     monthStart: String,
     monthEnd: String,
+    proventos: List<Provento> = emptyList(),
 ): PatrimonyView {
     val rendaFixa = accounts.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investments, it.id) }
     val net = netQuantity(trades)
@@ -248,7 +323,7 @@ fun patrimony(
     return PatrimonyView(
         totalInvested = totalInvested,
         monthDeposits = monthDeposits,
-        passive = passiveIncome(accounts, investments, trades, cdiAnual),
+        passive = passiveIncome(accounts, investments, trades, cdiAnual, proventos),
     )
 }
 

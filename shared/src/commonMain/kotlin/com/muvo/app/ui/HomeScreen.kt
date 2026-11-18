@@ -63,6 +63,7 @@ import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.planGroups
+import com.muvo.app.data.proventos
 import com.muvo.app.data.stockTrades
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
@@ -109,8 +110,10 @@ fun HomeScreen(api: MuvoApi, name: String) {
     val month = remember { YearMonth.now().toString() }
     val monthStart = "$month-01"
     val monthEnd = YearMonth.parse(month).atEndOfMonth().toString()
+    // Recarrega quando o cache em disco diverge da rede (mesmo padrão de Plano/Investir).
+    val versaoDados = api.versaoDados
 
-    val dados by produceState<DadosInicio?>(initialValue = null) {
+    val dados by produceState<DadosInicio?>(initialValue = null, versaoDados) {
         value = withContext(DispatcherIO) {
             // Todas as leituras independentes saem juntas; as cotações começam assim que as operações chegam.
             val planoJob = async { runCatching { PlanoDoMes(api.planSalary(month), api.planItems(month)) }.getOrNull() }
@@ -120,6 +123,7 @@ fun HomeScreen(api: MuvoApi, name: String) {
             val investimentosJob = async { runCatching { api.investments() } }
             val cdiJob = async { runCatching { api.marketCdi() } }
             val tradesJob = async { runCatching { api.stockTrades() } }
+            val proventosJob = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
             val precosJob = async {
                 runCatching {
                     val held = netQuantity(tradesJob.await().getOrThrow()).filterValues { it > 0.0001 }.keys.toList()
@@ -129,13 +133,16 @@ fun HomeScreen(api: MuvoApi, name: String) {
             val plano = planoJob.await()
             val grupos = gruposJob.await()
             val parcelas = parcelasJob.await()
+            val proventos = proventosJob.await()
             runCatching {
                 val contas = contasJob.await().getOrThrow()
                 val investimentos = investimentosJob.await().getOrThrow()
                 val trades = tradesJob.await().getOrThrow()
                 val cdi = cdiJob.await().getOrThrow()
                 val precos = precosJob.await().getOrThrow()
-                val patrimonio = patrimony(contas, investimentos, trades, precos, cdi, monthStart, monthEnd)
+                val patrimonio = patrimony(
+                    contas, investimentos, trades, precos, cdi, monthStart, monthEnd, proventos,
+                )
                 val rendaFixa = contas.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investimentos, it.id) }
                 val fiis = netQuantity(trades).filterValues { it > 0.0001 }.entries
                     .filter { detectAssetType(it.key) == "FII" }
@@ -272,6 +279,8 @@ private fun KpiStack(d: DadosInicio) {
 }
 
 
+private val COR_PROVENTO = Color(0xFFA78BFA)
+
 /** Cor da fonte de renda, com a mesma regra de src/app/page.tsx (categoria, depois o detalhe). */
 private fun corDaFonte(label: String, detalhe: String): Color = when (label) {
     "TURBO", "Renda Fixa", "RENDA FIXA" -> if (label == "TURBO") COR_TURBO else COR_SKY
@@ -280,6 +289,7 @@ private fun corDaFonte(label: String, detalhe: String): Color = when (label) {
     "ETF" -> COR_ORANGE
     "BDR" -> COR_SLATE
     else -> when {
+        detalhe.contains("Cadastrado") -> COR_PROVENTO
         detalhe.contains("TURBO") || detalhe.contains("CDI") -> COR_TURBO
         detalhe.contains("0,85%") -> COR_CYAN
         detalhe.contains("0,4%") -> COR_EMERALD

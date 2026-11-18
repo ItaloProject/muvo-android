@@ -83,6 +83,7 @@ import com.muvo.app.plataforma.abrirPdf
 import com.muvo.app.plataforma.mostrarAviso
 import com.muvo.app.data.FonteRenda
 import com.muvo.app.data.fontesDeRenda
+import com.muvo.app.data.proventos
 import com.muvo.app.data.rendimentosPorMes
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Spacer
@@ -107,7 +108,12 @@ import kotlinx.coroutines.withContext
 
 /** Aba Metas: a meta de renda, quanto falta e o cenário conservador. Mesma conta e mesmo CSS do site. */
 @Composable
-fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
+fun MetasScreen(
+    api: MuvoApi,
+    onIrInvestir: () -> Unit = {},
+    /** Análise /bot/analysis e diagnóstico exigem Completo (ou teste). */
+    botEnabled: Boolean = false,
+) {
     val scope = rememberCoroutineScope()
 
     // Baixa o relatório (o mesmo PDF do site) e abre com um visualizador de PDF do aparelho.
@@ -135,13 +141,14 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
     var fontes by remember { mutableStateOf<List<FonteRenda>>(emptyList()) }
     var rendimentosMes by remember { mutableStateOf<List<Pair<String, Double>>>(emptyList()) }
 
-    LaunchedEffect(reloadTick) {
+    LaunchedEffect(reloadTick, botEnabled) {
         loading = true
         try {
-            // Tudo em paralelo: análise, meta salva e o total investido (renda fixa mais ações a valor de mercado,
-            // o mesmo do site). Se o total falhar, a tela segue sem ele.
+            // Análise do bot só no Completo; meta salva + totais (com proventos) sempre.
             val (data, total) = withContext(DispatcherIO) {
-                val analysisJob = async { api.goalAnalysis() }
+                val analysisJob = async {
+                    if (botEnabled) runCatching { api.goalAnalysis() }.getOrNull() else null
+                }
                 val savedJob = async { api.savedGoal() }
                 val totalJob = async {
                     // coroutineScope dentro do runCatching: uma falha aqui não derruba a análise da meta.
@@ -150,19 +157,21 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
                             val contas = async { api.investmentAccounts() }
                             val invs = async { api.investments() }
                             val cdiJob = async { api.marketCdi() }
+                            val provJob = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
                             val trades = api.stockTrades()
                             val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
                             val precos = api.marketPrices(held)
                             val listaContas = contas.await()
                             val listaInvs = invs.await()
                             val cdi = cdiJob.await()
+                            val provs = provJob.await()
                             Totais(
                                 investido = patrimony(
                                     listaContas, listaInvs, trades,
-                                    precos, cdi, "0000-00-00", "9999-99-99",
+                                    precos, cdi, "0000-00-00", "9999-99-99", provs,
                                 ).totalInvested,
-                                renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi),
-                                fontes = fontesDeRenda(listaContas, listaInvs, trades, precos, cdi),
+                                renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi, provs),
+                                fontes = fontesDeRenda(listaContas, listaInvs, trades, precos, cdi, provs),
                                 rendimentos = rendimentosPorMes(listaInvs),
                             )
                         }
@@ -177,9 +186,13 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
             fontes = total?.fontes ?: emptyList()
             rendimentosMes = total?.rendimentos ?: emptyList()
             // Histórico do score: grava a nota de hoje e lê a série (como a tela Investir do site).
-            historico = withContext(DispatcherIO) {
-                data.first.plano?.let { p -> runCatching { api.saveScore(LocalDate.now().toString(), planScore(p)) } }
-                runCatching { api.scoreHistory() }.getOrDefault(emptyList())
+            historico = if (botEnabled && data.first != null) {
+                withContext(DispatcherIO) {
+                    data.first?.plano?.let { p -> runCatching { api.saveScore(LocalDate.now().toString(), planScore(p)) } }
+                    runCatching { api.scoreHistory() }.getOrDefault(emptyList())
+                }
+            } else {
+                emptyList()
             }
             error = null
         } catch (e: Exception) {
@@ -229,10 +242,36 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
 
         if (loading) {
             item { CarregandoRato(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) }
+        } else if (a == null && !botEnabled) {
+            item {
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+                    Text("Análise da carteira", style = SiteCardTitle)
+                    Text(
+                        "O diagnóstico e a projeção com o assistente entram no plano Completo. Você ainda vê fontes de renda e o total investido abaixo.",
+                        style = SiteSub,
+                        color = SITE_MUTED,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            if (incomeGoal <= 0) {
+                item {
+                    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+                        Text("Defina sua meta", style = SiteCardTitle)
+                        Text(
+                            "Quanto você quer receber de renda por mês, em valores de hoje?",
+                            style = SiteSub,
+                            color = SITE_MUTED,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        SitePillButton("Definir meta", onClick = { editing = true }, modifier = Modifier.padding(top = 16.dp))
+                    }
+                }
+            }
         } else if (a == null) {
             item {
                 Text(
-                    "As metas ficam disponíveis para contas com acesso ao assistente.",
+                    "Não foi possível carregar a análise das metas agora.",
                     style = SiteBody,
                     color = SITE_MUTED,
                 )
@@ -269,6 +308,8 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
         if (!loading && a != null) {
             item { DiagnosticoCarteira(a.plano, aporteAtual, historico, onIrInvestir) }
             item { DetalhesCarteira(a.plano, fontes, rendimentosMes) }
+        } else if (!loading && fontes.isNotEmpty()) {
+            item { DetalhesCarteira(null, fontes, rendimentosMes) }
         }
     }
 

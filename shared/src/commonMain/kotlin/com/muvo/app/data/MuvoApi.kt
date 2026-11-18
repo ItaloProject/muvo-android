@@ -306,11 +306,28 @@ class MuvoApi(private val armazenamento: ArmazenamentoSeguro) {
         if (LOG_REDE) registrarLog("MUVO_REDE $method $path ${inicio.elapsedNow().inWholeMilliseconds}ms ${response.status.value} ${text.length}b")
         if (response.status.value == 401) {
             session = null
-            throw IllegalStateException("Sessão expirada. Entre novamente.")
+            val code = runCatching { JSONObject(text).optString("code") }.getOrNull().orEmpty()
+            val msg = if (code == "SESSION_REPLACED") {
+                "Sua conta foi acessada em outro dispositivo. Entre novamente."
+            } else {
+                "Sessão expirada. Entre novamente."
+            }
+            throw IllegalStateException(msg)
         }
         if (response.status.value == 402) {
-            aoExpirarAssinatura?.invoke()
-            throw IllegalStateException("Assinatura necessária.")
+            val body = runCatching { JSONObject(text) }.getOrNull()
+            val code = body?.optString("code").orEmpty()
+            val message = body?.optString("error").orEmpty()
+            // Limite do plano grátis: upsell, sem derrubar para a tela de assinatura expirada.
+            if (code != "UPGRADE_REQUIRED") {
+                aoExpirarAssinatura?.invoke()
+            }
+            throw IllegalStateException(
+                message.ifBlank {
+                    if (code == "UPGRADE_REQUIRED") "Limite do plano grátis. Assine para liberar."
+                    else "Assinatura necessária."
+                },
+            )
         }
         if (!response.status.isSuccess()) {
             val message = runCatching { JSONObject(text).optString("error") }.getOrNull().orEmpty()

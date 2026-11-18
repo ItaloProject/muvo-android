@@ -20,6 +20,8 @@ data class AccountInfo(
     val billingAccountId: String? = null,
     /** O servidor já aceita compras pela Google Play. */
     val billingDisponivel: Boolean = false,
+    /** Assistente / Metas com análise (plano Completo, teste ou admin). */
+    val botEnabled: Boolean = false,
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -27,18 +29,27 @@ val RISK_PROFILES = listOf("conservador", "moderado", "arrojado")
 
 fun MuvoApi.accountInfo(): AccountInfo {
     val user = JSONObject(request("GET", "/api/auth/me")).getJSONObject("user")
+    return user.toAccountInfo()
+}
+
+private fun JSONObject.toAccountInfo(): AccountInfo {
+    val entitlements = if (has("entitlements") && !isNull("entitlements")) optJSONObject("entitlements") else null
+    val bot =
+        entitlements?.optBoolean("bot", false)
+            ?: optBoolean("botEnabled", false)
     return AccountInfo(
-        name = user.optString("name"),
-        plan = user.optString("plan", "assinante"),
-        subscriptionActive = user.optBoolean("subscriptionActive", false),
-        paidUntil = if (user.isNull("paidUntil")) null else user.optString("paidUntil").ifBlank { null },
-        investmentProfile = if (user.isNull("investmentProfile")) null else user.optString("investmentProfile").ifBlank { null },
-        trialActive = user.optBoolean("trialActive", false),
-        trialDaysLeft = user.optInt("trialDaysLeft", 0),
-        loginGoogle = user.optBoolean("loginGoogle", false),
-        dataExclusao = if (user.isNull("dataExclusao")) null else user.optString("dataExclusao").ifBlank { null },
-        billingAccountId = if (user.isNull("billingAccountId")) null else user.optString("billingAccountId").ifBlank { null },
-        billingDisponivel = user.optBoolean("billingDisponivel", false),
+        name = optString("name"),
+        plan = optString("plan", "assinante"),
+        subscriptionActive = optBoolean("subscriptionActive", false),
+        paidUntil = if (isNull("paidUntil")) null else optString("paidUntil").ifBlank { null },
+        investmentProfile = if (isNull("investmentProfile")) null else optString("investmentProfile").ifBlank { null },
+        trialActive = optBoolean("trialActive", false),
+        trialDaysLeft = optInt("trialDaysLeft", 0),
+        loginGoogle = optBoolean("loginGoogle", false),
+        dataExclusao = if (isNull("dataExclusao")) null else optString("dataExclusao").ifBlank { null },
+        billingAccountId = if (isNull("billingAccountId")) null else optString("billingAccountId").ifBlank { null },
+        billingDisponivel = optBoolean("billingDisponivel", false),
+        botEnabled = bot,
     )
 }
 
@@ -84,20 +95,7 @@ fun MuvoApi.deleteAccount(senha: String?) {
  */
 fun MuvoApi.continuarGratis(): AccountInfo {
     val resposta = JSONObject(request("POST", "/api/account/continuar-gratis", JSONObject()))
-    val user = resposta.getJSONObject("user")
-    return AccountInfo(
-        name = user.optString("name"),
-        plan = user.optString("plan", "gratuito"),
-        subscriptionActive = user.optBoolean("subscriptionActive", true),
-        paidUntil = if (user.isNull("paidUntil")) null else user.optString("paidUntil").ifBlank { null },
-        investmentProfile = if (user.isNull("investmentProfile")) null else user.optString("investmentProfile").ifBlank { null },
-        trialActive = user.optBoolean("trialActive", false),
-        trialDaysLeft = user.optInt("trialDaysLeft", 0),
-        loginGoogle = user.optBoolean("loginGoogle", false),
-        dataExclusao = if (user.isNull("dataExclusao")) null else user.optString("dataExclusao").ifBlank { null },
-        billingAccountId = if (user.isNull("billingAccountId")) null else user.optString("billingAccountId").ifBlank { null },
-        billingDisponivel = user.optBoolean("billingDisponivel", false),
-    )
+    return resposta.getJSONObject("user").toAccountInfo()
 }
 
 /** Produtos de assinatura criados na Google Play (o mesmo que o servidor aceita). */

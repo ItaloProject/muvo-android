@@ -79,7 +79,14 @@ private class KeptTabs {
 }
 
 @Composable
-fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit, diasDeTeste: Int = 0) {
+fun AppShell(
+    api: MuvoApi,
+    name: String,
+    onLogout: () -> Unit,
+    diasDeTeste: Int = 0,
+    /** Plano Completo / teste: mostra o FAB do assistente. */
+    botEnabled: Boolean = false,
+) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
     // Pergunta que abre o assistente pronta (vem do simulador); nula quando o assistente é aberto normalmente.
@@ -102,22 +109,24 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit, diasDeTeste: Int 
             }
         },
         floatingActionButton = {
-            // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .shadow(8.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(Color.White)
-                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                    .clickable { perguntaBot = null; botOpen = true },
-            ) {
-                Image(
-                    painter = painterResource(Res.drawable.muvo_bot),
-                    contentDescription = "Assistente",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            if (botEnabled) {
+                // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .shadow(8.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                        .clickable { perguntaBot = null; botOpen = true },
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.muvo_bot),
+                        contentDescription = "Assistente",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -133,8 +142,19 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit, diasDeTeste: Int 
                         when (t) {
                             Tab.Inicio -> HomeScreen(api, name)
                             Tab.Plano -> PlanoScreen(api)
-                            Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
-                            Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
+                            Tab.Investir -> InvestirScreen(
+                                api,
+                                onPerguntarBot = if (botEnabled) {
+                                    { pergunta -> perguntaBot = pergunta; botOpen = true }
+                                } else {
+                                    null
+                                },
+                            )
+                            Tab.Metas -> MetasScreen(
+                                api,
+                                onIrInvestir = { tab = Tab.Investir },
+                                botEnabled = botEnabled,
+                            )
                             else -> Unit
                         }
                     }
