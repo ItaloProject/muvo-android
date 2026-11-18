@@ -40,7 +40,6 @@ import com.muvo.app.data.taxaTitulo
 import com.muvo.app.ui.icons.Lucide
 import java.time.LocalDate
 
-private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
 private val TICKER = Regex("""[A-Z0-9]{4,7}""")
 
 /** Rodapé das folhas: botão principal à esquerda e cancelar, como no Live. */
