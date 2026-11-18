@@ -32,6 +32,13 @@ expect fun mostrarAviso(texto: String)
 @Composable
 expect fun PrepararDialogParaTeclado()
 
+/**
+ * Intercepta o botão/gesto Voltar do sistema enquanto [habilitado].
+ * No Android usa BackHandler; no iOS/desktop não faz nada.
+ */
+@Composable
+expect fun AoVoltarDoSistema(habilitado: Boolean = true, onVoltar: () -> Unit)
+
 /** Onde rodam as chamadas de rede (bloqueantes) e outras tarefas pesadas, fora da thread principal. */
 expect val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher
 

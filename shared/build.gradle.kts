@@ -44,6 +44,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("androidx.core:core-ktx:1.15.0")
+            implementation("androidx.activity:activity-compose:1.9.3")
             // Assinaturas pela Google Play
             implementation("com.android.billingclient:billing-ktx:8.3.0")
             // Entrar com o Google (Credential Manager)

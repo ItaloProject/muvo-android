@@ -80,6 +80,9 @@ actual fun mostrarAviso(texto: String) {
 @Composable
 actual fun PrepararDialogParaTeclado() = Unit
 
+@Composable
+actual fun AoVoltarDoSistema(habilitado: Boolean, onVoltar: () -> Unit) = Unit
+
 // No iOS não há um pool separado para I/O; as chamadas de rede bloqueantes rodam no pool padrão.
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.Default
 

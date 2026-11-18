@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.plataforma.AoVoltarDoSistema
 
 /** As cinco abas da navegação inferior, na mesma ordem do site. */
 enum class Tab(val label: String) {
@@ -188,6 +189,10 @@ fun AppShell(
         }
 
         if (botOpen) {
+            AoVoltarDoSistema {
+                botOpen = false
+                perguntaBot = null
+            }
             Surface(
                 modifier = Modifier
                     .fillMaxSize()

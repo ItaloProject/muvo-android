@@ -41,6 +41,9 @@ actual fun mostrarAviso(texto: String) {
 @Composable
 actual fun PrepararDialogParaTeclado() = Unit
 
+@Composable
+actual fun AoVoltarDoSistema(habilitado: Boolean, onVoltar: () -> Unit) = Unit
+
 actual val DispatcherIO: CoroutineDispatcher = Dispatchers.IO
 
 actual fun registrarLog(mensagem: String) {

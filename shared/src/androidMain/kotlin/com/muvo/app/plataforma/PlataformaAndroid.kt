@@ -6,6 +6,7 @@ import android.net.Uri
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -103,6 +104,11 @@ actual fun PrepararDialogParaTeclado() {
             if (anterior != null) janela?.setSoftInputMode(anterior)
         }
     }
+}
+
+@Composable
+actual fun AoVoltarDoSistema(habilitado: Boolean, onVoltar: () -> Unit) {
+    BackHandler(enabled = habilitado, onBack = onVoltar)
 }
 
 actual val DispatcherIO: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO
