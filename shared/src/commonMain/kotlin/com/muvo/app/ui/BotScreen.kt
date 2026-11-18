@@ -82,11 +82,18 @@ import kotlinx.coroutines.withContext
 /** Uma fala da conversa, com os botões sugeridos pela resposta. */
 private data class ChatLine(val message: BotMessage, val actions: List<BotActionItem> = emptyList())
 
+/** Atalhos do welcome: lista full-width (não pílulas soltas) — mesmo conteúdo do menu de ajuda do site. */
+private data class SugestaoBot(
+    val titulo: String,
+    val detalhe: String,
+    val pergunta: String,
+)
+
 private val SUGESTOES = listOf(
-    "Visão da carteira" to "Me mostre a visão da minha carteira.",
-    "Rebalancear carteira" to "Onde devo aportar este mês?",
-    "Avisos" to "Quais são meus avisos agora?",
-    "Meta de renda" to "Como está a minha meta de renda?",
+    SugestaoBot("Visão da carteira", "Patrimônio, renda e alertas", "Me mostre a visão da minha carteira."),
+    SugestaoBot("Rebalancear carteira", "Onde aportar pelo seu perfil", "Onde devo aportar este mês?"),
+    SugestaoBot("Avisos", "Quedas, Turbo e vencimentos", "Quais são meus avisos agora?"),
+    SugestaoBot("Meta de renda", "Quanto falta e como fechar", "Como está a minha meta de renda?"),
 )
 
 private const val SAUDACAO = "Olá, eu sou o Muvo."
@@ -115,6 +122,10 @@ private val TextoResposta: TextStyle
 private val TextoUsuario: TextStyle
     @Composable get() = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
 private val TextoChip: TextStyle
+    @Composable get() = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+private val TextoSugestaoTitulo: TextStyle
+    @Composable get() = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold)
+private val TextoSugestaoDetalhe: TextStyle
     @Composable get() = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
 private val TextoSubtitulo: TextStyle
     @Composable get() = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
@@ -204,18 +215,7 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                     Text(SAUDACAO, style = TituloSaudacao, color = Color.White)
                     Resposta(APRESENTACAO)
                     if (lines.isEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SUGESTOES.take(2).forEach { (label, phrase) ->
-                                    ChipBot(label) { send(phrase) }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SUGESTOES.drop(2).forEach { (label, phrase) ->
-                                    ChipBot(label) { send(phrase) }
-                                }
-                            }
-                        }
+                        ListaSugestoes(onEscolher = { send(it) })
                     }
                 }
             }
@@ -440,12 +440,61 @@ private fun ItemLista(marcador: String, conteudo: String) {
     }
 }
 
-/** Botão de sugestão ou de ação: pílula com borda `white/15` e fundo `white/[0.06]`. */
+/**
+ * Menu inicial do assistente: uma opção por linha (título + detalhe + seta),
+ * como as ações full-width do site — mais escaneável que pílulas em grade.
+ */
+@Composable
+private fun ListaSugestoes(onEscolher: (String) -> Unit) {
+    val forma = remember { RoundedCornerShape(10.dp) }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SUGESTOES.forEach { s ->
+            val icone = when (s.titulo) {
+                "Visão da carteira" -> Lucide.Wallet
+                "Rebalancear carteira" -> Lucide.Scale
+                "Avisos" -> Lucide.Bell
+                else -> Lucide.Target
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clip(forma)
+                    .background(BRANCO_6)
+                    .border(1.dp, BRANCO_15, forma)
+                    .clickable { onEscolher(s.pergunta) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(BRANCO_8),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icone, contentDescription = null, tint = BRANCO_75, modifier = Modifier.size(18.dp))
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(s.titulo, style = TextoSugestaoTitulo, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.detalhe, style = TextoSugestaoDetalhe, color = BRANCO_45, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Lucide.ChevronRight, contentDescription = null, tint = BRANCO_35, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** Follow-up curto após uma resposta: pílula compacta (não compete com o menu inicial). */
 @Composable
 private fun ChipBot(rotulo: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 36.dp)
             .clip(CircleShape)
             .background(BRANCO_6)
             .border(1.dp, BRANCO_15, CircleShape)
@@ -453,7 +502,7 @@ private fun ChipBot(rotulo: String, onClick: () -> Unit) {
             .padding(horizontal = 12.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(rotulo, style = TextoChip, color = BRANCO_75)
+        Text(rotulo, style = TextoChip, color = BRANCO_75, maxLines = 1)
     }
 }
 
