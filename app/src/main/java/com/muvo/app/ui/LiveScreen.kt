@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -133,43 +134,53 @@ fun calcularCaixinhas(
 }
 
 /**
- * Hub de Investir: título, patrimônio e três ações em lista.
- * Mesma hierarquia do Plano/Carteira — sem tiles enormes nem rótulo “PATRIMÔNIO” solto.
+ * Hub de Investir: patrimônio + Carteira em destaque, depois Rebalancear e Simulador.
+ * Meio-termo entre os tiles grandes e a lista plana.
  */
 @Composable
-fun LiveMenu(patrimonio: Double?, ajustes: Int?, onSelect: (String) -> Unit) {
+fun LiveMenu(
+    patrimonio: Double?,
+    ajustes: Int?,
+    rendaMensal: Double? = null,
+    onSelect: (String) -> Unit,
+) {
+    val pendentes = ajustes?.takeIf { it > 0 }
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Investir", style = SiteHeading)
             Text("Carteira, alocação e simulações.", style = SiteBody, color = SITE_MUTED)
         }
+
         if (patrimonio != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     moeda(patrimonio),
                     style = SiteNumberXl.copy(fontSize = 34.sp, lineHeight = 38.sp),
                 )
-                Text("Patrimônio total", style = SiteMicro, color = SITE_MUTED)
+                if (rendaMensal != null && rendaMensal > 0.005) {
+                    Text(
+                        "Renda estimada ${moeda(rendaMensal)} / mês",
+                        style = SiteBodyStrong,
+                        color = SITE_GREEN_400,
+                    )
+                }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LiveMenuLinha(
-                label = "Carteira",
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiveMenuPrimario(
                 indice = 0,
-                icone = IconeLive.Carteira,
-                descricao = "Contas, ações e FIIs",
                 onClick = { onSelect("investimentos") },
             )
             LiveMenuLinha(
                 label = "Rebalancear",
                 indice = 1,
                 icone = IconeLive.Rebalancear,
-                descricao = ajustes?.takeIf { it > 0 }?.let { "$it ajustes pendentes" }
-                    ?: "Ajuste a alocação ao perfil",
-                destaque = (ajustes ?: 0) > 0,
+                descricao = if (pendentes != null) "Alocação fora da referência" else "Ajuste a alocação ao perfil",
+                badge = pendentes?.let { "$it pendente${if (it == 1) "" else "s"}" },
                 onClick = { onSelect("rebalancear") },
             )
             LiveMenuLinha(
@@ -185,9 +196,59 @@ fun LiveMenu(patrimonio: Double?, ajustes: Int?, onSelect: (String) -> Unit) {
 
 private enum class IconeLive { Carteira, Rebalancear, Simulador }
 
+/** Destino principal do hub: Carteira com mais peso visual. */
+@Composable
+private fun LiveMenuPrimario(indice: Int, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(16.dp)
+    val interacao = remember { MutableInteractionSource() }
+    val pressionado by interacao.collectIsPressedAsState()
+    val entrada = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(indice * 70L)
+        entrada.animateTo(1f, tween(durationMillis = 500, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)))
+    }
+    val escala by animateFloatAsState(
+        targetValue = if (pressionado) 0.98f else 1f,
+        animationSpec = tween(durationMillis = if (pressionado) 90 else 180),
+        label = "escala-primario",
+    )
+    val e = entrada.value
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = e
+                translationY = (1f - e) * 10.dp.toPx()
+                scaleX = 0.98f + 0.02f * e
+                scaleY = 0.98f + 0.02f * e
+            }
+            .graphicsLayer { scaleX = escala; scaleY = escala }
+            .heightIn(min = 92.dp)
+            .background(SITE_CARD_BG, forma)
+            .border(1.dp, Color(0xFF3A3A3A), forma)
+            .clickable(interactionSource = interacao, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .background(Color(0xFF1A1A1A), RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            IconeLiveAnimado(IconeLive.Carteira, pressionado, tamanho = 28.dp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Carteira", style = SiteBodyStrong.copy(fontSize = 16.sp, lineHeight = 20.sp))
+            Text("Contas, ações, FIIs e caixinhas", style = SiteMicro, color = SITE_MUTED, maxLines = 2)
+        }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
+    }
+}
+
 /**
- * Linha do hub: ícone animado à esquerda, título e descrição, chevron à direita.
- * Mantém a entrada em fade e o feedback de toque dos tiles antigos.
+ * Linha secundária do hub: ícone animado, título, descrição e badge opcional.
  */
 @Composable
 private fun LiveMenuLinha(
@@ -195,7 +256,7 @@ private fun LiveMenuLinha(
     indice: Int,
     icone: IconeLive,
     descricao: String,
-    destaque: Boolean = false,
+    badge: String? = null,
     onClick: () -> Unit,
 ) {
     val forma = RoundedCornerShape(14.dp)
@@ -222,30 +283,40 @@ private fun LiveMenuLinha(
                 scaleY = 0.98f + 0.02f * e
             }
             .graphicsLayer { scaleX = escala; scaleY = escala }
-            .heightIn(min = 72.dp)
+            .heightIn(min = 68.dp)
             .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(interactionSource = interacao, indication = null, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(52.dp)
                 .background(Color(0xFF1A1A1A), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            IconeLiveAnimado(icone, pressionado)
+            IconeLiveAnimado(icone, pressionado, tamanho = 24.dp)
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = SiteBodyStrong)
-            Text(
-                descricao,
-                style = SiteMicro,
-                color = if (destaque) Color(0xFFFBBF24) else SITE_MUTED,
-                maxLines = 1,
-            )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(label, style = SiteBodyStrong)
+                if (badge != null) {
+                    Text(
+                        badge,
+                        style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+                        color = Color(0xFFFBBF24),
+                        modifier = Modifier
+                            .background(Color(0x26FBBF24), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            }
+            Text(descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 1)
         }
         Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
@@ -253,9 +324,8 @@ private fun LiveMenuLinha(
 
 /** Ícone com os movimentos do site ao tocar: carteira sobe e gira, medidor gira o ponteiro, ajustes deslizam. */
 @Composable
-private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean) {
+private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean, tamanho: Dp = 24.dp) {
     val cor = SITE_FOREGROUND.copy(alpha = 0.9f)
-    val tamanho = 22.dp
     when (icone) {
         IconeLive.Carteira -> {
             val p by animateFloatAsState(

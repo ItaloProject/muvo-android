@@ -250,7 +250,15 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
 
             if (secao == null) {
                 item {
-                    LiveMenu(patrimonio = view?.totalInvested, ajustes = ajustes) { secao = it }
+                    LiveMenu(
+                        patrimonio = view?.totalInvested,
+                        ajustes = ajustes,
+                        rendaMensal = if (view != null) {
+                            rendaHoje(accounts, investments, trades, prices, cdi).total
+                        } else {
+                            null
+                        },
+                    ) { secao = it }
                 }
             } else if (secao == "rebalancear") {
                 if (view != null) {
