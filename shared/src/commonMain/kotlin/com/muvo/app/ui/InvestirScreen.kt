@@ -48,8 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import com.muvo.app.data.deleteInvestment
 import com.muvo.app.data.deleteStockTrade
 import androidx.compose.ui.Alignment
