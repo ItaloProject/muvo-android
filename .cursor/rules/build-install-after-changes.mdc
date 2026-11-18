@@ -1,0 +1,13 @@
+---
+description: Após mudanças no app, build + adb install sem pedir
+alwaysApply: true
+---
+
+# Build e instalar depois das mudanças
+
+Depois de concluir alterações pedidas (UI, copy, Metas, Live, chat, etc.):
+
+1. Commit + `git push origin HEAD` na branch em que trabalhou (`main` e/ou `ios-kmp`).
+2. Se a mudança for de paridade com o site, espelhar nas duas linhas Android (`main` app/ e `ios-kmp` shared/) quando o arquivo existir nas duas.
+3. Com dispositivo `adb` conectado: `assembleDebug` + `adb install -r` do APK — não pedir ao usuário para gerar/instalar.
+4. iOS: push em `ios-kmp`; build Xcode só se houver Mac neste ambiente; senão avisar em uma linha.
