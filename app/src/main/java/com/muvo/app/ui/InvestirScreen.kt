@@ -264,7 +264,9 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         } else {
                             null
                         },
-                    ) { secao = it }
+                    ) { destino ->
+                        if (destino == "hub") dialog = "hub" else secao = destino
+                    }
                 }
             } else if (secao == "rebalancear") {
                 if (view != null) {

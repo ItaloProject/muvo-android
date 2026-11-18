@@ -134,8 +134,7 @@ fun calcularCaixinhas(
 }
 
 /**
- * Hub de Investir: patrimônio + Carteira em destaque, depois Rebalancear e Simulador.
- * Meio-termo entre os tiles grandes e a lista plana.
+ * Hub de Investir: patrimônio, aplicar em destaque, depois Carteira, Rebalancear e Simulador.
  */
 @Composable
 fun LiveMenu(
@@ -151,7 +150,7 @@ fun LiveMenu(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Investir", style = SiteHeading)
-            Text("Carteira, alocação e simulações.", style = SiteBody, color = SITE_MUTED)
+            Text("Aplique, acompanhe a carteira e simule.", style = SiteBody, color = SITE_MUTED)
         }
 
         if (patrimonio != null) {
@@ -172,12 +171,22 @@ fun LiveMenu(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LiveMenuPrimario(
+                label = "Aplicar agora",
+                descricao = "Tesouro, CDB, ações, FIIs e ETFs",
+                icone = IconeLive.Investir,
                 indice = 0,
+                onClick = { onSelect("hub") },
+            )
+            LiveMenuLinha(
+                label = "Carteira",
+                indice = 1,
+                icone = IconeLive.Carteira,
+                descricao = "Contas, ações, FIIs e caixinhas",
                 onClick = { onSelect("investimentos") },
             )
             LiveMenuLinha(
                 label = "Rebalancear",
-                indice = 1,
+                indice = 2,
                 icone = IconeLive.Rebalancear,
                 descricao = if (pendentes != null) "Alocação fora da referência" else "Ajuste a alocação ao perfil",
                 badge = pendentes?.let { "$it pendente${if (it == 1) "" else "s"}" },
@@ -185,7 +194,7 @@ fun LiveMenu(
             )
             LiveMenuLinha(
                 label = "Simulador",
-                indice = 2,
+                indice = 3,
                 icone = IconeLive.Simulador,
                 descricao = "Simule aportes e metas",
                 onClick = { onSelect("simular") },
@@ -194,11 +203,17 @@ fun LiveMenu(
     }
 }
 
-private enum class IconeLive { Carteira, Rebalancear, Simulador }
+private enum class IconeLive { Investir, Carteira, Rebalancear, Simulador }
 
-/** Destino principal do hub: Carteira com mais peso visual. */
+/** Destino principal do hub: aplicar com mais peso visual. */
 @Composable
-private fun LiveMenuPrimario(indice: Int, onClick: () -> Unit) {
+private fun LiveMenuPrimario(
+    label: String,
+    descricao: String,
+    icone: IconeLive,
+    indice: Int,
+    onClick: () -> Unit,
+) {
     val forma = RoundedCornerShape(16.dp)
     val interacao = remember { MutableInteractionSource() }
     val pressionado by interacao.collectIsPressedAsState()
@@ -237,11 +252,11 @@ private fun LiveMenuPrimario(indice: Int, onClick: () -> Unit) {
                 .background(Color(0xFF1A1A1A), RoundedCornerShape(18.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            IconeLiveAnimado(IconeLive.Carteira, pressionado, tamanho = 28.dp)
+            IconeLiveAnimado(icone, pressionado, tamanho = 28.dp)
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Carteira", style = SiteBodyStrong.copy(fontSize = 16.sp, lineHeight = 20.sp))
-            Text("Contas, ações, FIIs e caixinhas", style = SiteMicro, color = SITE_MUTED, maxLines = 2)
+            Text(label, style = SiteBodyStrong.copy(fontSize = 16.sp, lineHeight = 20.sp))
+            Text(descricao, style = SiteMicro, color = SITE_MUTED, maxLines = 2)
         }
         Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
     }
@@ -327,6 +342,27 @@ private fun LiveMenuLinha(
 private fun IconeLiveAnimado(icone: IconeLive, pressionado: Boolean, tamanho: Dp = 24.dp) {
     val cor = SITE_FOREGROUND.copy(alpha = 0.9f)
     when (icone) {
+        IconeLive.Investir -> {
+            val p by animateFloatAsState(
+                targetValue = if (pressionado) 1f else 0f,
+                animationSpec = tween(durationMillis = 420),
+                label = "investir",
+            )
+            val pico = if (p < 0.5f) p / 0.5f else (1f - p) / 0.5f
+            Icon(
+                Lucide.TrendingUp,
+                contentDescription = null,
+                tint = cor,
+                modifier = Modifier
+                    .size(tamanho)
+                    .graphicsLayer {
+                        translationY = -2.5f * pico * (tamanho.toPx() / 24f)
+                        translationX = 2f * pico * (tamanho.toPx() / 24f)
+                        scaleX = 1f + 0.06f * pico
+                        scaleY = 1f + 0.06f * pico
+                    },
+            )
+        }
         IconeLive.Carteira -> {
             val p by animateFloatAsState(
                 targetValue = if (pressionado) 1f else 0f,
