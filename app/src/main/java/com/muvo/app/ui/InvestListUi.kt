@@ -24,11 +24,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.muvo.app.ui.icons.Lucide
 
-/** Bloco de lista do fluxo Investir: rótulo + cartão único com linhas. */
+/** Bloco de lista do fluxo Investir: rótulo opcional + cartão único com linhas. */
 @Composable
-fun GrupoListaInvestir(titulo: String, conteudo: @Composable () -> Unit) {
+fun GrupoListaInvestir(titulo: String? = null, conteudo: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(titulo, style = SiteLabel, color = SITE_MUTED)
+        if (titulo != null) {
+            Text(titulo, style = SiteLabel, color = SITE_MUTED)
+        }
         val forma = RoundedCornerShape(16.dp)
         Column(
             modifier = Modifier
@@ -98,10 +100,10 @@ fun ResumoTituloAplicacao(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(nome, style = SiteBodyStrong)
-        Text(taxa, style = SiteNumberLg, color = if (destaqueVerde) SITE_GREEN_400 else SITE_FOREGROUND)
+        Text(nome, style = SiteBodyStrong, maxLines = 2)
+        Text(taxa, style = SiteNumberLg, color = if (destaqueVerde) SITE_GREEN_400 else SITE_FOREGROUND, maxLines = 2)
         if (detalhe != null) {
-            Text(detalhe, style = SiteMicro, color = SITE_MUTED)
+            Text(detalhe, style = SiteMicro, color = SITE_MUTED, maxLines = 3)
         }
     }
 }

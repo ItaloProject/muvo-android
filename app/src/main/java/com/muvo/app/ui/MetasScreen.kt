@@ -1,6 +1,5 @@
 package com.muvo.app.ui
 
-import com.muvo.app.ui.theme.FunnelDisplay
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
@@ -44,7 +43,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -252,15 +250,20 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
                 MetaHero(
                     goal = goal,
                     conservador = conservador,
-                    showNominal = showNominal,
                     patrimonioAtual = totalInvestido ?: goal.patrimonio,
                     renda = renda,
-                    onToggle = { showNominal = it },
                     onExplain = { explaining = true },
                     onEdit = { editing = true },
                 )
             }
-            item { CaminhoNoPerfil(goal, aporteAtual, showNominal) }
+            item {
+                CaminhoNoPerfil(
+                    goal = goal,
+                    aporteAtual = aporteAtual,
+                    showNominal = showNominal,
+                    onToggle = { showNominal = it },
+                )
+            }
         }
 
         if (!loading && a != null) {
@@ -301,12 +304,9 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
                     Text(line, style = SiteBody, color = SITE_MUTED)
                 }
             }
-            RodapeFolha(
-                textoSalvar = "Entendi",
-                habilitado = true,
-                onSalvar = { explaining = false },
-                onCancelar = { explaining = false },
-            )
+            Button(onClick = { explaining = false }, modifier = Modifier.fillMaxWidth()) {
+                Text("Entendi")
+            }
         }
     }
 }
@@ -319,34 +319,30 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
 private fun MetaHero(
     goal: GoalProjection,
     conservador: GoalProjection?,
-    showNominal: Boolean,
     patrimonioAtual: Double,
     renda: RendaHoje?,
-    onToggle: (Boolean) -> Unit,
     onExplain: () -> Unit,
     onEdit: () -> Unit,
 ) {
     val reached = goal.meses == 0
     val progress = if (goal.capitalNecessario > 0) (patrimonioAtual / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
     val pct = Math.round(progress * 100).toInt()
-    val subTexto = buildString {
-        if (goal.aporteMensal > 0) append("Aporte de ${moeda(goal.aporteMensal)}/mês")
-        else append("Defina um aporte mensal para estimar o ritmo")
-        goal.prazoAno?.let { append(" · prazo $it") }
-    }
+    val subTexto = textoFirme(
+        buildString {
+            if (goal.aporteMensal > 0) append("Aporte de ${moeda(goal.aporteMensal)}/mês")
+            else append("Defina um aporte mensal para estimar o ritmo")
+            goal.prazoAno?.let { append(" · prazo $it") }
+        },
+    )
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("Renda de ${moeda(goal.metaRendaMensal)}", style = SiteNumberXl)
-                Text(
-                    "/mês",
-                    style = TextStyle(fontFamily = FunnelDisplay, fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold),
-                    color = SITE_MUTED,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
-            }
-            Text(subTexto, style = SiteBody, color = SITE_MUTED)
+            Text(
+                textoFirme("Renda de ${moeda(goal.metaRendaMensal)}/mês"),
+                style = SiteNumberXl,
+                maxLines = 2,
+            )
+            Text(subTexto, style = SiteBody, color = SITE_MUTED, maxLines = 2)
         }
 
         if (reached) {
@@ -359,7 +355,7 @@ private fun MetaHero(
             ResumoTituloAplicacao(
                 nome = "Progresso do capital",
                 taxa = "$pct% já",
-                detalhe = "Falta acumular para gerar ${moeda(goal.metaRendaMensal)}/mês.",
+                detalhe = "Falta acumular para gerar a renda desejada.",
             )
             Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(SITE_TRACK)) {
                 Box(
@@ -372,31 +368,7 @@ private fun MetaHero(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            if (goal.capitalNominal != null) {
-                Row(modifier = Modifier.clip(CircleShape).border(1.dp, SITE_CARD_BORDER, CircleShape).padding(2.dp)) {
-                    listOf("Hoje" to false, "Futuro" to true).forEach { (rotulo, nominal) ->
-                        val sel = showNominal == nominal
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 44.dp)
-                                .clip(CircleShape)
-                                .background(if (sel) SITE_FOREGROUND else Color.Transparent)
-                                .clickable { onToggle(nominal) }
-                                .padding(horizontal = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(rotulo, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (sel) SITE_BACKGROUND else SITE_MUTED)
-                        }
-                    }
-                }
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Text(
                 "Explique a conta",
                 style = SiteMicro.copy(fontWeight = FontWeight.Bold),
@@ -414,15 +386,15 @@ private fun MetaHero(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 InfoCard(
                     title = "Rendimento real",
-                    value = "${pctText(goal.rendimentoRealAnualPct)}% a.a.",
-                    hint = "Líquido de IR, IPCA de ${pctText(goal.ipcaAnualPct)}%",
+                    value = textoFirme("${pctText(goal.rendimentoRealAnualPct)}% a.a."),
+                    hint = textoFirme("Líquido de IR, IPCA de ${pctText(goal.ipcaAnualPct)}%"),
                     modifier = Modifier.weight(1f),
                 )
                 if (conservador != null) {
                     InfoCard(
                         title = "Só CDI líquido",
-                        value = moeda(conservador.capitalNecessario),
-                        hint = prazoText(conservador.meses),
+                        value = moedaFirme(conservador.capitalNecessario),
+                        hint = textoFirme(prazoText(conservador.meses)),
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -527,12 +499,14 @@ private fun NotaCarteira(score: Int, cor: Color, titulo: String) {
             }
             Text("$score", style = SiteNumberMd, color = cor)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(titulo, style = SiteBodyStrong)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titulo, style = SiteBodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "Nota pelos pontos de melhoria abaixo e pela distância da alocação-alvo do seu perfil",
+                "Nota pelos pontos abaixo e pela distância da alocação-alvo.",
                 style = SiteSub,
                 color = SITE_MUTED,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -559,18 +533,26 @@ private fun InsightLinha(ins: PlanInsight, onIrInvestir: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                rotulo,
-                style = SiteMicro.copy(fontWeight = FontWeight.Bold),
-                color = corRotulo,
-            )
-            Text("·", style = SiteMicro, color = SITE_MUTED)
-            Text(ins.title, style = SiteBodyStrong, modifier = Modifier.weight(1f), maxLines = 2)
-        }
-        Text(ins.detail, style = SiteMicro, color = SITE_MUTED)
+        Text(
+            rotulo,
+            style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+            color = corRotulo,
+        )
+        Text(
+            textoFirme(ins.title),
+            style = SiteBodyStrong,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            textoFirme(ins.detail),
+            style = SiteMicro,
+            color = SITE_MUTED,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+        )
         ins.actionLabel?.let { label ->
-            PilulaAcao(label, onClick = onIrInvestir)
+            PilulaAcao(textoFirme(label), onClick = onIrInvestir)
         }
     }
 }
@@ -588,7 +570,14 @@ private fun PilulaAcao(rotulo: String, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(rotulo, style = SiteMicro.copy(fontWeight = FontWeight.Bold), color = SITE_FOREGROUND)
+        Text(
+            rotulo,
+            style = SiteMicro.copy(fontWeight = FontWeight.Bold),
+            color = SITE_FOREGROUND,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
         Icon(Lucide.ArrowRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
     }
 }
@@ -849,12 +838,33 @@ private fun MoveRow(m: PlanMove, onIrInvestir: () -> Unit) {
             Text("${m.prioridade}", fontSize = 12.sp, fontWeight = FontWeight.Black, color = SITE_MUTED)
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(m.label, style = SiteBodyStrong, modifier = Modifier.weight(1f))
-                Text(moeda(m.valor), style = SiteBodyStrong, color = Color(0xFF34D399))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Text(
+                    textoFirme(m.label),
+                    style = SiteBodyStrong,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    moedaFirme(m.valor),
+                    style = SiteBodyStrong,
+                    color = SITE_GREEN_400,
+                    maxLines = 1,
+                )
             }
-            Text(m.razao, style = SiteSub, color = SITE_MUTED)
-            PilulaAcao("Aplicar ${moeda(m.valor)}", onIrInvestir)
+            Text(
+                textoFirme(m.razao),
+                style = SiteSub,
+                color = SITE_MUTED,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+            PilulaAcao(textoFirme("Aplicar ${moeda(m.valor)}"), onIrInvestir)
         }
     }
 }
@@ -888,20 +898,20 @@ private fun RendaHojeCard(renda: RendaHoje, goal: GoalProjection, reached: Boole
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (renda.registrada > 0) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Registrados", style = SiteMicro, color = SITE_MUTED)
-                    Text(moeda(renda.registrada), style = SiteNumberMd)
+                    Text("Registrados", style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+                    Text(moedaFirme(renda.registrada), style = SiteNumberMd, maxLines = 1)
                 }
             }
             if (renda.estimada > 0) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Estimados", style = SiteMicro, color = SITE_MUTED)
-                    Text(moeda(renda.estimada), style = SiteNumberMd)
+                    Text("Estimados", style = SiteMicro, color = SITE_MUTED, maxLines = 1)
+                    Text(moedaFirme(renda.estimada), style = SiteNumberMd, maxLines = 1)
                 }
             }
             if (faltam != null) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Faltam", style = SiteMicro, color = SITE_MUTED)
-                    Text(moeda(faltam), style = SiteNumberMd, color = SITE_GREEN_400)
+                    Text(moedaFirme(faltam), style = SiteNumberMd, maxLines = 1)
                 }
             }
         }
@@ -909,22 +919,57 @@ private fun RendaHojeCard(renda: RendaHoje, goal: GoalProjection, reached: Boole
 }
 
 /**
- * Bloco "Caminho no perfil" do site: tempo até a renda-meta, aporte para o prazo e capital necessário.
- * Quando o capital já cobre a meta, mostra a confirmação verde no lugar dos cartões.
+ * Marcos do caminho: prazo, aporte e capital.
+ * Hoje/Futuro fica aqui, junto do capital que ele altera.
  */
 @Composable
-private fun CaminhoNoPerfil(goal: GoalProjection, aporteAtual: Double, showNominal: Boolean) {
+private fun CaminhoNoPerfil(
+    goal: GoalProjection,
+    aporteAtual: Double,
+    showNominal: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
     val capital = if (showNominal && goal.capitalNominal != null) goal.capitalNominal else goal.capitalNecessario
+    val podeFuturo = goal.capitalNominal != null
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("CAMINHO NO PERFIL", style = SiteLabel, color = SITE_MUTED)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("MARCOS", style = SiteLabel, color = SITE_MUTED)
+            if (podeFuturo) {
+                Row(modifier = Modifier.clip(CircleShape).border(1.dp, SITE_CARD_BORDER, CircleShape).padding(2.dp)) {
+                    listOf("Hoje" to false, "Futuro" to true).forEach { (rotulo, nominal) ->
+                        val sel = showNominal == nominal
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .clip(CircleShape)
+                                .background(if (sel) SITE_FOREGROUND else Color.Transparent)
+                                .clickable { onToggle(nominal) }
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                rotulo,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (sel) SITE_BACKGROUND else SITE_MUTED,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         if (goal.meses == 0) {
             ResumoTituloAplicacao(
                 nome = "Capital da meta atingido",
-                taxa = moeda(goal.metaRendaMensal) + "/mês",
+                taxa = textoFirme("${moeda(goal.metaRendaMensal)}/mês"),
                 detalhe = "O patrimônio já sustenta essa renda no rendimento real da carteira.",
             )
         } else {
-            GrupoListaInvestir("MARCOS") {
+            GrupoListaInvestir(null) {
                 InfoLinha(
                     titulo = "Renda da meta em",
                     valor = goal.meses?.let { formatMonths(it) } ?: "—",
@@ -937,24 +982,28 @@ private fun CaminhoNoPerfil(goal: GoalProjection, aporteAtual: Double, showNomin
                 DivisorListaInvestir()
                 InfoLinha(
                     titulo = goal.prazoAno?.let { "Aporte para $it" } ?: "Aporte sugerido",
-                    valor = goal.aporteParaPrazo?.let { moeda(it) }
-                        ?: if (aporteAtual > 0) moeda(aporteAtual) else "—",
-                    detalhe = when {
-                        goal.noPrazo == false && goal.aporteParaPrazo != null && aporteAtual > 0 ->
-                            "faltam ${moeda(kotlin.math.max(0.0, goal.aporteParaPrazo - aporteAtual))}/mês vs seu aporte"
-                        goal.noPrazo == true -> "você chega no prazo com o aporte atual"
-                        else -> "com o retorno real esperado da carteira"
-                    },
+                    valor = goal.aporteParaPrazo?.let { moedaFirme(it) }
+                        ?: if (aporteAtual > 0) moedaFirme(aporteAtual) else "—",
+                    detalhe = textoFirme(
+                        when {
+                            goal.noPrazo == false && goal.aporteParaPrazo != null && aporteAtual > 0 ->
+                                "faltam ${moeda(kotlin.math.max(0.0, goal.aporteParaPrazo - aporteAtual))}/mês vs seu aporte"
+                            goal.noPrazo == true -> "você chega no prazo com o aporte atual"
+                            else -> "com o retorno real esperado da carteira"
+                        },
+                    ),
                 )
                 DivisorListaInvestir()
                 InfoLinha(
                     titulo = "Capital necessário",
-                    valor = moeda(capital),
-                    detalhe = if (showNominal && goal.capitalNominal != null) {
-                        "valor futuro · sem descontar a inflação"
-                    } else {
-                        "valores de hoje · ~${pctText(goal.rendimentoRealAnualPct)}% a.a. acima da inflação"
-                    },
+                    valor = moedaFirme(capital),
+                    detalhe = textoFirme(
+                        if (showNominal && goal.capitalNominal != null) {
+                            "valor futuro · sem descontar a inflação"
+                        } else {
+                            "valores de hoje · ~${pctText(goal.rendimentoRealAnualPct)}% a.a. acima da inflação"
+                        },
+                    ),
                 )
             }
             val prazo = goal.prazoAno
@@ -963,6 +1012,7 @@ private fun CaminhoNoPerfil(goal: GoalProjection, aporteAtual: Double, showNomin
                     "No ritmo atual você passa de $prazo. Aumente o aporte ou ajuste o prazo.",
                     style = SiteMicro,
                     color = Color(0xFFFBBF24),
+                    maxLines = 3,
                 )
             }
         }
@@ -973,11 +1023,13 @@ private fun CaminhoNoPerfil(goal: GoalProjection, aporteAtual: Double, showNomin
 @Composable
 private fun MetaButton(goal: GoalProjection, onClick: () -> Unit) {
     val forma = RoundedCornerShape(16.dp)
-    val resumo = buildString {
-        append("${moeda(goal.metaRendaMensal)}/mês")
-        goal.prazoAno?.let { append(" · até $it") }
-        if (goal.aporteMensal > 0) append(" · aporte ${moeda(goal.aporteMensal)}")
-    }
+    val resumo = textoFirme(
+        buildString {
+            append("${moeda(goal.metaRendaMensal)}/mês")
+            goal.prazoAno?.let { append(" · até $it") }
+            if (goal.aporteMensal > 0) append(" · aporte ${moeda(goal.aporteMensal)}")
+        },
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1013,9 +1065,9 @@ private fun InfoCard(title: String, value: String, hint: String, modifier: Modif
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(title, style = SiteMicro, color = SITE_MUTED)
-        Text(value, style = SiteNumberMd)
-        Text(hint, style = SiteMicro, color = SITE_MUTED)
+        Text(title, style = SiteMicro, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = SiteNumberMd, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(hint, style = SiteMicro, color = SITE_MUTED, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1027,9 +1079,9 @@ private fun InfoLinha(titulo: String, valor: String, detalhe: String) {
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(titulo, style = SiteMicro, color = SITE_MUTED)
-        Text(valor, style = SiteNumberMd)
-        Text(detalhe, style = SiteMicro, color = SITE_MUTED)
+        Text(titulo, style = SiteMicro, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(valor, style = SiteNumberMd, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(detalhe, style = SiteMicro, color = SITE_MUTED, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 

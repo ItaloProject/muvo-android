@@ -15,6 +15,22 @@ val MOEDA: NumberFormat = NumberFormat.getCurrencyInstance(PT_BR)
 
 fun moeda(value: Double): String = MOEDA.format(value)
 
+/** Espaço inseparável: evita quebrar "R$ 200" ou "/mês" sozinhos na linha. */
+private const val NBSP = '\u00A0'
+
+/** Moeda com R$ colado ao valor, para não quebrar no meio. */
+fun moedaFirme(value: Double): String = moeda(value).replace("R$ ", "R$$NBSP")
+
+/**
+ * Ajusta quebras frágeis em textos de UI: R$, /mês, a.a. e unidades curtas
+ * ficam unidos ao número para não abrir um buraco visual na linha.
+ */
+fun textoFirme(texto: String): String = texto
+    .replace("R$ ", "R$$NBSP")
+    .replace("/mês", "${NBSP}/mês")
+    .replace(" a.a.", "${NBSP}a.a.")
+    .replace(" / mês", "${NBSP}/${NBSP}mês")
+
 /** Lê um valor digitado em português: "1.234,56", "1234,5" ou "1234.5". Null se não for número. */
 fun parseMoeda(text: String): Double? {
     val t = text.trim()
