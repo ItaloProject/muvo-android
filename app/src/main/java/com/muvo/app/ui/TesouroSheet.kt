@@ -1,9 +1,8 @@
 package com.muvo.app.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -15,11 +14,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.TesouroTaxas
 import com.muvo.app.data.taxaTitulo
 import com.muvo.app.data.tesouroTaxas
+import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -58,7 +59,7 @@ private fun indiceTesouro(familia: String): String = when (familia) {
 }
 
 /**
- * Lista completa dos títulos do Tesouro Direto com as taxas de compra do dia.
+ * Lista dos títulos do Tesouro Direto com as taxas de compra do dia.
  * Só informação: a pessoa confere a taxa no Tesouro Direto ou no banco antes de comprar.
  */
 @Composable
@@ -78,33 +79,52 @@ fun TesouroSheet(onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Uni
     PaginaInvestir(
         titulo = "Tesouro Direto",
         descricao = if (data != null) {
-            "Taxas de compra de $data, publicadas pelo Tesouro Nacional. Só informação, não é recomendação."
+            "Taxas de compra de $data. Confira no Tesouro antes de aplicar."
         } else {
-            "Títulos do governo. Só informação, não é recomendação."
+            "Títulos do governo. Confira a taxa do dia antes de aplicar."
         },
         onDismiss = onDismiss,
     ) {
         if (carregando) {
-            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), color = SITE_FOREGROUND)
+                Text("Carregando taxas…", style = SiteMicro, color = SITE_MUTED)
+            }
         } else if (atual == null || atual.rates.isEmpty()) {
-            Text("Não consegui carregar as taxas agora.", style = SiteSub, color = SITE_MUTED)
-            OutlinedButton(onClick = { tentativa++ }) { Text("Tentar de novo") }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Não consegui carregar as taxas agora.", style = SiteBody, color = SITE_MUTED)
+                OutlinedButton(onClick = { tentativa++ }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Tentar de novo")
+                }
+            }
         } else {
             FAMILIAS.forEach { f ->
                 val ids = atual.rates.keys.filter { familia(it) == f }.sortedBy { ano(it) }
                 if (ids.isNotEmpty()) {
-                    Text(NOME_FAMILIA.getValue(f).uppercase(), style = SiteLabel, color = SITE_MUTED)
-                    ids.forEach { id ->
-                        val valor = atual.rates.getValue(id)
-                        SiteCard(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                onAplicar(TituloAplicavel(nomeTesouro(id), "Tesouro Direto", indiceTesouro(f), valor, false))
-                            },
-                            padding = 14.dp,
-                        ) {
-                            Text(nomeTesouro(id), style = SiteBodyStrong)
-                            Text(taxaTitulo(indiceTesouro(f), valor), style = SiteBodyStrong, color = SITE_GREEN_400)
-                            Text("Toque para registrar uma aplicação", style = SiteMicro, color = SITE_FOREGROUND)
+                    GrupoListaInvestir(NOME_FAMILIA.getValue(f).uppercase()) {
+                        ids.forEachIndexed { index, id ->
+                            val valor = atual.rates.getValue(id)
+                            LinhaTituloInvestir(
+                                nome = nomeTesouro(id),
+                                taxa = taxaTitulo(indiceTesouro(f), valor),
+                                detalhe = "Toque para registrar",
+                                icone = Lucide.Landmark,
+                            ) {
+                                onAplicar(
+                                    TituloAplicavel(
+                                        nome = nomeTesouro(id),
+                                        instituicao = "Tesouro Direto",
+                                        indice = indiceTesouro(f),
+                                        taxa = valor,
+                                        isento = false,
+                                    ),
+                                )
+                            }
+                            if (index < ids.lastIndex) DivisorListaInvestir()
                         }
                     }
                 }

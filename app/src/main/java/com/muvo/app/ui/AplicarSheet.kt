@@ -1,11 +1,14 @@
 package com.muvo.app.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import com.muvo.app.data.taxaTitulo
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -40,8 +43,8 @@ fun dataIsoDeBr(texto: String): String? = runCatching {
 }.getOrNull()
 
 /**
- * Registra uma aplicação no título escolhido, como uma caixinha com taxa e vencimento.
- * Não compra nada no banco: a pessoa faz a compra lá e registra aqui.
+ * Registra uma aplicação no título escolhido.
+ * Não compra nada no banco: a pessoa faz a compra lá e registra o valor aqui.
  */
 @Composable
 fun AplicarTituloSheet(
@@ -66,50 +69,57 @@ fun AplicarTituloSheet(
         dataIso != null && !vencimentoInvalido
 
     PaginaInvestir(
-        titulo = titulo.nome,
-        descricao = "Registra a aplicação na sua carteira. Faça a compra no banco ou no Tesouro Direto e registre o valor aqui.",
+        titulo = "Registrar aplicação",
+        descricao = "Compre no banco ou no Tesouro e lance o valor aqui.",
         onDismiss = onDismiss,
     ) {
-        SiteCampo(
-            rotulo = "Valor aplicado",
-            valor = valor,
-            onValor = { valor = it },
-            prefixo = "R$",
-            placeholder = "0,00",
-            tecladoNumerico = true,
-            grande = true,
+        ResumoTituloAplicacao(
+            nome = titulo.nome,
+            taxa = taxaNum?.takeIf { it > 0 }?.let { taxaTitulo(titulo.indice, it) }
+                ?: taxaTitulo(titulo.indice, titulo.taxa),
+            detalhe = if (titulo.isento) "Isento de Imposto de Renda" else null,
         )
-        SiteCampo(
-            rotulo = "Taxa",
-            valor = taxa,
-            onValor = { taxa = it },
-            placeholder = "0,00",
-            tecladoNumerico = true,
-        )
-        taxaNum?.takeIf { it > 0 }?.let {
-            Text(taxaTitulo(titulo.indice, it), style = SiteMicro, color = SITE_MUTED)
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SiteCampo(
+                rotulo = "Valor aplicado",
+                valor = valor,
+                onValor = { valor = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(
+                rotulo = "Taxa",
+                valor = taxa,
+                onValor = { taxa = it },
+                placeholder = "0,00",
+                tecladoNumerico = true,
+            )
+            SiteCampo(
+                rotulo = "Instituição",
+                valor = instituicao,
+                onValor = { instituicao = it.take(60) },
+                placeholder = "Ex: Banco Inter",
+            )
+            SiteCampo(
+                rotulo = "Vencimento (opcional)",
+                valor = vencimento,
+                onValor = { vencimento = it.take(10) },
+                placeholder = "dd/mm/aaaa",
+            )
+            if (vencimentoInvalido) {
+                Text("Use o formato dd/mm/aaaa.", style = SiteMicro, color = SITE_DESTRUCTIVE)
+            }
+            SiteCampo(
+                rotulo = "Data da aplicação",
+                valor = data,
+                onValor = { data = it.take(10) },
+                placeholder = "dd/mm/aaaa",
+            )
         }
-        SiteCampo(
-            rotulo = "Instituição",
-            valor = instituicao,
-            onValor = { instituicao = it.take(60) },
-            placeholder = "Ex: Banco Inter",
-        )
-        SiteCampo(
-            rotulo = "Vencimento (opcional)",
-            valor = vencimento,
-            onValor = { vencimento = it.take(10) },
-            placeholder = "dd/mm/aaaa",
-        )
-        if (vencimentoInvalido) {
-            Text("Vencimento em formato inválido. Use dd/mm/aaaa.", style = SiteMicro, color = SITE_DESTRUCTIVE)
-        }
-        SiteCampo(
-            rotulo = "Data da aplicação",
-            valor = data,
-            onValor = { data = it.take(10) },
-            placeholder = "dd/mm/aaaa",
-        )
+
         RodapeFolha(
             textoSalvar = "Registrar aplicação",
             habilitado = valido,

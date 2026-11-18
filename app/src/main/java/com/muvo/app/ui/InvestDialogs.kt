@@ -52,6 +52,8 @@ fun RodapeFolha(textoSalvar: String, habilitado: Boolean, onSalvar: () -> Unit, 
     }
 }
 
+private val FORMATO_DATA_BR = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")
+
 /** Aplicar, resgatar ou lançar rendimento numa conta. */
 @Composable
 fun InvestmentDialog(
@@ -65,11 +67,16 @@ fun InvestmentDialog(
     var type by remember { mutableStateOf(tipoInicial) }
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var date by remember { mutableStateOf(LocalDate.now().format(FORMATO_DATA_BR)) }
     val value = parseMoeda(amount)
-    val valid = accountId.isNotBlank() && value != null && value > 0 && DATA_ISO.matches(date)
+    val dataIso = dataIsoDeBr(date)
+    val valid = accountId.isNotBlank() && value != null && value > 0 && dataIso != null
 
-    SiteSheet(titulo = "Lançar na conta", onDismiss = onDismiss) {
+    SiteSheet(
+        titulo = "Lançar na conta",
+        descricao = "Registre uma aplicação, resgate ou rendimento.",
+        onDismiss = onDismiss,
+    ) {
         SiteRotuloCampo("Conta")
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             accounts.forEach { a ->
@@ -91,12 +98,12 @@ fun InvestmentDialog(
             tecladoNumerico = true,
             grande = true,
         )
-        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
+        SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
         SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
         RodapeFolha(
             textoSalvar = "Salvar",
             habilitado = valid,
-            onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), date) },
+            onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), dataIso ?: LocalDate.now().toString()) },
             onCancelar = onDismiss,
         )
     }
@@ -115,7 +122,7 @@ fun TradeDialog(
     var quantity by remember { mutableStateOf("") }
     // Com cota de referência, o campo guarda o total (quantidade × cota) e se atualiza sozinho.
     var price by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf(LocalDate.now().toString()) }
+    var date by remember { mutableStateOf(LocalDate.now().format(FORMATO_DATA_BR)) }
 
     LaunchedEffect(quantity) {
         val q = parseMoeda(quantity)
@@ -126,32 +133,51 @@ fun TradeDialog(
 
     val qty = parseMoeda(quantity)
     val preco = parseMoeda(price)
-    val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && DATA_ISO.matches(date)
+    val dataIso = dataIsoDeBr(date)
+    val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && dataIso != null
 
-    SiteSheet(titulo = "Compra ou venda", onDismiss = onDismiss) {
+    SiteSheet(
+        titulo = "Compra ou venda",
+        descricao = "Lance a operação que você já fez na corretora.",
+        onDismiss = onDismiss,
+    ) {
+        SiteRotuloCampo("Operação")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
             FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
         }
         SiteCampo(
-            rotulo = "Código (ex.: PETR4, HGLG11)",
+            rotulo = "Código",
             valor = ticker,
             onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
+            placeholder = "Ex.: PETR4, HGLG11",
         )
-        SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true)
+        SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true, placeholder = "0")
         SiteCampo(
             rotulo = if (precoAtual != null) "Valor total" else "Preço por cota",
             valor = price,
             onValor = { price = it },
             prefixo = "R$",
+            placeholder = "0,00",
             tecladoNumerico = true,
+            grande = true,
         )
-        SiteCampo(rotulo = "Data (AAAA-MM-DD)", valor = date, onValor = { date = it.take(10) })
+        SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
         if (qty != null && qty > 0 && preco != null) {
-            if (precoAtual != null) {
-                Text("Cota: ${moeda(preco / qty)}", style = SiteSub, color = SITE_MUTED)
-            } else {
-                Text("Total: ${moeda(qty * preco)}", style = SiteSub, color = SITE_MUTED)
+            val forma = RoundedCornerShape(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SITE_CARD_BG, forma)
+                    .border(1.dp, SITE_CARD_BORDER, forma)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(if (precoAtual != null) "Cota" else "Total", style = SiteMicro, color = SITE_MUTED)
+                Text(
+                    if (precoAtual != null) moeda(preco / qty) else moeda(qty * preco),
+                    style = SiteNumberMd,
+                )
             }
         }
         RodapeFolha(
@@ -160,7 +186,7 @@ fun TradeDialog(
             onSalvar = {
                 val q = qty ?: 0.0
                 val unit = if (precoAtual != null && q > 0) (preco ?: 0.0) / q else preco ?: 0.0
-                onSave(ticker, type, q, unit, date)
+                onSave(ticker, type, q, unit, dataIso ?: LocalDate.now().toString())
             },
             onCancelar = onDismiss,
         )
@@ -266,28 +292,28 @@ private fun DestinoDivisor() {
 }
 
 /**
- * Títulos de um grupo de renda fixa (CDB, ou LCI e LCA), com a taxa de referência e a data.
- * É só informação: a pessoa confere a taxa do dia no banco antes de aplicar.
+ * Títulos de um grupo de renda fixa (CDB, ou LCI e LCA), com a taxa de referência.
+ * Só informação: confira a taxa do dia no banco antes de aplicar.
  */
 @Composable
 fun RendaFixaSheet(grupo: String, onAplicar: (TituloAplicavel) -> Unit = {}, onDismiss: () -> Unit) {
     val titulos = RENDA_FIXA_CDB_LCI_LCA.filter { it.grupo == grupo }
     PaginaInvestir(
         titulo = grupo,
-        descricao = "Taxas de referência de $RENDA_FIXA_REFERENCIA. A taxa de hoje pode ser outra: confira no banco antes de aplicar.",
+        descricao = "Referência de $RENDA_FIXA_REFERENCIA. Confira a taxa do dia no banco.",
         onDismiss = onDismiss,
     ) {
-        titulos.forEach { t ->
-            SiteCard(
-                modifier = Modifier.fillMaxWidth().clickable {
+        GrupoListaInvestir("TÍTULOS") {
+            titulos.forEachIndexed { index, t ->
+                LinhaTituloInvestir(
+                    nome = t.nome,
+                    taxa = taxaTitulo(t.indice, t.valor),
+                    detalhe = t.descricao,
+                    icone = Lucide.Landmark,
+                ) {
                     onAplicar(TituloAplicavel(t.nome, "", t.indice, t.valor, t.grupo == "LCI · LCA"))
-                },
-                padding = 14.dp,
-            ) {
-                Text(t.nome, style = SiteBodyStrong)
-                Text(taxaTitulo(t.indice, t.valor), style = SiteBodyStrong, color = SITE_GREEN_400)
-                Text(t.descricao, style = SiteMicro, color = SITE_MUTED)
-                Text("Toque para registrar uma aplicação", style = SiteMicro, color = SITE_FOREGROUND)
+                }
+                if (index < titulos.lastIndex) DivisorListaInvestir()
             }
         }
     }
