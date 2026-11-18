@@ -193,9 +193,15 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     if (botOpen) {
         Dialog(
             onDismissRequest = { botOpen = false; perguntaBot = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
         ) {
-            Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = androidx.compose.material3.MaterialTheme.colorScheme.background,
+            ) {
                 BotScreen(
                     api = api,
                     tela = tab.label,

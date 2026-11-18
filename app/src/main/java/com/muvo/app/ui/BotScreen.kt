@@ -1,8 +1,9 @@
 package com.muvo.app.ui
 
+import android.view.WindowManager
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -13,20 +14,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -34,11 +39,14 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,26 +59,31 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
 import com.muvo.app.R
 import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
 import com.muvo.app.ui.icons.Lucide
-import com.muvo.app.ui.theme.DmSans
-import com.muvo.app.ui.theme.FunnelDisplay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -80,140 +93,192 @@ private data class ChatLine(val message: BotMessage, val actions: List<BotAction
 
 private val SUGESTOES = listOf(
     "Visão da carteira" to "Me mostre a visão da minha carteira.",
-    "Rebalancear carteira" to "Onde devo aportar este mês?",
+    "Rebalancear" to "Onde devo aportar este mês?",
     "Avisos" to "Quais são meus avisos agora?",
     "Meta de renda" to "Como está a minha meta de renda?",
 )
 
 private const val SAUDACAO = "Olá, eu sou o Muvo."
 private const val APRESENTACAO =
-    "Leio a sua carteira, mostro como **rebalancear** pelo seu perfil, respondo suas dúvidas e acompanho os seus **avisos** e a sua **meta**. Por onde começamos?"
+    "Leio sua carteira e ajudo a **rebalancear**, tirar dúvidas e acompanhar **avisos** e a **meta**. Por onde começamos?"
 
-// Brancos com transparência, como `text-white/xx`, `bg-white/[0.04]` e `border-white/10` do site.
-private val BRANCO_80 = Color(0xCCFFFFFF)
-private val BRANCO_75 = Color(0xBFFFFFFF)
-private val BRANCO_60 = Color(0x99FFFFFF)
-private val BRANCO_45 = Color(0x73FFFFFF)
-private val BRANCO_35 = Color(0x59FFFFFF)
-private val BRANCO_15 = Color(0x26FFFFFF)
-private val BRANCO_10 = Color(0x1AFFFFFF)
-private val BRANCO_8 = Color(0x14FFFFFF)
-private val BRANCO_6 = Color(0x0FFFFFFF)
-private val BRANCO_4 = Color(0x0AFFFFFF)
-private val PRETO_SITE = Color(0xFF0D0D0D)
+private val TituloChat = SiteHeading.copy(fontSize = 20.sp, lineHeight = 24.sp)
+private val TituloSaudacao = SiteHeading.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+private val TextoResposta = SiteBody.copy(fontWeight = FontWeight.Normal, lineHeight = 22.sp)
+private val TextoUsuario = SiteBodyStrong.copy(fontWeight = FontWeight.Medium)
+private val TextoChip = SiteSub.copy(fontWeight = FontWeight.Medium)
 
-private val TituloBot = TextStyle(fontFamily = FunnelDisplay, fontSize = 18.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.45).sp)
-private val TituloSaudacao = TextStyle(fontFamily = FunnelDisplay, fontSize = 17.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp)
-private val TextoResposta = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
-private val TextoUsuario = TextStyle(fontFamily = DmSans, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-private val TextoChip = TextStyle(fontFamily = DmSans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
-private val TextoSubtitulo = TextStyle(fontFamily = DmSans, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Normal)
+private val ALVO_MIN = 48.dp
+private val FormaCampo = RoundedCornerShape(16.dp)
+private val FormaBalao = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp)
+private val FormaErro = RoundedCornerShape(12.dp)
 
 /** Assistente em tela cheia. A conversa fica só enquanto o app estiver aberto. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: () -> Unit, perguntaInicial: String? = null) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val view = LocalView.current
+    // Sem pan/resize nativo: o imePadding do Compose sobe o composer.
+    SideEffect {
+        (view.parent as? DialogWindowProvider)?.window
+            ?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+    }
     var lines by remember { mutableStateOf<List<ChatLine>>(emptyList()) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var generacao by remember { mutableIntStateOf(0) }
+    var anuncio by remember { mutableStateOf("") }
+
+    fun limparConversa() {
+        generacao += 1
+        lines = emptyList()
+        input = ""
+        error = null
+        busy = false
+        anuncio = "Conversa reiniciada"
+    }
 
     fun send(text: String) {
         val question = text.trim()
         if (question.isEmpty() || busy) return
+        val pedido = generacao
         val updated = lines + ChatLine(BotMessage("user", question))
         lines = updated
         input = ""
         error = null
         busy = true
+        anuncio = "Analisando sua carteira"
         scope.launch {
             try {
                 val reply = withContext(Dispatchers.IO) { api.botChat(updated.map { it.message }, tela) }
+                if (pedido != generacao) return@launch
                 val text2 = reply.reply.ifBlank { "Não consegui formular uma resposta. Pode reformular a pergunta?" }
                 lines = lines + ChatLine(BotMessage("assistant", text2), reply.actions)
+                anuncio = "Nova resposta do Muvo"
             } catch (e: Exception) {
+                if (pedido != generacao) return@launch
                 error = e.message ?: "O assistente está indisponível agora. Tente de novo em instantes."
+                anuncio = error ?: ""
             } finally {
-                busy = false
+                if (pedido == generacao) busy = false
             }
         }
     }
 
-    // Pergunta vinda de outra tela (ex.: a taxa do simulador): é enviada uma vez, ao abrir o assistente.
     LaunchedEffect(perguntaInicial) {
         perguntaInicial?.let { send(it) }
     }
 
-    val podeEnviar = !busy && input.isNotBlank()
+    LaunchedEffect(lines.size, busy, error) {
+        val ultimo = listState.layoutInfo.totalItemsCount - 1
+        if (ultimo >= 0) listState.animateScrollToItem(ultimo)
+    }
 
-    Column(modifier = Modifier.fillMaxSize().background(PRETO_SITE)) {
-        // Cabeçalho: avatar com anel fino, título em Funnel e subtítulo cinza, como o painel do site.
+    val podeEnviar = !busy && input.isNotBlank()
+    val statusTexto = if (busy) "Analisando sua carteira…" else "Assistente da carteira"
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SITE_BACKGROUND)
+            .statusBarsPadding()
+            .imePadding(),
+    ) {
+        // Cabeçalho fixo: identidade + status + ações 48dp.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind { linhaInferior(BRANCO_8) }
+                .drawBehind { linhaInferior(SITE_CARD_BORDER) }
                 .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AvatarBot(tamanho = 36.dp, anel = true)
+            AvatarBot(tamanho = 40.dp, anel = true)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Muvo", style = TituloBot, color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Muvo", style = TituloChat, color = SITE_FOREGROUND)
+                    StatusPonto(ativo = busy)
+                }
                 Text(
-                    text = if (busy) "Analisando sua carteira…" else "Carteira · rebalanceamento · avisos",
-                    style = TextoSubtitulo,
-                    color = BRANCO_45,
+                    text = statusTexto,
+                    style = SiteMicro,
+                    color = SITE_MUTED,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .semantics {
+                            liveRegion = LiveRegionMode.Polite
+                            contentDescription = statusTexto
+                        },
                 )
             }
-            BotIconeBotao(Lucide.RotateCcw, "Nova conversa", enabled = !busy) {
-                lines = emptyList()
-                input = ""
-                error = null
-            }
-            BotIconeBotao(Lucide.X, "Fechar assistente", enabled = true, onClick = onClose)
+            BotIconeBotao(Lucide.RotateCcw, "Nova conversa") { limparConversa() }
+            BotIconeBotao(Lucide.X, "Fechar assistente", onClick = onClose)
         }
+
+        // Região viva para TalkBack anunciar respostas e erros.
+        Box(
+            modifier = Modifier
+                .size(0.dp)
+                .semantics {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = anuncio
+                },
+        )
 
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
             item {
                 Assistente {
-                    Text(SAUDACAO, style = TituloSaudacao, color = Color.White)
+                    Text(SAUDACAO, style = TituloSaudacao, color = SITE_FOREGROUND)
+                    Spacer(Modifier.height(4.dp))
                     Resposta(APRESENTACAO)
-                    if (lines.isEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SUGESTOES.take(2).forEach { (label, phrase) ->
-                                    ChipBot(label) { send(phrase) }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SUGESTOES.drop(2).forEach { (label, phrase) ->
-                                    ChipBot(label) { send(phrase) }
-                                }
+                    if (lines.isEmpty() && !busy) {
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            SUGESTOES.forEach { (label, phrase) ->
+                                ChipBot(label, enabled = !busy) { send(phrase) }
                             }
                         }
                     }
                 }
             }
 
-            items(lines) { line ->
+            itemsIndexed(
+                lines,
+                key = { index, line -> "${index}_${line.message.role}_${line.message.content.hashCode()}" },
+            ) { index, line ->
+                val ultima = index == lines.lastIndex && !busy
                 if (line.message.role == "user") {
                     MensagemUsuario(line.message.content)
                 } else {
                     Assistente {
-                        Resposta(line.message.content)
+                        Resposta(
+                            texto = line.message.content,
+                            modifier = if (ultima) {
+                                Modifier.semantics {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = "Resposta do Muvo: ${line.message.content.take(160)}"
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
                         if (line.actions.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 line.actions.forEach { action ->
                                     ChipBot(action.label) {
@@ -231,77 +296,135 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
 
             if (busy) {
                 item {
-                    Assistente { PontosDigitando() }
+                    Assistente {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(SITE_CARD_BG)
+                                .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                        ) {
+                            PontosDigitando()
+                        }
+                    }
                 }
             }
 
             error?.let { message ->
-                item { Text(message, style = TextoSubtitulo, color = Color(0xFFF87171)) }
+                item {
+                    Text(
+                        text = message,
+                        style = SiteSub,
+                        color = SITE_DESTRUCTIVE,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(FormaErro)
+                            .background(SITE_CARD_BG)
+                            .border(1.dp, SITE_CARD_BORDER, FormaErro)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .semantics {
+                                liveRegion = LiveRegionMode.Assertive
+                                contentDescription = message
+                            },
+                    )
+                }
             }
         }
 
-        // Campo de mensagem no rodapé: borda fina, fundo quase transparente e botão branco de envio.
+        // Composer: campo largo + envio circular 48dp, sempre acima do IME/nav.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind { linhaSuperior(BRANCO_8) }
+                .drawBehind { linhaSuperior(SITE_CARD_BORDER) }
+                .background(SITE_BACKGROUND)
                 .navigationBarsPadding()
-                .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 36.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val formaCampo = RoundedCornerShape(12.dp)
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(formaCampo)
-                    .background(BRANCO_4)
-                    .border(1.dp, BRANCO_10, formaCampo)
-                    .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    .heightIn(min = ALVO_MIN)
+                    .clip(FormaCampo)
+                    .background(SITE_CARD_BG)
+                    .border(1.dp, SITE_CARD_BORDER, FormaCampo)
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicTextField(
                     value = input,
                     onValueChange = { input = it.take(2000) },
-                    singleLine = true,
-                    textStyle = TextStyle(fontFamily = DmSans, fontSize = 14.sp, color = Color.White),
-                    cursorBrush = SolidColor(Color.White),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    enabled = !busy,
+                    maxLines = 5,
+                    textStyle = TextStyle(
+                        fontFamily = SiteBody.fontFamily,
+                        fontSize = 14.sp,
+                        color = SITE_FOREGROUND,
+                        lineHeight = 20.sp,
+                    ),
+                    cursorBrush = SolidColor(SITE_FOREGROUND),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
                     keyboardActions = KeyboardActions(onSend = { send(input) }),
                     decorationBox = { campo ->
-                        Box(modifier = Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 40.dp, max = 120.dp)
+                                .padding(vertical = 10.dp)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
                             if (input.isEmpty()) {
                                 Text(
                                     "Pergunte sobre sua carteira",
-                                    style = TextStyle(fontFamily = DmSans, fontSize = 14.sp),
-                                    color = BRANCO_35,
+                                    style = SiteBody.copy(fontWeight = FontWeight.Normal),
+                                    color = SITE_MUTED,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             campo()
                         }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (podeEnviar) Color.White else BRANCO_8)
-                        .clickable(enabled = podeEnviar) { send(input) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Lucide.ArrowUp,
-                        contentDescription = "Enviar",
-                        tint = if (podeEnviar) PRETO_SITE else BRANCO_35,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+            }
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(ALVO_MIN)
+                    .clip(CircleShape)
+                    .background(if (podeEnviar) SITE_FOREGROUND else SITE_CARD_BG)
+                    .border(1.dp, if (podeEnviar) SITE_FOREGROUND else SITE_CARD_BORDER, CircleShape)
+                    .clickable(enabled = podeEnviar) { send(input) }
+                    .semantics { contentDescription = "Enviar" },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.ArrowUp,
+                    contentDescription = null,
+                    tint = if (podeEnviar) SITE_BACKGROUND else SITE_MUTED,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
 }
 
-/** Avatar do Muvo: círculo branco com a imagem do bot; `anel` desenha o anel fino `ring-1 ring-white/15`. */
+@Composable
+private fun StatusPonto(ativo: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(if (ativo) SITE_ORANGE else SITE_GREEN_400),
+    )
+}
+
+/** Avatar do Muvo: círculo com a imagem do bot. */
 @Composable
 private fun AvatarBot(tamanho: Dp, anel: Boolean = false, modifier: Modifier = Modifier) {
     val forma = CircleShape
@@ -309,8 +432,8 @@ private fun AvatarBot(tamanho: Dp, anel: Boolean = false, modifier: Modifier = M
         modifier = modifier
             .size(tamanho)
             .clip(forma)
-            .background(Color.White)
-            .then(if (anel) Modifier.border(1.dp, BRANCO_15, forma) else Modifier),
+            .background(SITE_FOREGROUND)
+            .then(if (anel) Modifier.border(1.dp, SITE_CARD_BORDER, forma) else Modifier),
     ) {
         Image(
             painter = painterResource(R.drawable.muvo_bot),
@@ -321,45 +444,46 @@ private fun AvatarBot(tamanho: Dp, anel: Boolean = false, modifier: Modifier = M
     }
 }
 
-/** Fala do assistente: sem balão, avatar pequeno à esquerda e texto em branco/80, como o site. */
+/** Fala do assistente: avatar à esquerda, conteúdo em coluna. */
 @Composable
 private fun Assistente(conteudo: @Composable () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AvatarBot(tamanho = 24.dp, modifier = Modifier.padding(top = 2.dp))
+        AvatarBot(tamanho = 28.dp, modifier = Modifier.padding(top = 2.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             conteudo()
         }
     }
 }
 
-/** Pergunta do usuário: balão branco com canto inferior direito reto, texto escuro, como o site. */
+/** Pergunta do usuário: balão claro alinhado à direita. */
 @Composable
 private fun MensagemUsuario(texto: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Text(
             text = texto,
             style = TextoUsuario,
-            color = PRETO_SITE,
+            color = SITE_BACKGROUND,
             modifier = Modifier
-                .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 6.dp))
-                .background(Color.White)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .fillMaxWidth(0.82f)
+                .widthIn(max = 420.dp)
+                .clip(FormaBalao)
+                .background(SITE_FOREGROUND)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
 
-/** Texto da IA: parágrafos, listas com "- " ou "1. " e **negrito**, como o Markdown do site. */
+/** Texto da IA: parágrafos, listas e **negrito**. */
 @Composable
-private fun Resposta(texto: String) {
+private fun Resposta(texto: String, modifier: Modifier = Modifier) {
     val numerado = Regex("^(\\d+)[.)]\\s+(.*)$")
     val marcado = Regex("^[-•*]\\s+(.*)$")
     val titulo = Regex("^#+\\s*")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         texto.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { linha ->
             val lista = numerado.find(linha)
             val bullet = marcado.find(linha)
@@ -369,7 +493,7 @@ private fun Resposta(texto: String) {
                 else -> Text(
                     text = formatar(linha.replace(titulo, "")),
                     style = TextoResposta,
-                    color = BRANCO_80,
+                    color = SITE_FOREGROUND.copy(alpha = 0.88f),
                 )
             }
         }
@@ -378,41 +502,53 @@ private fun Resposta(texto: String) {
 
 @Composable
 private fun ItemLista(marcador: String, conteudo: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = marcador,
             style = TextoResposta,
-            color = BRANCO_35,
-            modifier = Modifier.widthIn(min = 16.dp),
+            color = SITE_MUTED,
+            modifier = Modifier.widthIn(min = 18.dp),
         )
-        Text(text = formatar(conteudo), style = TextoResposta, color = BRANCO_80, modifier = Modifier.weight(1f))
+        Text(
+            text = formatar(conteudo),
+            style = TextoResposta,
+            color = SITE_FOREGROUND.copy(alpha = 0.88f),
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
-/** Botão de sugestão ou de ação: pílula com borda `white/15` e fundo `white/[0.06]`. */
+/** Sugestão/ação: pílula com alvo mínimo 48dp. */
 @Composable
-private fun ChipBot(rotulo: String, onClick: () -> Unit) {
+private fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .heightIn(min = 44.dp)
+            .minimumInteractiveComponentSize()
+            .heightIn(min = ALVO_MIN)
             .clip(CircleShape)
-            .background(BRANCO_6)
-            .border(1.dp, BRANCO_15, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .background(SITE_CARD_BG)
+            .border(1.dp, SITE_CARD_BORDER, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(rotulo, style = TextoChip, color = BRANCO_75)
+        Text(
+            rotulo,
+            style = TextoChip,
+            color = if (enabled) SITE_FOREGROUND.copy(alpha = 0.92f) else SITE_MUTED,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** Três pontos que pulsam em sequência, enquanto o assistente responde. */
 @Composable
 private fun PontosDigitando() {
     val transicao = rememberInfiniteTransition(label = "pontos")
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.semantics { contentDescription = "Muvo está digitando" },
     ) {
         listOf(0, 150, 300).forEach { atraso ->
             val opacidade by transicao.animateFloat(
@@ -429,17 +565,18 @@ private fun PontosDigitando() {
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = opacidade)),
+                    .background(SITE_FOREGROUND.copy(alpha = opacidade)),
             )
         }
     }
 }
 
 @Composable
-private fun BotIconeBotao(icone: ImageVector, descricao: String, enabled: Boolean, onClick: () -> Unit) {
+private fun BotIconeBotao(icone: ImageVector, descricao: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(36.dp)
+            .minimumInteractiveComponentSize()
+            .size(ALVO_MIN)
             .clip(CircleShape)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -447,17 +584,16 @@ private fun BotIconeBotao(icone: ImageVector, descricao: String, enabled: Boolea
         Icon(
             icone,
             contentDescription = descricao,
-            tint = if (enabled) BRANCO_60 else BRANCO_35,
-            modifier = Modifier.size(16.dp),
+            tint = if (enabled) SITE_MUTED else SITE_MUTED.copy(alpha = 0.45f),
+            modifier = Modifier.size(18.dp),
         )
     }
 }
 
-/** Negrito com **texto**: o trecho em negrito fica branco e semibold. */
 private fun formatar(texto: String): AnnotatedString = buildAnnotatedString {
     texto.split("**").forEachIndexed { i, parte ->
         if (i % 2 == 1) {
-            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.SemiBold)) { append(parte) }
+            withStyle(SpanStyle(color = SITE_FOREGROUND, fontWeight = FontWeight.SemiBold)) { append(parte) }
         } else {
             append(parte)
         }
