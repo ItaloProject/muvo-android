@@ -51,10 +51,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -819,11 +821,14 @@ private fun ItemRow(
     onDelete: () -> Unit,
 ) {
     // O campo do gasto real só salva quando sai do foco ou ao confirmar no teclado.
-    var text by remember(item.id, item.actual) { mutableStateOf(valorMonetarioEditavel(item.actual)) }
+    val inicial = valorMonetarioEditavel(item.actual)
+    var campo by remember(item.id, item.actual) {
+        mutableStateOf(TextFieldValue(inicial, TextRange(inicial.length)))
+    }
     var hadFocus by remember { mutableStateOf(false) }
     var actionsOpen by remember(item.id) { mutableStateOf(false) }
     val commit = {
-        val value = parseMoeda(text) ?: 0.0
+        val value = parseMoeda(campo.text) ?: 0.0
         if (value != item.actual) onSaveActual(value)
     }
     val typeColor = if (item.type == "fixo") COLOR_FIXO else COLOR_VARIAVEL
@@ -865,12 +870,15 @@ private fun ItemRow(
         ) {
             Text("GASTO REAL", style = SiteLabel.copy(fontSize = 9.sp, lineHeight = 11.sp, letterSpacing = 1.sp), color = SITE_MUTED)
             BasicTextField(
-                value = text,
-                onValueChange = { text = mascaraMoeda(it) },
+                value = campo,
+                onValueChange = { digitado ->
+                    val mascarado = mascaraMoeda(digitado.text)
+                    campo = TextFieldValue(mascarado, TextRange(mascarado.length))
+                },
                 singleLine = true,
                 textStyle = SiteBodyStrong.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { commit() }),
                 decorationBox = { inner ->
                     Row(
@@ -885,12 +893,15 @@ private fun ItemRow(
                         Text("R$", style = SiteMicro, color = SITE_MUTED)
                         Spacer(Modifier.width(4.dp))
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                            if (text.isBlank()) Text("0,00", style = SiteBodyStrong, color = SITE_MUTED)
+                            if (campo.text.isBlank()) Text("0,00", style = SiteBodyStrong, color = SITE_MUTED)
                             inner()
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().onFocusChanged { state ->
+                    if (state.isFocused && campo.text.isNotEmpty()) {
+                        campo = campo.copy(selection = TextRange(campo.text.length))
+                    }
                     if (hadFocus && !state.isFocused) commit()
                     hadFocus = state.isFocused
                 },

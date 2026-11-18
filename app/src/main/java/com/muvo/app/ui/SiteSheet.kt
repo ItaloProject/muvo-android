@@ -33,18 +33,24 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muvo.app.ui.icons.Lucide
@@ -138,18 +144,39 @@ fun SiteCampo(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     val sheetScrollState = LocalSiteSheetScrollState.current
+    val mascaraAtiva = prefixo == "R$"
+    var campo by remember {
+        mutableStateOf(TextFieldValue(valor, TextRange(valor.length)))
+    }
+    LaunchedEffect(valor) {
+        if (valor != campo.text) {
+            campo = TextFieldValue(valor, TextRange(valor.length))
+        }
+    }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SiteRotuloCampo(rotulo)
         BasicTextField(
-            value = valor,
+            value = campo,
             onValueChange = { digitado ->
-                onValor(if (prefixo == "R$") mascaraMoeda(digitado) else digitado)
+                if (mascaraAtiva) {
+                    val mascarado = mascaraMoeda(digitado.text)
+                    campo = TextFieldValue(mascarado, TextRange(mascarado.length))
+                    onValor(mascarado)
+                } else {
+                    campo = digitado
+                    onValor(digitado.text)
+                }
             },
             singleLine = true,
             textStyle = (if (grande) SiteNumberLg else SiteBodyStrong).copy(color = SITE_FOREGROUND),
             cursorBrush = SolidColor(SITE_FOREGROUND),
             keyboardOptions = KeyboardOptions(
-                keyboardType = if (tecladoNumerico) KeyboardType.Decimal else KeyboardType.Text,
+                // Máscara de centavos só precisa de dígitos; vírgula do Decimal desloca o cursor.
+                keyboardType = when {
+                    mascaraAtiva -> KeyboardType.Number
+                    tecladoNumerico -> KeyboardType.Decimal
+                    else -> KeyboardType.Text
+                },
                 imeAction = ImeAction.Done,
             ),
             decorationBox = { inner ->
@@ -179,6 +206,9 @@ fun SiteCampo(
                 .bringIntoViewRequester(bringIntoViewRequester)
                 .onFocusChanged { state ->
                     if (state.isFocused) {
+                        if (mascaraAtiva && campo.text.isNotEmpty()) {
+                            campo = campo.copy(selection = TextRange(campo.text.length))
+                        }
                         scope.launch {
                             // O Gboard termina de redimensionar a janela depois da animação.
                             // Só então a folha conhece a área realmente visível e rola o campo certo.

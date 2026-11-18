@@ -33,12 +33,14 @@ fun valorMonetarioEditavel(value: Double): String =
 
 /**
  * Máscara monetária durante a digitação. Cada algarismo novo entra como centavo:
- * "1" → "0,01", "123456" → "1.234,56".
+ * "1" → "0,01", "30000" → "300,00", "123456" → "1.234,56".
+ * Zero fica campo vazio para o cursor não travar no meio dos zeros.
  */
 fun mascaraMoeda(text: String): String {
     val digitos = text.filter(Char::isDigit).takeLast(15)
     if (digitos.isEmpty()) return ""
     val centavos = digitos.toLongOrNull() ?: return ""
+    if (centavos == 0L) return ""
     return VALOR_EDITAVEL.format(centavos / 100.0)
 }
 
