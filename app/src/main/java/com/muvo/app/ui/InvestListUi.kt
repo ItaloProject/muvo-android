@@ -103,7 +103,7 @@ fun ResumoTituloAplicacao(
         Text(nome, style = SiteBodyStrong, maxLines = 2)
         Text(taxa, style = SiteNumberLg, color = if (destaqueVerde) SITE_GREEN_400 else SITE_FOREGROUND, maxLines = 2)
         if (detalhe != null) {
-            Text(detalhe, style = SiteMicro, color = SITE_MUTED, maxLines = 3)
+            Text(detalhe, style = SiteMicro, color = SITE_MUTED, maxLines = 4)
         }
     }
 }

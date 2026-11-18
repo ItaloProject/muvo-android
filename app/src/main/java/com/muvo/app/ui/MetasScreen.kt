@@ -357,10 +357,23 @@ private fun MetaHero(
                 detalhe = "O patrimônio já sustenta a renda desejada.",
             )
         } else {
+            val capitalFalta = (goal.capitalNecessario - patrimonioAtual).coerceAtLeast(0.0)
+            val progressoDetalhe = textoFirme(
+                buildString {
+                    append("Você tem ${moeda(patrimonioAtual)} de ${moeda(goal.capitalNecessario)}. ")
+                    if (capitalFalta > 0.005) {
+                        append(
+                            "Faltam ${moeda(capitalFalta)} (valores de hoje) para o capital gerar ${moeda(goal.metaRendaMensal)}/mês.",
+                        )
+                    } else {
+                        append("Patrimônio próximo do capital necessário para a renda-meta.")
+                    }
+                },
+            )
             ResumoTituloAplicacao(
                 nome = "Progresso do capital",
                 taxa = "$pct% já",
-                detalhe = "Falta acumular para gerar a renda desejada.",
+                detalhe = progressoDetalhe,
             )
             Box(modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(SITE_TRACK)) {
                 Box(
