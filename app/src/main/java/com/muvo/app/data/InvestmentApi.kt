@@ -94,6 +94,14 @@ fun MuvoApi.marketCdi(): Double = runCatching {
     JSONObject(request("GET", "/api/market-rates")).optDouble("cdiAnual", FALLBACK_CDI)
 }.getOrDefault(FALLBACK_CDI)
 
+/** Cotação do dólar em reais e variação do dia (R$); null se estiver indisponível. */
+data class DollarQuote(val bid: Double, val change: Double)
+
+fun MuvoApi.marketDollar(): DollarQuote? = runCatching {
+    val o = JSONObject(request("GET", "/api/dollar"))
+    if (o.isNull("bid")) null else DollarQuote(o.getDouble("bid"), o.optDouble("change", 0.0))
+}.getOrNull()
+
 /** Cotações de mercado dos tickers pedidos (atraso de cerca de 15 minutos na B3). */
 fun MuvoApi.marketPrices(tickers: List<String>): Map<String, MarketPrice> {
     if (tickers.isEmpty()) return emptyMap()

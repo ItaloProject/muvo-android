@@ -1,7 +1,22 @@
 package com.muvo.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.muvo.app.R
+import com.muvo.app.data.DollarQuote
+import com.muvo.app.data.marketDollar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +51,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.muvo.app.data.Installment
@@ -163,11 +181,15 @@ fun HomeScreen(api: MuvoApi, name: String) {
             .padding(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Dashboard", style = SiteHeading)
-            Text("Visão geral das suas finanças", style = SiteBody, color = SITE_MUTED)
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Dashboard", style = SiteHeading)
+                Text("Visão geral das suas finanças", style = SiteBody, color = SITE_MUTED)
+            }
+            DicaButton()
         }
 
+        DollarCard(api)
         KpiStack(d)
         RendaPassivaCard(d.patrimonio)
         Distribuicao(d)
@@ -178,11 +200,85 @@ fun HomeScreen(api: MuvoApi, name: String) {
 }
 
 
+/** Botão "Dica" no canto do cabeçalho: abre a dica financeira do dia. */
+@Composable
+private fun DicaButton() {
+    var aberta by remember { mutableStateOf(false) }
+    val borda = RoundedCornerShape(8.dp)
+    Row(
+        modifier = Modifier
+            .clip(borda)
+            .border(1.dp, SITE_CARD_BORDER, borda)
+            .clickable { aberta = true }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(Lucide.Lightbulb, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(16.dp))
+        Text("Dica", style = SiteBody, fontWeight = FontWeight.Medium)
+    }
+    if (aberta) {
+        val dica = remember { tipOfTheDay() }
+        AlertDialog(
+            onDismissRequest = { aberta = false },
+            icon = { Icon(Lucide.Lightbulb, contentDescription = null, tint = Color(0xFFF59E0B)) },
+            title = { Text("Dica do dia") },
+            text = { Text(dica) },
+            confirmButton = { TextButton(onClick = { aberta = false }) { Text("Entendi") } },
+        )
+    }
+}
+
+/** Dólar em reais com seta de alta/baixa do dia; o rato fica na borda superior direita. */
+@Composable
+private fun DollarCard(api: MuvoApi) {
+    val cotacao by produceState<DollarQuote?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) { api.marketDollar() }
+    }
+    val c = cotacao
+    Box(modifier = Modifier.fillMaxWidth()) {
+        SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
+            Row(modifier = Modifier.padding(end = 40.dp)) { CardLabel("Dólar hoje", Lucide.DollarSign) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (c == null) "—" else moeda(c.bid),
+                    style = SiteValue,
+                    color = if (c == null) SITE_MUTED.copy(alpha = 0.3f) else MaterialTheme.colorScheme.onSurface,
+                )
+                if (c != null && c.change != 0.0) {
+                    Icon(
+                        if (c.change > 0) Lucide.ArrowUp else Lucide.ArrowDown,
+                        contentDescription = if (c.change > 0) "Subiu no dia" else "Caiu no dia",
+                        tint = if (c.change > 0) SITE_EMERALD_500 else SITE_DESTRUCTIVE,
+                        modifier = Modifier.padding(start = 8.dp).size(24.dp),
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 8.dp, y = (-16).dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.muvo_bot),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
 /** Cabeçalho do cartão do site: título à esquerda e ícone de 16dp à direita. */
 @Composable
 private fun CardLabel(titulo: String, icone: ImageVector, cor: Color = SITE_MUTED) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(titulo, style = SiteTitle, color = SITE_MUTED, modifier = Modifier.weight(1f))
+        AutoFitText(titulo, SiteTitle, Modifier.weight(1f), SITE_MUTED)
         Icon(icone, contentDescription = null, tint = cor, modifier = Modifier.size(16.dp))
     }
 }
@@ -281,23 +377,49 @@ private fun corDaFonte(label: String, detalhe: String): Color = when (label) {
     }
 }
 
+/** Texto de uma linha só: reduz a fonte até caber na largura disponível, sem quebrar. */
+@Composable
+private fun AutoFitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    minSizeSp: Float = 10f,
+) {
+    var size by remember(text, style) { mutableStateOf(style.fontSize.value) }
+    var pronto by remember(text, style) { mutableStateOf(false) }
+    Text(
+        text,
+        style = style.copy(fontSize = size.sp, lineHeight = TextUnit.Unspecified),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = { r ->
+            if (r.hasVisualOverflow && size > minSizeSp) size = (size - 0.5f).coerceAtLeast(minSizeSp) else pronto = true
+        },
+        modifier = modifier.drawWithContent { if (pronto) drawContent() },
+    )
+}
+
 @Composable
 private fun RendaPassivaCard(patrimonio: PatrimonyView?) {
     val fontes = patrimonio?.passive?.sources ?: emptyList()
     val total = patrimonio?.passive?.total ?: 0.0
 
     SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Lucide.Wallet, contentDescription = null, tint = SITE_EMERALD_500, modifier = Modifier.size(20.dp))
-                    Text("Renda passiva mensal", style = SiteCardTitle)
-                }
-                Text("Estimativa atual das suas fontes de renda", style = SiteTitle, color = SITE_MUTED)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Lucide.Wallet, contentDescription = null, tint = SITE_EMERALD_500, modifier = Modifier.size(20.dp))
+                AutoFitText("Renda passiva mensal", SiteCardTitle, Modifier.weight(1f))
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(moeda(total), style = SiteValue, color = SITE_EMERALD_500)
-                Text("por mês", style = SiteSub, color = SITE_MUTED)
+            AutoFitText("Estimativa atual das suas fontes de renda", SiteTitle, Modifier.fillMaxWidth(), SITE_MUTED)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(moeda(total), style = SiteValue, color = SITE_EMERALD_500, maxLines = 1, softWrap = false)
+                Text("por mês", style = SiteSub, color = SITE_MUTED, modifier = Modifier.padding(bottom = 5.dp))
             }
         }
 
@@ -516,22 +638,21 @@ private fun ParcelamentosAtivos(parcelas: List<Installment>) {
     val proximaTotal = ativas.sumOf { it.totalAmount / it.installments }
 
     SiteCard(modifier = Modifier.fillMaxWidth(), padding = 24.dp) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
-                    Text("Parcelamentos ativos", style = SiteCardTitle)
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+                AutoFitText("Parcelamentos ativos", SiteCardTitle, Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Ver todos", style = SiteSub, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+                    Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.size(14.dp))
                 }
-                Text(
-                    "${ativas.size} ${if (ativas.size == 1) "plano" else "planos"} · próxima parcela total: ${moeda(proximaTotal)}",
-                    style = SiteTitle,
-                    color = SITE_MUTED,
-                )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Ver todos", style = SiteSub, color = MaterialTheme.colorScheme.onSurface)
-                Icon(Lucide.ChevronRight, contentDescription = null, modifier = Modifier.size(14.dp))
-            }
+            AutoFitText(
+                "${ativas.size} ${if (ativas.size == 1) "plano" else "planos"} · próxima parcela total: ${moeda(proximaTotal)}",
+                SiteTitle,
+                Modifier.fillMaxWidth(),
+                SITE_MUTED,
+            )
         }
         Column(modifier = Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ativas.take(4).forEach { p ->
