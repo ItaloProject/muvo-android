@@ -141,7 +141,7 @@ fun AppShell(
                     Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
                         when (t) {
                             Tab.Inicio -> HomeScreen(api, name)
-                            Tab.Plano -> PlanoScreen(api)
+                            Tab.Plano -> PlanoScreen(api, ativa = t == tab)
                             Tab.Investir -> InvestirScreen(
                                 api,
                                 onPerguntarBot = if (botEnabled) {

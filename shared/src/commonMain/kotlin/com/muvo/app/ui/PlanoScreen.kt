@@ -82,10 +82,13 @@ import com.muvo.app.data.setPlanItemPaid
 import com.muvo.app.data.updatePlanGroup
 import com.muvo.app.data.updatePlanItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.muvo.app.tempo.YearMonth
+import com.muvo.app.tempo.agoraMs
 import com.muvo.app.plataforma.Armazenamento
 
 private val COLOR_FIXO = Color(0xFF3B82F6)
@@ -106,7 +109,7 @@ private sealed class PlanDialog {
 
 /** Aba Plano: mesma lógica da página do site (renda, grupos, itens, feito e pago). */
 @Composable
-fun PlanoScreen(api: MuvoApi) {
+fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
     val scope = rememberCoroutineScope()
     val prefs = remember { Armazenamento("plano") }
     // O mês escolhido fica salvo: ao reabrir o app a tela volta para ele (como o ?mes= da versão web).
@@ -123,10 +126,15 @@ fun PlanoScreen(api: MuvoApi) {
     var error by remember { mutableStateOf<String?>(null) }
     var collapsed by remember { mutableStateOf<Set<String>>(emptySet()) }
     var dialog by remember { mutableStateOf<PlanDialog?>(null) }
+    // Uma recarga por vez: toques rápidos (pago/gasto) não empilham GETs concorrentes.
+    var reloadJob by remember { mutableStateOf<Job?>(null) }
+    // Depois de gravar localmente, ignora bumps de versaoDados por um instante (evita reload em cascata).
+    var ignorarVersaoAte by remember { mutableStateOf(0L) }
 
     // limparErro = false quando a recarga vem de uma ação com erro: senão a mensagem da ação some na hora.
     fun reload(target: String, limparErro: Boolean = true) {
-        scope.launch {
+        reloadJob?.cancel()
+        reloadJob = scope.launch {
             try {
                 val data = withContext(DispatcherIO) {
                     val g = async { api.planGroups() }
@@ -152,16 +160,18 @@ fun PlanoScreen(api: MuvoApi) {
             try {
                 withContext(DispatcherIO) { action() }
                 error = null
+                ignorarVersaoAte = agoraMs() + 2_000
             } catch (e: Exception) {
                 error = e.message ?: "Erro ao salvar. Tente novamente."
             }
+            // create/update precisam do id/estado do servidor.
             reload(month, limparErro = false)
         }
     }
 
     /**
-     * Ação rápida (marcar pago, feito ou valor gasto): a mudança aparece na hora, a gravação segue no fundo
-     * e a lista é sincronizada em silêncio. Se a gravação falhar, mostra o erro e volta ao que está no servidor.
+     * Ação rápida (marcar pago, feito ou valor gasto): a UI atualiza na hora e a gravação segue no fundo.
+     * Sucesso não recarrega a tela inteira (isso travava o Plano no celular); falha volta ao servidor.
      */
     fun optimistic(atualiza: () -> Unit, grava: () -> Unit) {
         atualiza()
@@ -169,10 +179,11 @@ fun PlanoScreen(api: MuvoApi) {
             try {
                 withContext(DispatcherIO) { grava() }
                 error = null
+                ignorarVersaoAte = agoraMs() + 2_000
             } catch (e: Exception) {
                 error = e.message ?: "Erro ao salvar. Tente novamente."
+                reload(month, limparErro = false)
             }
-            reload(month, limparErro = false)
         }
     }
 
@@ -181,10 +192,14 @@ fun PlanoScreen(api: MuvoApi) {
         reload(month)
     }
 
-    // A rede trouxe dados diferentes dos que a tela mostrou do disco: recarrega em silêncio.
+    // Cache em disco diverge da rede: recarrega com debounce, só com a aba visível.
     val versaoDados = api.versaoDados
-    LaunchedEffect(versaoDados) {
-        if (versaoDados > 0 && !loading) reload(month, limparErro = false)
+    LaunchedEffect(versaoDados, ativa) {
+        if (!ativa || versaoDados <= 0 || loading) return@LaunchedEffect
+        if (agoraMs() < ignorarVersaoAte) return@LaunchedEffect
+        delay(400)
+        if (agoraMs() < ignorarVersaoAte) return@LaunchedEffect
+        reload(month, limparErro = false)
     }
 
     val renda = incomes.sumOf { it.amount }
