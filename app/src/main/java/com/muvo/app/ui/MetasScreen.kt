@@ -204,18 +204,23 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Metas", style = SiteHeading)
-                    Text("Renda desejada, prazo e o que fazer agora.", style = SiteBody, color = SITE_MUTED)
+                    Text("Metas", style = SiteHeading, modifier = Modifier.weight(1f))
+                    BotaoPdf { abrirRelatorio() }
                 }
-                BotaoPdf { abrirRelatorio() }
+                Text(
+                    textoFirme("Renda desejada, prazo e o que fazer agora."),
+                    style = SiteBody,
+                    color = SITE_MUTED,
+                    maxLines = 1,
+                )
             }
         }
 

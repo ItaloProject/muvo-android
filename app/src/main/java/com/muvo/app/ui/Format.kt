@@ -23,13 +23,21 @@ fun moedaFirme(value: Double): String = moeda(value).replace("R$ ", "R$$NBSP")
 
 /**
  * Ajusta quebras frágeis em textos de UI: R$, /mês, a.a. e unidades curtas
- * ficam unidos ao número para não abrir um buraco visual na linha.
+ * ficam unidos ao número. Também cola a última palavra para não cair sozinha na linha de baixo.
  */
-fun textoFirme(texto: String): String = texto
-    .replace("R$ ", "R$$NBSP")
-    .replace("/mês", "${NBSP}/mês")
-    .replace(" a.a.", "${NBSP}a.a.")
-    .replace(" / mês", "${NBSP}/${NBSP}mês")
+fun textoFirme(texto: String): String {
+    var t = texto
+        .replace("R$ ", "R$$NBSP")
+        .replace("/mês", "${NBSP}/mês")
+        .replace(" a.a.", "${NBSP}a.a.")
+        .replace(" / mês", "${NBSP}/${NBSP}mês")
+    // Última palavra curta (ex.: "agora.") não quebra sozinha.
+    val ultimoEspaco = t.lastIndexOf(' ')
+    if (ultimoEspaco in 1 until t.lastIndex) {
+        t = t.substring(0, ultimoEspaco) + NBSP + t.substring(ultimoEspaco + 1)
+    }
+    return t
+}
 
 /** Lê um valor digitado em português: "1.234,56", "1234,5" ou "1234.5". Null se não for número. */
 fun parseMoeda(text: String): Double? {
