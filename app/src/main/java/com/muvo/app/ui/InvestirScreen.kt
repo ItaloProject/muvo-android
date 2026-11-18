@@ -228,21 +228,26 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             userScrollEnabled = secao != null,
         ) {
             // No menu principal o cabeçalho sai; nas subseções ele fica, com o botão de fechar.
+            // Na raiz da Carteira o título vive no topo da página — aqui só o fechar.
             if (secao != null) item {
+                val carteiraRaiz = secao == "investimentos" && tab == 0 && caixinha == null
                 Row(
                     modifier = Modifier.fillMaxWidth().onSizeChanged { alturaCabecalhoPx = it.height },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
-                    Spacer(Modifier.width(8.dp))
-                    Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                    if (!carteiraRaiz) {
+                        Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
+                        Spacer(Modifier.width(8.dp))
+                        Text("MUVO · LIVE", style = SiteLabel, color = SITE_MUTED, modifier = Modifier.weight(1f))
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
                     if (caixinha == null && secao != null) {
-                        // Como no site: o X fecha a Live e volta ao menu.
                         Box(
                             modifier = Modifier.size(44.dp).clickable { secao = null; tab = 0 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Lucide.X, contentDescription = "Fechar MUVO Live", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
+                            Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -436,28 +441,17 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                     }
                 }
             } else {
-            // Resumo da Carteira só na aba Carteira: Ações, FIIs, ETFs, BDRs, contas e movimentações abrem como página própria.
-            if (tab == 0) {
-                item {
-                    val ativos = netQuantity(trades).filterValues { it > 0.0001 }.size
-                    LiveResumo(calcularCaixinhas(view, accounts, investments, ativos)) { dialog = "caixa" }
-                }
-
-                item {
-                    val ativosVisao = netQuantity(trades).filterValues { it > 0.0001 }.size
-                    LiveVisaoGeral(
-                        caixinhas = calcularCaixinhas(view, accounts, investments, ativosVisao),
-                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
-                    )
-                }
-
-                item { LiveVencimentos(accounts, investments) }
-            }
-
-            // Raiz da Carteira igual ao site: Investir, caixinhas (acima) e movimentações.
+            // Raiz da Carteira: topo unificado → CTA → caixinhas → vencimentos → movimentações.
             if (tab == 0) {
                 val ativosRaiz = netQuantity(trades).filterValues { it > 0.0001 }.size
                 val cxRaiz = calcularCaixinhas(view, accounts, investments, ativosRaiz)
+                item {
+                    LiveCarteiraTopo(
+                        caixinhas = cxRaiz,
+                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
+                        onAjustar = { dialog = "caixa" },
+                    )
+                }
                 item {
                     Button(onClick = { dialog = "hub" }, modifier = Modifier.fillMaxWidth()) {
                         Text("Investir", modifier = Modifier.weight(1f))
@@ -476,12 +470,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         subCaixinha = null
                     }
                 }
-                item {
-                    LiveAtalhos(
-                        onPlanejamento = { dialog = "planejamento" },
-                        onParcelamentos = { dialog = "parcelamentos" },
-                    )
-                }
+                item { LiveVencimentos(accounts, investments) }
                 item { LinhaMovimentacoes(total = investments.size + trades.size) { tab = 3 } }
             } else {
                 if (tab == 3) {
