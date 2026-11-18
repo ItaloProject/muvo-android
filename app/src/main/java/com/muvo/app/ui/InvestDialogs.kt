@@ -33,9 +33,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.muvo.app.data.BDR_CATALOG
+import com.muvo.app.data.CatalogEntry
+import com.muvo.app.data.ETF_CATALOG
+import com.muvo.app.data.FII_CATALOG
 import com.muvo.app.data.InvestmentAccount
 import com.muvo.app.data.RENDA_FIXA_CDB_LCI_LCA
 import com.muvo.app.data.RENDA_FIXA_REFERENCIA
+import com.muvo.app.data.STOCK_CATALOG
+import com.muvo.app.data.detectAssetType
 import com.muvo.app.data.taxaTitulo
 import com.muvo.app.ui.icons.Lucide
 import java.time.LocalDate
@@ -70,37 +76,61 @@ fun InvestmentDialog(
     val value = parseMoeda(amount)
     val dataIso = dataIsoDeBr(date)
     val valid = accountId.isNotBlank() && value != null && value > 0 && dataIso != null
+    val conta = accounts.firstOrNull { it.id == accountId }
+    val tituloFolha = when (type) {
+        "retirada" -> "Registrar resgate"
+        "rendimento" -> "Registrar rendimento"
+        else -> "Registrar aplicação"
+    }
 
-    SiteSheet(
-        titulo = "Lançar na conta",
-        descricao = "Registre uma aplicação, resgate ou rendimento.",
+    PaginaInvestir(
+        titulo = tituloFolha,
+        descricao = "Registre o movimento que você já fez na conta.",
         onDismiss = onDismiss,
     ) {
-        SiteRotuloCampo("Conta")
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            accounts.forEach { a ->
-                FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
+        if (conta != null) {
+            ResumoTituloAplicacao(
+                nome = conta.name,
+                taxa = when (type) {
+                    "retirada" -> "Resgate"
+                    "rendimento" -> "Rendimento"
+                    else -> "Aplicação"
+                },
+                detalhe = conta.institution.takeIf { it.isNotBlank() } ?: "Conta de investimento",
+                destaqueVerde = false,
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (contaInicial == null && accounts.size > 1) {
+                SiteRotuloCampo("Conta")
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    accounts.forEach { a ->
+                        FilterChip(selected = accountId == a.id, onClick = { accountId = a.id }, label = { Text(a.name, maxLines = 1) })
+                    }
+                }
             }
+            SiteRotuloCampo("Tipo")
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
+                FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
+                FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
+            }
+            SiteCampo(
+                rotulo = "Valor",
+                valor = amount,
+                onValor = { amount = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
+            SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
         }
-        SiteRotuloCampo("Tipo")
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = type == "deposito", onClick = { type = "deposito" }, label = { Text("Aplicar") })
-            FilterChip(selected = type == "retirada", onClick = { type = "retirada" }, label = { Text("Resgatar") })
-            FilterChip(selected = type == "rendimento", onClick = { type = "rendimento" }, label = { Text("Rendimento") })
-        }
-        SiteCampo(
-            rotulo = "Valor",
-            valor = amount,
-            onValor = { amount = it },
-            prefixo = "R$",
-            placeholder = "0,00",
-            tecladoNumerico = true,
-            grande = true,
-        )
-        SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
-        SiteCampo(rotulo = "Descrição (opcional)", valor = description, onValor = { description = it.take(80) })
+
         RodapeFolha(
-            textoSalvar = "Salvar",
+            textoSalvar = tituloFolha,
             habilitado = valid,
             onSalvar = { onSave(accountId, type, value ?: 0.0, description.trim(), dataIso ?: LocalDate.now().toString()) },
             onCancelar = onDismiss,
@@ -108,7 +138,7 @@ fun InvestmentDialog(
     }
 }
 
-/** Compra ou venda de ação ou FII. */
+/** Compra ou venda de ação, FII, ETF ou BDR. */
 @Composable
 fun TradeDialog(
     tickerInicial: String = "",
@@ -134,53 +164,75 @@ fun TradeDialog(
     val preco = parseMoeda(price)
     val dataIso = dataIsoDeBr(date)
     val valid = TICKER.matches(ticker) && qty != null && qty > 0 && preco != null && preco > 0 && dataIso != null
+    val entrada = remember(tickerInicial) { nomeDoTicker(tickerInicial) }
+    val nomeAtivo = entrada?.name ?: ticker.ifBlank { "Ativo da bolsa" }
+    val tipoAtivo = entrada?.let { detectAssetType(it.ticker) } ?: if (ticker.isNotBlank()) detectAssetType(ticker) else null
 
-    SiteSheet(
-        titulo = "Compra ou venda",
+    PaginaInvestir(
+        titulo = if (type == "venda") "Registrar venda" else "Registrar compra",
         descricao = "Lance a operação que você já fez na corretora.",
         onDismiss = onDismiss,
     ) {
-        SiteRotuloCampo("Operação")
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
-            FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
+        if (tickerInicial.isNotBlank()) {
+            ResumoTituloAplicacao(
+                nome = tickerInicial,
+                taxa = precoAtual?.let { moeda(it) } ?: "Sem cotação",
+                detalhe = listOfNotNull(nomeAtivo.takeIf { it != tickerInicial }, tipoAtivo, entrada?.group?.takeIf { it.isNotBlank() })
+                    .distinct()
+                    .joinToString(" · ")
+                    .ifBlank { null },
+                destaqueVerde = precoAtual != null,
+            )
         }
-        SiteCampo(
-            rotulo = "Código",
-            valor = ticker,
-            onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
-            placeholder = "Ex.: PETR4, HGLG11",
-        )
-        SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true, placeholder = "0")
-        SiteCampo(
-            rotulo = if (precoAtual != null) "Valor total" else "Preço por cota",
-            valor = price,
-            onValor = { price = it },
-            prefixo = "R$",
-            placeholder = "0,00",
-            tecladoNumerico = true,
-            grande = true,
-        )
-        SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
-        if (qty != null && qty > 0 && preco != null) {
-            val forma = RoundedCornerShape(12.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SITE_CARD_BG, forma)
-                    .border(1.dp, SITE_CARD_BORDER, forma)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(if (precoAtual != null) "Cota" else "Total", style = SiteMicro, color = SITE_MUTED)
-                Text(
-                    if (precoAtual != null) moeda(preco / qty) else moeda(qty * preco),
-                    style = SiteNumberMd,
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            SiteRotuloCampo("Operação")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = type == "compra", onClick = { type = "compra" }, label = { Text("Compra") })
+                FilterChip(selected = type == "venda", onClick = { type = "venda" }, label = { Text("Venda") })
+            }
+            if (tickerInicial.isBlank()) {
+                SiteCampo(
+                    rotulo = "Código",
+                    valor = ticker,
+                    onValor = { ticker = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
+                    placeholder = "Ex.: PETR4, HGLG11",
                 )
             }
+            SiteCampo(rotulo = "Quantidade", valor = quantity, onValor = { quantity = it }, tecladoNumerico = true, placeholder = "0")
+            SiteCampo(
+                rotulo = if (precoAtual != null) "Valor total" else "Preço por cota",
+                valor = price,
+                onValor = { price = it },
+                prefixo = "R$",
+                placeholder = "0,00",
+                tecladoNumerico = true,
+                grande = true,
+            )
+            SiteCampo(rotulo = "Data", valor = date, onValor = { date = it.take(10) }, placeholder = "dd/mm/aaaa")
+            if (qty != null && qty > 0 && preco != null) {
+                val forma = RoundedCornerShape(16.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(SITE_CARD_BG, forma)
+                        .border(1.dp, SITE_CARD_BORDER, forma)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (precoAtual != null) "Cota unitária" else "Total da operação", style = SiteMicro, color = SITE_MUTED)
+                    Text(
+                        if (precoAtual != null) moeda(preco / qty) else moeda(qty * preco),
+                        style = SiteNumberMd,
+                        color = SITE_GREEN_400,
+                    )
+                }
+            }
         }
+
         RodapeFolha(
-            textoSalvar = "Salvar",
+            textoSalvar = if (type == "venda") "Registrar venda" else "Registrar compra",
             habilitado = valid,
             onSalvar = {
                 val q = qty ?: 0.0
@@ -190,6 +242,15 @@ fun TradeDialog(
             onCancelar = onDismiss,
         )
     }
+}
+
+private fun nomeDoTicker(ticker: String): CatalogEntry? {
+    if (ticker.isBlank()) return null
+    val upper = ticker.uppercase()
+    return STOCK_CATALOG.firstOrNull { it.ticker == upper }
+        ?: FII_CATALOG.firstOrNull { it.ticker == upper }
+        ?: ETF_CATALOG.firstOrNull { it.ticker == upper }
+        ?: BDR_CATALOG.firstOrNull { it.ticker == upper }
 }
 
 /** Hub do botão Investir: saldo, produtos e registro na carteira. */
@@ -247,13 +308,13 @@ fun HubInvestir(
         }
 
         SecaoDestinos("RENDA VARIÁVEL") {
-            DestinoInvestir("Ações brasileiras", "Catálogo da B3", Lucide.TrendingUp, onCatalogo)
+            DestinoInvestir("Ações brasileiras", "Catálogo da B3", Lucide.TrendingUp) { onCatalogoTipo("acao") }
             DestinoDivisor()
             DestinoInvestir("Ações globais (BDRs)", "Empresas no exterior via B3", Lucide.Globe) { onCatalogoTipo("bdr") }
             DestinoDivisor()
             DestinoInvestir("Fundos de índice (ETFs)", "Acompanham um índice", Lucide.LineChart) { onCatalogoTipo("etf") }
             DestinoDivisor()
-            DestinoInvestir("Fundos imobiliários", "Renda com FIIs", Lucide.Building2, onCatalogo)
+            DestinoInvestir("Fundos imobiliários", "Renda com FIIs", Lucide.Building2) { onCatalogoTipo("fii") }
             DestinoDivisor()
             DestinoEmBreve("Subscrições", "Novas ações de empresas listadas")
         }

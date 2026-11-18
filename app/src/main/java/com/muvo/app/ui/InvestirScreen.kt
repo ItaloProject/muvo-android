@@ -8,7 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import com.muvo.app.data.criarCaixinha
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.muvo.app.data.CatalogEntry
 import com.muvo.app.data.FII_CATALOG
 import com.muvo.app.data.FII_GROUPS
@@ -574,24 +572,35 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                             "etf" -> if (shown.size == 1) "ETF" else "ETFs"
                             else -> if (shown.size == 1) "fundo" else "fundos"
                         }
-                        Text(
-                            if (shown.isEmpty()) "Nenhum resultado na lista." else "${shown.size} $palavra",
-                            style = SiteMicro,
-                            color = SITE_MUTED,
-                        )
-                    }
-                    items(shown, key = { it.ticker }) { entry ->
-                        val price = prices[entry.ticker]?.price ?: catalogPrices[entry.ticker]
-                        CatalogRow(
-                            entry = entry,
-                            price = price,
-                            onComprar = {
-                                tradeTicker = entry.ticker
-                                tradePrice = price
-                                dialog = "trade"
-                            },
-                            onInfo = { fichaTicker = entry.ticker },
-                        )
+                        val iconeKind = when (kind) {
+                            "fii" -> Lucide.Building2
+                            "etf" -> Lucide.LineChart
+                            "bdr" -> Lucide.Globe
+                            else -> Lucide.TrendingUp
+                        }
+                        if (shown.isEmpty()) {
+                            Text("Nenhum resultado na lista.", style = SiteMicro, color = SITE_MUTED)
+                        } else {
+                            GrupoListaInvestir("${shown.size} $palavra".uppercase()) {
+                                shown.forEachIndexed { index, entry ->
+                                    val price = prices[entry.ticker]?.price ?: catalogPrices[entry.ticker]
+                                    LinhaAtivoCatalogo(
+                                        ticker = entry.ticker,
+                                        nome = entry.name,
+                                        preco = price?.let { moeda(it) },
+                                        detalhe = entry.group.takeIf { it.isNotBlank() },
+                                        icone = iconeKind,
+                                        onClick = {
+                                            tradeTicker = entry.ticker
+                                            tradePrice = price
+                                            dialog = "trade"
+                                        },
+                                        onInfo = { fichaTicker = entry.ticker },
+                                    )
+                                    if (index < shown.lastIndex) DivisorListaInvestir()
+                                }
+                            }
+                        }
                     }
                     item {
                         BotaoCodigoManual(fii = kind == "fii") {
@@ -848,31 +857,33 @@ private data class LancamentoLinha(
 /** Botão "Não achou? Digitar o código" do catálogo, com o texto do site (`copy.manual` e `copy.manualHint`). */
 @Composable
 private fun BotaoCodigoManual(fii: Boolean, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
+    val forma = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 72.dp)
+            .background(SITE_CARD_BG, forma)
             .border(1.dp, SITE_CARD_BORDER, forma)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
-            modifier = Modifier.size(36.dp).background(Color(0xFF1F1F1F), CircleShape),
+            modifier = Modifier.size(40.dp).background(Color(0xFF1A1A1A), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Lucide.Plus, contentDescription = null, tint = SITE_FOREGROUND.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            Icon(Lucide.Plus, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(18.dp))
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text("Não achou? Digitar o código", style = SiteBody, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Não achou? Digitar o código", style = SiteBodyStrong)
             Text(
                 if (fii) "Qualquer fundo imobiliário, com quantidade e preço" else "Qualquer ação da bolsa, com quantidade e preço",
                 style = SiteMicro,
                 color = SITE_MUTED,
             )
         }
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -948,56 +959,6 @@ private fun AccountRow(account: InvestmentAccount, balance: Double, resultado: R
             }
             Text(moeda(balance), style = SiteBodyStrong)
             Icon(Lucide.ChevronRight, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(16.dp))
-        }
-    }
-}
-
-/** Linha do catálogo (ROW do site): toque na linha para comprar e no ícone de info para a ficha. */
-@Composable
-private fun CatalogRow(entry: CatalogEntry, price: Double?, onComprar: () -> Unit, onInfo: () -> Unit) {
-    val forma = RoundedCornerShape(12.dp)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .background(SITE_CARD_BG, forma)
-            .border(1.dp, SITE_CARD_BORDER, forma),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .clickable(onClick = onComprar)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.ticker, style = SiteBody, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(
-                    entry.name + if (entry.group.isNotBlank()) " · ${entry.group}" else "",
-                    style = SiteMicro,
-                    color = SITE_MUTED,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (price == null) {
-                Text("Sem cotação", style = SiteMicro, color = SITE_MUTED)
-            } else {
-                Text(moeda(price), style = SiteNumberMd.copy(fontSize = 14.sp, lineHeight = 18.sp))
-            }
-        }
-        Box(
-            modifier = Modifier
-                .width(44.dp)
-                .fillMaxHeight()
-                .background(SITE_CARD_BORDER.copy(alpha = 0.0f))
-                .clickable(onClick = onInfo),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(SITE_CARD_BORDER))
-            Icon(Lucide.Info, contentDescription = "Ver detalhes de ${entry.ticker}", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
         }
     }
 }
