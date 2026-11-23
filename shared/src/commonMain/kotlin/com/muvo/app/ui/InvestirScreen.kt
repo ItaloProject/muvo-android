@@ -718,12 +718,20 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 dialog = "renda_fixa"
             },
             onTesouro = { dialog = "tesouro" },
+            // O hub abre a partir do menu Live (secao == null): sem abrir a seção Investimentos,
+            // o catálogo fica escondido e a tela volta para o menu.
             onCatalogo = {
                 dialog = null
+                secao = "investimentos"
+                caixinha = null
+                subCaixinha = null
                 tab = 2
             },
             onCatalogoTipo = { tipo ->
                 dialog = null
+                secao = "investimentos"
+                caixinha = null
+                subCaixinha = null
                 kind = tipo
                 filter = MOST_TRADED
                 tab = 2
