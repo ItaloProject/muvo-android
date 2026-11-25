@@ -21,6 +21,12 @@ expect fun abrirLink(url: String)
 /** Mostra um PDF ao usuário: visualizador do aparelho no Android, folha de compartilhar no iOS. */
 expect fun abrirPdf(bytes: ByteArray, nome: String)
 
+/** Abre a folha de compartilhar do aparelho com uma imagem PNG e um texto (a legenda, no WhatsApp). */
+expect fun compartilharImagem(bytes: ByteArray, nome: String, texto: String)
+
+/** Copia um texto para a área de transferência. */
+expect fun copiarTexto(texto: String)
+
 /** Aviso curto na tela. */
 expect fun mostrarAviso(texto: String)
 

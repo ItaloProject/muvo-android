@@ -27,6 +27,17 @@ actual fun abrirLink(url: String) {
     }
 }
 
+actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
+    val arquivo = File(System.getProperty("java.io.tmpdir"), nome).apply { writeBytes(bytes) }
+    if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+        Desktop.getDesktop().open(arquivo)
+    }
+}
+
+actual fun copiarTexto(texto: String) {
+    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(texto), null)
+}
+
 actual fun abrirPdf(bytes: ByteArray, nome: String) {
     val arquivo = File(System.getProperty("java.io.tmpdir"), nome).apply { writeBytes(bytes) }
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {

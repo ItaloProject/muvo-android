@@ -334,7 +334,7 @@ private fun MetaHero(
 ) {
     val reached = goal.meses == 0
     val progress = if (goal.capitalNecessario > 0) (patrimonioAtual / goal.capitalNecessario).coerceIn(0.0, 1.0) else 0.0
-    val pct = Math.round(progress * 100).toInt()
+    val pct = kotlin.math.floor(progress * 100 + 0.5).toInt()
     val subTexto = textoFirme(
         buildString {
             if (goal.aporteMensal > 0) append("Aporte de ${moeda(goal.aporteMensal)}/mês")

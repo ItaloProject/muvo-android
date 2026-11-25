@@ -69,6 +69,24 @@ actual fun abrirPdf(bytes: ByteArray, nome: String) {
     }
 }
 
+@OptIn(ExperimentalForeignApi::class)
+actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
+    if (bytes.isEmpty()) return
+    val caminho = NSTemporaryDirectory().trimEnd('/') + "/" + nome
+    val dados = bytes.usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong()) }
+    dados.writeToFile(caminho, atomically = true)
+    val arquivo = NSURL.fileURLWithPath(caminho)
+    naThreadPrincipal {
+        // Imagem e texto juntos: o WhatsApp usa o texto como legenda.
+        val folha = UIActivityViewController(activityItems = listOf(arquivo, texto), applicationActivities = null)
+        controladorDoTopo()?.presentViewController(folha, animated = true, completion = null)
+    }
+}
+
+actual fun copiarTexto(texto: String) {
+    platform.UIKit.UIPasteboard.generalPasteboard.string = texto
+}
+
 actual fun mostrarAviso(texto: String) {
     naThreadPrincipal {
         val alerta = UIAlertController.alertControllerWithTitle(title = null, message = texto, preferredStyle = UIAlertControllerStyleAlert)

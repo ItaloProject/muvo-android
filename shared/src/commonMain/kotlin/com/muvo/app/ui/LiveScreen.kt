@@ -561,7 +561,7 @@ fun MuvoApi.ajustarSaldoEmConta(novo: Double) {
     }
     val investimentos = investments()
     val atual = if (caixa.isTurbo) caixa.currentBalance else accountBalance(investimentos, caixa.id)
-    val delta = Math.round((novo - atual) * 100) / 100.0
+    val delta = kotlin.math.floor((novo - atual) * 100 + 0.5) / 100.0
     if (kotlin.math.abs(delta) < 0.005) return
     addInvestment(
         caixa.id,

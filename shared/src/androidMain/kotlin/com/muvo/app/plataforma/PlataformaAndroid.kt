@@ -58,6 +58,23 @@ actual fun abrirLink(url: String) {
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
+    val context = PlataformaAndroid.contexto
+    val arquivo = File(context.cacheDir, nome).apply { writeBytes(bytes) }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
+    val envio = Intent(Intent.ACTION_SEND)
+        .setType("image/png")
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_TEXT, texto)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    context.startActivity(Intent.createChooser(envio, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+}
+
+actual fun copiarTexto(texto: String) {
+    val clipboard = PlataformaAndroid.contexto.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Muvo", texto))
+}
+
 actual fun abrirPdf(bytes: ByteArray, nome: String) {
     val context = PlataformaAndroid.contexto
     val arquivo = File(context.cacheDir, nome).apply { writeBytes(bytes) }
