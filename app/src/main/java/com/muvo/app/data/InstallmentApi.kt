@@ -30,6 +30,7 @@ fun MuvoApi.installments(): List<Installment> {
             installments = p.optInt("installments", 0),
             paidInstallments = p.optInt("paid_installments", 0),
             startDate = if (p.isNull("start_date")) null else p.optString("start_date").take(10),
+            planGroupId = if (p.isNull("plan_group_id")) null else p.optString("plan_group_id").ifBlank { null },
         )
     }
 }

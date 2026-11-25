@@ -66,6 +66,7 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var erroSalvar by remember { mutableStateOf<String?>(null) }
     var lista by remember { mutableStateOf<List<Installment>>(emptyList()) }
     var grupos by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
     var vincular by remember { mutableStateOf<Installment?>(null) }
@@ -90,9 +91,10 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
-                error = null
+                erroSalvar = null
             } catch (e: Exception) {
-                error = e.message ?: "Erro ao salvar. Tente de novo."
+                // Guardado à parte: recarregar a lista limpa `error`, e a falha sumia antes de ser vista.
+                erroSalvar = e.message ?: "Erro ao salvar. Tente de novo."
             }
             reloadTick += 1
         }
@@ -110,7 +112,7 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
             }
         }
 
-        error?.let { message ->
+        (erroSalvar ?: error)?.let { message ->
             item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
         }
 
