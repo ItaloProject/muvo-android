@@ -86,6 +86,9 @@ import com.muvo.app.data.PlanGroup
 import com.muvo.app.data.PlanItem
 import com.muvo.app.data.addPlanIncome
 import com.muvo.app.data.copyPlanIncomes
+import com.muvo.app.data.linkWhatsApp
+import com.muvo.app.data.textoDoGrupoParaWhatsApp
+import com.muvo.app.plataforma.abrirLink
 import com.muvo.app.data.createPlanGroup
 import com.muvo.app.data.createPlanItem
 import com.muvo.app.data.deletePlanGroup
@@ -357,6 +360,9 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
                         )
                     },
                     onAddItem = { dialog = PlanDialog.NewItem(group.id) },
+                    onShare = {
+                        abrirLink(linkWhatsApp(textoDoGrupoParaWhatsApp(group.name, groupItems, mesLabel(month))))
+                    },
                     onEdit = { dialog = PlanDialog.EditGroup(group) },
                     onDelete = { dialog = PlanDialog.ConfirmDeleteGroup(group) },
                     onTogglePaid = { item ->
@@ -657,6 +663,7 @@ private fun LazyListScope.GroupCardItems(
     onToggleCollapsed: () -> Unit,
     onToggleDone: () -> Unit,
     onAddItem: () -> Unit,
+    onShare: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onTogglePaid: (PlanItem) -> Unit,
@@ -726,7 +733,8 @@ private fun LazyListScope.GroupCardItems(
                 )
                 Spacer(Modifier.weight(1f))
                 GroupTextAction(icon = Lucide.Plus, label = "Item", onClick = onAddItem)
-                GroupTextAction(icon = Lucide.Pencil, label = "Editar", onClick = onEdit)
+                GroupIconAction(icon = Lucide.Share2, description = "Compartilhar ${group.name} no WhatsApp", onClick = onShare)
+                GroupIconAction(icon = Lucide.Pencil, description = "Editar grupo ${group.name}", onClick = onEdit)
                 GroupIconAction(icon = Lucide.Trash2, description = "Excluir grupo", onClick = onDelete)
             }
 

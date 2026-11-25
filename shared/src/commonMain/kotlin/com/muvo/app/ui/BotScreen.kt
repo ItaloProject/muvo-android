@@ -86,6 +86,7 @@ import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
+import com.muvo.app.data.respostaCalculadora
 import com.muvo.app.ui.icons.Lucide
 import com.muvo.app.plataforma.DispatcherIO
 import kotlinx.coroutines.launch
@@ -161,6 +162,12 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
         lines = updated
         input = ""
         error = null
+        // Conta de aritmética ("12 x 345,90", "1.500 + 20%"): o próprio app resolve, sem esperar o servidor.
+        respostaCalculadora(question)?.let { conta ->
+            lines = updated + ChatLine(BotMessage("assistant", conta))
+            anuncio = "Nova resposta do Muvo"
+            return
+        }
         busy = true
         anuncio = "Analisando sua carteira"
         scope.launch {

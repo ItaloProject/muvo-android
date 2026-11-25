@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.Installment
+import com.muvo.app.data.PlanGroup
+import com.muvo.app.data.planGroups
+import com.muvo.app.data.vincularParcelamentoAoPlano
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.addInstallment
 import com.muvo.app.data.deleteInstallment
@@ -61,6 +67,8 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var lista by remember { mutableStateOf<List<Installment>>(emptyList()) }
+    var grupos by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
+    var vincular by remember { mutableStateOf<Installment?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var novo by remember { mutableStateOf(false) }
     var excluir by remember { mutableStateOf<Installment?>(null) }
@@ -68,6 +76,8 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     LaunchedEffect(reloadTick) {
         try {
             lista = withContext(DispatcherIO) { api.installments() }
+            // Os grupos do Plano são opcionais aqui: sem eles só some a escolha de grupo.
+            grupos = withContext(DispatcherIO) { runCatching { api.planGroups() }.getOrDefault(emptyList()) }
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar os parcelamentos."
@@ -165,11 +175,28 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
                         }
                     }
 
-                    // Rodapé: valor de cada parcela, como o site.
+                    // Rodapé: valor de cada parcela e em qual grupo do Plano ela entra, como o site.
                     Row(modifier = Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.Bottom) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Por parcela", style = SiteTiny, color = SITE_MUTED)
                             Text(moeda(p.installmentValue), style = SiteBodyStrong)
+                        }
+                        val grupo = grupos.firstOrNull { it.id == p.planGroupId }
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { vincular = p }
+                                .heightIn(min = 44.dp)
+                                .padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+                            Text(
+                                if (grupo != null) "No Plano: ${grupo.name}" else "Lançar no Plano",
+                                style = SiteMicro,
+                                color = if (grupo != null) EMERALD_400 else SITE_FOREGROUND,
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
                         }
                     }
                 }
@@ -179,11 +206,24 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
 
     if (novo) {
         NovoParcelamentoDialog(
-            onSave = { desc, total, parcelas, pagas, inicio ->
+            grupos = grupos,
+            onSave = { desc, total, parcelas, pagas, inicio, grupoId ->
                 novo = false
-                submit { api.addInstallment(desc, total, parcelas, pagas, inicio) }
+                submit { api.addInstallment(desc, total, parcelas, pagas, inicio, grupoId) }
             },
             onDismiss = { novo = false },
+        )
+    }
+
+    vincular?.let { alvo ->
+        VincularPlanoSheet(
+            parcelamento = alvo,
+            grupos = grupos,
+            onSave = { grupoId, inicio ->
+                vincular = null
+                submit { api.vincularParcelamentoAoPlano(alvo, grupoId, inicio) }
+            },
+            onDismiss = { vincular = null },
         )
     }
 
@@ -258,9 +298,27 @@ private fun BarraParcelas(fracao: Float, concluida: Boolean) {
     }
 }
 
+private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
+
+/** Escolha do grupo do Plano: "Fora do Plano" ou um dos grupos, em chips. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EscolhaGrupoPlano(grupos: List<PlanGroup>, escolhido: String?, onEscolher: (String?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SiteRotuloCampo("Lançar no Plano")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected = escolhido == null, onClick = { onEscolher(null) }, label = { Text("Fora do Plano") })
+            grupos.forEach { g ->
+                FilterChip(selected = escolhido == g.id, onClick = { onEscolher(g.id) }, label = { Text(g.name, maxLines = 1) })
+            }
+        }
+    }
+}
+
 @Composable
 private fun NovoParcelamentoDialog(
-    onSave: (String, Double, Int, Int, String?) -> Unit,
+    grupos: List<PlanGroup>,
+    onSave: (String, Double, Int, Int, String?, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var descricao by remember { mutableStateOf("") }
@@ -268,11 +326,14 @@ private fun NovoParcelamentoDialog(
     var parcelas by remember { mutableStateOf("") }
     var pagas by remember { mutableStateOf("0") }
     var inicio by remember { mutableStateOf(LocalDate.now().toString()) }
+    var grupoId by remember { mutableStateOf<String?>(null) }
     val totalValor = parseMoeda(total)
     val parcelasNum = parcelas.trim().toIntOrNull()
     val pagasNum = pagas.trim().toIntOrNull()
+    val inicioValido = inicio.matches(DATA_ISO)
     val valido = descricao.isNotBlank() && totalValor != null && totalValor > 0 &&
-        parcelasNum != null && parcelasNum > 0 && pagasNum != null && pagasNum in 0..parcelasNum
+        parcelasNum != null && parcelasNum > 0 && pagasNum != null && pagasNum in 0..parcelasNum &&
+        (grupoId == null || inicioValido)
 
     SiteSheet(titulo = "Novo parcelamento", onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -309,20 +370,66 @@ private fun NovoParcelamentoDialog(
                 )
             }
             SiteCampo(
-                rotulo = "Início (AAAA-MM-DD, opcional)",
+                rotulo = if (grupoId == null) "1ª parcela (AAAA-MM-DD, opcional)" else "1ª parcela (AAAA-MM-DD)",
                 valor = inicio,
                 onValor = { inicio = it.take(10) },
                 placeholder = "AAAA-MM-DD",
             )
+            if (grupos.isNotEmpty()) {
+                EscolhaGrupoPlano(grupos, grupoId) { grupoId = it }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                 Button(
                     onClick = {
-                        onSave(descricao.trim(), totalValor ?: 0.0, parcelasNum ?: 0, pagasNum ?: 0, inicio.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) })
+                        onSave(descricao.trim(), totalValor ?: 0.0, parcelasNum ?: 0, pagasNum ?: 0, inicio.takeIf { inicioValido }, grupoId)
                     },
                     enabled = valido,
                     modifier = Modifier.weight(1f),
                 ) { Text("Adicionar") }
+            }
+        }
+    }
+}
+
+/** Liga um parcelamento que já existe a um grupo do Plano (ou tira dele). */
+@Composable
+private fun VincularPlanoSheet(
+    parcelamento: Installment,
+    grupos: List<PlanGroup>,
+    onSave: (String?, String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var grupoId by remember { mutableStateOf(parcelamento.planGroupId) }
+    var inicio by remember { mutableStateOf(parcelamento.startDate ?: LocalDate.now().toString()) }
+    val inicioValido = inicio.matches(DATA_ISO)
+
+    SiteSheet(
+        titulo = "Lançar no Plano",
+        descricao = "${parcelamento.description}: a parcela entra em cada mês do Plano, no grupo escolhido.",
+        onDismiss = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (grupos.isEmpty()) {
+                Text("Crie um grupo no Plano para lançar as parcelas nele.", style = SiteSub, color = SITE_MUTED)
+            } else {
+                EscolhaGrupoPlano(grupos, grupoId) { grupoId = it }
+                if (grupoId != null) {
+                    SiteCampo(
+                        rotulo = "1ª parcela (AAAA-MM-DD)",
+                        valor = inicio,
+                        onValor = { inicio = it.take(10) },
+                        placeholder = "AAAA-MM-DD",
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                Button(
+                    onClick = { onSave(grupoId, if (grupoId != null) inicio else parcelamento.startDate) },
+                    enabled = grupos.isNotEmpty() && (grupoId == null || inicioValido),
+                    modifier = Modifier.weight(1f),
+                ) { Text("Salvar") }
             }
         }
     }
