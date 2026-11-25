@@ -48,7 +48,9 @@ import com.muvo.app.data.textoDoGrupoParaWhatsApp
 import com.muvo.app.plataforma.DispatcherIO
 import com.muvo.app.plataforma.abrirLink
 import com.muvo.app.plataforma.compartilharImagem
+import com.muvo.app.plataforma.copiarImagem
 import com.muvo.app.plataforma.copiarTexto
+import com.muvo.app.plataforma.salvarImagem
 import com.muvo.app.plataforma.mostrarAviso
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.withContext
@@ -138,6 +140,38 @@ fun CompartilharGrupoSheet(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = SITE_MUTED)
                         Text("Gerando imagem…", style = SiteMicro, color = SITE_MUTED)
                     }
+                }
+            }
+
+            val nomeDoArquivo = "muvo-${slug(grupo.name).ifEmpty { "grupo" }}-${slug(mesPorExtenso)}.png"
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally).width(220.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        png?.let { if (salvarImagem(it, nomeDoArquivo)) mostrarAviso("Imagem salva na galeria.") }
+                    },
+                    enabled = png != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Lucide.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("Baixar", modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        png?.let {
+                            mostrarAviso(
+                                if (copiarImagem(it, nomeDoArquivo)) "Imagem copiada. Cole na conversa do WhatsApp."
+                                else "Não foi possível copiar a imagem. Use Baixar.",
+                            )
+                        }
+                    },
+                    enabled = png != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Lucide.ImageIcon, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("Copiar", modifier = Modifier.padding(start = 6.dp))
                 }
             }
 

@@ -27,6 +27,12 @@ expect fun compartilharImagem(bytes: ByteArray, nome: String, texto: String)
 /** Copia um texto para a área de transferência. */
 expect fun copiarTexto(texto: String)
 
+/** Salva a imagem no aparelho (galeria). Devolve true se salvou direto; false se abriu a folha de compartilhar para a pessoa salvar. */
+expect fun salvarImagem(bytes: ByteArray, nome: String): Boolean
+
+/** Copia a imagem para a área de transferência. Devolve false se o aparelho não permitir. */
+expect fun copiarImagem(bytes: ByteArray, nome: String): Boolean
+
 /** Aviso curto na tela. */
 expect fun mostrarAviso(texto: String)
 

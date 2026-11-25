@@ -70,6 +70,32 @@ actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
     context.startActivity(Intent.createChooser(envio, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+actual fun salvarImagem(bytes: ByteArray, nome: String): Boolean {
+    val context = PlataformaAndroid.contexto
+    if (android.os.Build.VERSION.SDK_INT < 29) {
+        // Sem MediaStore com pasta própria: a folha de compartilhar oferece salvar.
+        compartilharImagem(bytes, nome, "")
+        return false
+    }
+    val valores = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, nome)
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Muvo")
+    }
+    val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valores) ?: return false
+    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) } ?: return false
+    return true
+}
+
+actual fun copiarImagem(bytes: ByteArray, nome: String): Boolean {
+    val context = PlataformaAndroid.contexto
+    val arquivo = File(context.cacheDir, nome).apply { writeBytes(bytes) }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    clipboard.setPrimaryClip(android.content.ClipData.newUri(context.contentResolver, "Muvo", uri))
+    return true
+}
+
 actual fun copiarTexto(texto: String) {
     val clipboard = PlataformaAndroid.contexto.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Muvo", texto))

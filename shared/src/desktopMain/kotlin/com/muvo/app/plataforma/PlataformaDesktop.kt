@@ -34,6 +34,14 @@ actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
     }
 }
 
+actual fun salvarImagem(bytes: ByteArray, nome: String): Boolean {
+    val pasta = File(System.getProperty("user.home"), "Downloads").apply { mkdirs() }
+    File(pasta, nome).writeBytes(bytes)
+    return true
+}
+
+actual fun copiarImagem(bytes: ByteArray, nome: String): Boolean = false
+
 actual fun copiarTexto(texto: String) {
     java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(texto), null)
 }

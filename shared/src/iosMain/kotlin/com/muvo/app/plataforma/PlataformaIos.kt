@@ -83,6 +83,22 @@ actual fun compartilharImagem(bytes: ByteArray, nome: String, texto: String) {
     }
 }
 
+@OptIn(ExperimentalForeignApi::class)
+actual fun salvarImagem(bytes: ByteArray, nome: String): Boolean {
+    // A folha de compartilhar oferece "Salvar imagem" sem pedir permissão da galeria ao app.
+    compartilharImagem(bytes, nome, "")
+    return false
+}
+
+@OptIn(ExperimentalForeignApi::class)
+actual fun copiarImagem(bytes: ByteArray, nome: String): Boolean {
+    if (bytes.isEmpty()) return false
+    val dados = bytes.usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = bytes.size.toULong()) }
+    val imagem = platform.UIKit.UIImage(data = dados)
+    platform.UIKit.UIPasteboard.generalPasteboard.image = imagem
+    return true
+}
+
 actual fun copiarTexto(texto: String) {
     platform.UIKit.UIPasteboard.generalPasteboard.string = texto
 }
