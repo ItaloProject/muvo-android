@@ -148,6 +148,56 @@ fun CompartilharGrupoSheet(
                 }
             }
 
+            val nomeDoArquivo = "muvo-${slug(grupo.name).ifEmpty { "grupo" }}-${slug(mesPorExtenso)}.png"
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally).width(220.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        png?.let { bytes ->
+                            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                val valores = android.content.ContentValues().apply {
+                                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, nomeDoArquivo)
+                                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Muvo")
+                                }
+                                val destino = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valores)
+                                val gravou = destino != null && context.contentResolver.openOutputStream(destino)?.use { it.write(bytes) } != null
+                                Toast.makeText(context, if (gravou) "Imagem salva na galeria." else "Não foi possível salvar a imagem.", Toast.LENGTH_LONG).show()
+                            } else {
+                                val arquivo = File(context.cacheDir, nomeDoArquivo).apply { writeBytes(bytes) }
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
+                                val envio = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                context.startActivity(Intent.createChooser(envio, null))
+                            }
+                        }
+                    },
+                    enabled = png != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Lucide.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("Baixar", modifier = Modifier.padding(start = 6.dp))
+                }
+                OutlinedButton(
+                    onClick = {
+                        png?.let { bytes ->
+                            val arquivo = File(context.cacheDir, nomeDoArquivo).apply { writeBytes(bytes) }
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", arquivo)
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "Muvo", uri))
+                            Toast.makeText(context, "Imagem copiada. Cole na conversa do WhatsApp.", Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    enabled = png != null,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Lucide.ImageIcon, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Text("Copiar", modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+
             SiteRotuloCampo("Mensagem")
             val formaMensagem = RoundedCornerShape(topStart = 4.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 12.dp)
             Box(
