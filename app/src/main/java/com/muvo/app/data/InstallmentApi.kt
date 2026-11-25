@@ -11,6 +11,8 @@ data class Installment(
     val installments: Int,
     val paidInstallments: Int,
     val startDate: String?,
+    /** Grupo do Plano em que as parcelas entram todo mês; nulo se o parcelamento não está no Plano. */
+    val planGroupId: String? = null,
 ) {
     val remaining: Int get() = (installments - paidInstallments).coerceAtLeast(0)
     val finished: Boolean get() = paidInstallments >= installments
@@ -32,14 +34,38 @@ fun MuvoApi.installments(): List<Installment> {
     }
 }
 
-fun MuvoApi.addInstallment(description: String, totalAmount: Double, installments: Int, paid: Int, startDate: String?) {
+/** Cria o parcelamento. Com `planGroupId` (e `startDate`), as parcelas entram no Plano todo mês, como no site. */
+fun MuvoApi.addInstallment(
+    description: String,
+    totalAmount: Double,
+    installments: Int,
+    paid: Int,
+    startDate: String?,
+    planGroupId: String? = null,
+) {
     val body = JSONObject()
         .put("description", description)
         .put("total_amount", totalAmount)
         .put("installments", installments)
         .put("paid_installments", paid)
         .put("start_date", startDate ?: JSONObject.NULL)
+        .put("plan_group_id", planGroupId ?: JSONObject.NULL)
     request("POST", "/api/parcelamentos", body)
+}
+
+/**
+ * Liga (ou desliga, com `planGroupId` nulo) um parcelamento existente ao Plano.
+ * É a edição completa do site: o servidor relança as parcelas nos meses do Plano.
+ */
+fun MuvoApi.vincularParcelamentoAoPlano(p: Installment, planGroupId: String?, startDate: String?) {
+    val body = JSONObject()
+        .put("description", p.description)
+        .put("total_amount", p.totalAmount)
+        .put("installments", p.installments)
+        .put("paid_installments", p.paidInstallments)
+        .put("start_date", startDate ?: JSONObject.NULL)
+        .put("plan_group_id", planGroupId ?: JSONObject.NULL)
+    request("PATCH", "/api/parcelamentos/${p.id}", body)
 }
 
 /** Marca quantas parcelas já foram pagas. */
