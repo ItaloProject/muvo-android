@@ -144,6 +144,24 @@ class MuvoApi(context: Context) {
         return text
     }
 
+    /** Envia JSON e devolve o corpo como bytes (a imagem de resumo de um grupo do Plano). */
+    fun postBytes(path: String, body: JSONObject): ByteArray {
+        val token = session ?: throw IllegalStateException("Não autenticado")
+        val request = Request.Builder()
+            .url("$BASE_URL$path")
+            .header("Cookie", "$SESSION_COOKIE=$token")
+            .post(body.toString().toRequestBody(jsonType))
+            .build()
+        http.newCall(request).execute().use { response ->
+            if (response.code == 401) {
+                session = null
+                throw IllegalStateException("Sessão expirada. Entre novamente.")
+            }
+            if (!response.isSuccessful) throw IllegalStateException("Não foi possível gerar a imagem (${response.code}).")
+            return response.body?.bytes()?.takeIf { it.isNotEmpty() } ?: throw IllegalStateException("A imagem veio vazia.")
+        }
+    }
+
     /** Baixa um arquivo (o PDF do relatório) com a mesma sessão das outras chamadas. */
     fun downloadBytes(path: String): ByteArray {
         val token = session ?: throw IllegalStateException("Não autenticado")

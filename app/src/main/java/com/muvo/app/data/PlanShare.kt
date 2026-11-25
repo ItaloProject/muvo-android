@@ -32,25 +32,58 @@ private fun linhaDoItem(i: PlanItem): String {
     }
 }
 
-fun textoDoGrupoParaWhatsApp(nomeDoGrupo: String, itens: List<PlanItem>, mesPorExtenso: String): String {
+/** Legendas de imagem no WhatsApp são cortadas perto de 1.000 caracteres. */
+const val LEGENDA_MAX = 1000
+
+/**
+ * Mensagem de um grupo pronta para o WhatsApp. Com `max`, a lista de itens é encurtada
+ * para caber como legenda da imagem, mantendo cabeçalho e totais (igual ao site).
+ */
+fun textoDoGrupoParaWhatsApp(nomeDoGrupo: String, itens: List<PlanItem>, mesPorExtenso: String, max: Int = Int.MAX_VALUE): String {
     val planejado = itens.sumOf { it.planned }
     val real = itens.sumOf { it.actual }
     val pagos = itens.count { it.actual > 0 }
-    val linhas = mutableListOf("*${limpo(nomeDoGrupo).uppercase()}* · $mesPorExtenso", "_Planejamento do mês_", "")
-    if (itens.isEmpty()) linhas += "Nenhum item neste grupo ainda." else linhas += itens.map(::linhaDoItem)
-    linhas += ""
-    linhas += "💰 *Gasto real:* ${brl(real)}"
+    val cabecalho = listOf("*${limpo(nomeDoGrupo).uppercase()}* · $mesPorExtenso", "_Planejamento do mês_", "")
+    val rodape = mutableListOf("", "💰 *Gasto real:* ${brl(real)}")
     if (planejado > 0) {
-        linhas += "📋 *Planejado:* ${brl(planejado)}"
+        rodape += "📋 *Planejado:* ${brl(planejado)}"
         val resto = planejado - real
-        linhas += if (resto >= -0.004) "✨ *Sobra do planejado:* ${brl(maxOf(0.0, resto))}" else "🔺 *Acima do planejado:* ${brl(-resto)}"
+        rodape += if (resto >= -0.004) "✨ *Sobra do planejado:* ${brl(maxOf(0.0, resto))}" else "🔺 *Acima do planejado:* ${brl(-resto)}"
     }
     if (itens.isNotEmpty()) {
-        linhas += "$pagos de ${itens.size} ${if (itens.size == 1) "item pago" else "itens pagos"}"
+        rodape += "$pagos de ${itens.size} ${if (itens.size == 1) "item pago" else "itens pagos"}"
     }
-    linhas += ""
-    linhas += "_Organizado no Muvo_"
-    return linhas.joinToString("\n")
+    rodape += ""
+    rodape += "_Organizado no Muvo_"
+
+    if (itens.isEmpty()) return (cabecalho + "Nenhum item neste grupo ainda." + rodape).joinToString("\n")
+    val linhas = itens.map(::linhaDoItem)
+    fun montar(mostrados: Int): String {
+        val resto = linhas.size - mostrados
+        val mais = if (resto > 0) listOf("_… e mais $resto ${if (resto == 1) "item" else "itens"} na imagem_") else emptyList()
+        return (cabecalho + linhas.take(mostrados) + mais + rodape).joinToString("\n")
+    }
+    var mostrados = linhas.size
+    var texto = montar(mostrados)
+    while (texto.length > max && mostrados > 1) texto = montar(--mostrados)
+    return texto
+}
+
+/** Corpo do pedido que gera a imagem de resumo do grupo no servidor (a mesma imagem do site). */
+fun corpoDaImagemDoGrupo(nomeDoGrupo: String, cor: String, itens: List<PlanItem>, mesMinusculo: String): org.json.JSONObject {
+    val lista = org.json.JSONArray()
+    itens.forEach { i ->
+        lista.put(
+            org.json.JSONObject()
+                .put("name", i.name)
+                .put("type", if (i.type == "fixo") "fixo" else "variavel")
+                .put("planned", i.planned)
+                .put("actual", i.actual),
+        )
+    }
+    return org.json.JSONObject()
+        .put("group", org.json.JSONObject().put("name", nomeDoGrupo).put("color", cor).put("items", lista))
+        .put("monthLabel", mesMinusculo)
 }
 
 /** Codifica texto para a query de uma URL (percent-encoding em UTF-8). */

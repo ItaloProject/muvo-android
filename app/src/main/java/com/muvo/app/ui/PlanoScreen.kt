@@ -71,8 +71,6 @@ import com.muvo.app.data.addPlanIncome
 import com.muvo.app.data.copyPlanIncomes
 import com.muvo.app.data.linkWhatsApp
 import com.muvo.app.data.textoDoGrupoParaWhatsApp
-import android.content.Intent
-import android.net.Uri
 import com.muvo.app.data.createPlanGroup
 import com.muvo.app.data.createPlanItem
 import com.muvo.app.data.deletePlanGroup
@@ -108,6 +106,7 @@ private sealed class PlanDialog {
     data class EditItem(val item: PlanItem) : PlanDialog()
     data class ConfirmDeleteItem(val item: PlanItem) : PlanDialog()
     data object Incomes : PlanDialog()
+    data class Compartilhar(val group: PlanGroup) : PlanDialog()
 }
 
 /** Aba Plano: mesma lógica da página do site (renda, grupos, itens, feito e pago). */
@@ -323,11 +322,7 @@ fun PlanoScreen(api: MuvoApi) {
                         )
                     },
                     onAddItem = { dialog = PlanDialog.NewItem(group.id) },
-                    onShare = {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(linkWhatsApp(textoDoGrupoParaWhatsApp(group.name, groupItems, mesLabel(month)))))
-                        )
-                    },
+                    onShare = { dialog = PlanDialog.Compartilhar(group) },
                     onEdit = { dialog = PlanDialog.EditGroup(group) },
                     onDelete = { dialog = PlanDialog.ConfirmDeleteGroup(group) },
                     onTogglePaid = { item ->
@@ -424,6 +419,13 @@ fun PlanoScreen(api: MuvoApi) {
                     grava = { api.deletePlanItem(d.item.id) },
                 )
             },
+            onDismiss = { dialog = null },
+        )
+        is PlanDialog.Compartilhar -> CompartilharGrupoSheet(
+            api = api,
+            grupo = d.group,
+            itens = itensPorGrupo[d.group.id].orEmpty(),
+            mes = month,
             onDismiss = { dialog = null },
         )
         PlanDialog.Incomes -> IncomesDialog(
