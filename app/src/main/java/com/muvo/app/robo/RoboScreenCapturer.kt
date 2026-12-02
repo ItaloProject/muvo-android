@@ -41,6 +41,7 @@ class RoboScreenCapturer(
     private var scratchAt = 0L
     private val ring = ArrayDeque<Frame>()
     private var lastRingAt = 0L
+    private var loggedFirstFrame = false
 
     var onStopped: (() -> Unit)? = null
 
@@ -111,6 +112,10 @@ class RoboScreenCapturer(
             bmp.copyPixelsFromBuffer(plane.buffer)
             val now = SystemClock.elapsedRealtime()
             scratchAt = now
+            if (!loggedFirstFrame) {
+                loggedFirstFrame = true
+                android.util.Log.i("RoboCapturer", "first frame captured ${width}x${height}")
+            }
             // Histórico curto: permite voltar a um quadro anterior à abertura do painel.
             if (now - lastRingAt >= RING_STEP_MS) {
                 lastRingAt = now
@@ -126,8 +131,12 @@ class RoboScreenCapturer(
         if (current != null && scratchAt in 1..limit) {
             return Bitmap.createBitmap(current, 0, 0, width, height)
         }
-        val pick = ring.lastOrNull { it.at <= limit } ?: ring.firstOrNull() ?: return null
-        pick.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        val pick = ring.lastOrNull { it.at <= limit } ?: ring.lastOrNull()
+        if (pick != null) return pick.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+        if (current != null && scratchAt > 0L) {
+            return Bitmap.createBitmap(current, 0, 0, width, height)
+        }
+        null
     }
 
     fun release() {

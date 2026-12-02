@@ -9,7 +9,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.speech.RecognizerIntent
-import android.util.Base64
+import android.speech.SpeechRecognizer
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -32,6 +32,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,7 +103,6 @@ import com.muvo.app.R
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
-import com.muvo.app.data.botChatComTela
 import com.muvo.app.ui.PontosDigitando
 import com.muvo.app.ui.Resposta
 import com.muvo.app.ui.SITE_FOREGROUND
@@ -315,10 +315,11 @@ private sealed interface Vision {
     class Ready(val thumb: ImageBitmap, val reading: ScreenReading?, val done: Boolean) : Vision
 }
 
-private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc)\w*.*(rendiment|saldo|invest|banco|valor|conta)|\brendimentos?\b|quanto rendeu""")
-private val QUER_VER = Regex("""(o que|oque|que).*(ve|vendo|ver|enxerg|aparece)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela""")
-private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora))$""")
-private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar)$""")
+private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc|gravar|salvar)\w*.*(rendiment|saldo|invest|banco|valor|conta|tudo)|\brendimentos?\b|quanto rendeu|^(atualizar|sincronizar)$""")
+private val QUER_VER = Regex("""(o que|oque|que|quais|qual).*(ve|vendo|ver|enxerg|aparece|valor|saldo|banco|tela)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela|ta vendo|esta vendo|quais valores|ver tela|ler valores|que banco""")
+private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora)|pode|manda ver|isso)$""")
+private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar|sair).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar|sair)$""")
+private val FALA_DA_TELA = Regex("""\b(tela|valor|valores|enxerg|vendo|aparec|mostra|banco|nubank|inter|itau|bradesco|santander|picpay|caixa|mercado pago)\b""")
 
 private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira")
 
@@ -396,7 +397,7 @@ private fun RoboPanelScreen(
         mode = PanelMode.Idle
     }
 
-    /** Fala a resposta em voz alta (modo Live) e reabre a escuta ao terminar, como o Gemini Live. */
+    /** Fala a resposta em voz alta (modo Live) e reabre a escuta ao terminar. */
     fun speakAndRelisten(text: String) {
         if (!liveActive) return
         mode = PanelMode.Speaking
@@ -408,49 +409,35 @@ private fun RoboPanelScreen(
         }
     }
 
-    /** Screenshot atual em JPEG base64 (720px) para o backend multimodal ver a tela a cada turno. */
-    fun screenshotJpeg(): String? {
-        val frame = RoboCaptureBridge.frame() ?: return null
-        return try {
-            val targetW = 720
-            val scaled = if (frame.width > targetW) {
-                val h = (frame.height * targetW / frame.width).coerceAtLeast(1)
-                Bitmap.createScaledBitmap(frame, targetW, h, true)
-            } else {
-                frame
-            }
-            val baos = java.io.ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
-            if (scaled !== frame) scaled.recycle()
-            Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-        } catch (_: Throwable) {
-            null
-        } finally {
-            frame.recycle()
-        }
+    fun replyAndMaybeSpeak(text: String) {
+        reply(text)
+        if (liveActive) speakAndRelisten(text)
     }
 
     fun describe(): String {
         val v = vision
         if (v !is Vision.Ready) {
-            return "Não estou vendo sua tela. Ative o ROBO compartilhando a tela, abra o app do banco e me chame de novo."
+            return "Não estou vendo sua tela agora. Toque em \"Ativar tela\" para compartilhar a tela e me chame de novo."
         }
         val r = v.reading ?: return "Ainda estou lendo a tela. Tente de novo em um segundo."
         if (r.isBlank) {
-            return "Recebi a imagem da tela, mas não achei texto nela. Alguns apps bloqueiam captura de tela por segurança."
+            return "Recebi a imagem da tela, mas não achei texto nela. Alguns apps de banco bloqueiam captura de tela por segurança."
         }
         return buildString {
             append(if (r.bank != null) "Estou vendo o app **${r.bank}**." else "Estou vendo a sua tela.")
             if (r.values.isEmpty()) {
-                append("\n\nLi ${r.lines.size} linhas de texto, mas nenhum valor em R$. Abra a tela de saldo ou investimentos e me chame de novo.")
-                r.lines.take(5).forEach { append("\n- ${it.take(60)}") }
+                append("\n\nLi ${r.lines.size} texto(s), mas nenhum valor em R$. Abra a tela de saldo ou investimentos e me chame de novo.")
+                r.lines.take(4).forEach { append("\n- ${it.take(60)}") }
             } else {
                 append("\n")
                 r.conta.forEach { append("\n- No banco · ${it.label.ifBlank { "saldo" }}: **${moeda(it.amount)}**") }
                 r.invest.forEach { append("\n- Investido · ${it.label.ifBlank { "valor" }}: **${moeda(it.amount)}**") }
-                val outros = r.values.size - r.conta.size - r.invest.size
-                if (outros > 0) append("\n- Mais $outros valor(es) que não são saldo nem investimento (fatura, limite…)")
-                append("\n\nDiga **atualizar rendimento** para eu levar esses valores para o Muvo.")
+                val outros = r.values.filter { it.kind == ValueKind.OUTRO }
+                outros.take(4).forEach {
+                    append("\n- Na tela · ${it.label.ifBlank { "valor" }}: **${moeda(it.amount)}**")
+                }
+                if (outros.size > 4) append("\n- Mais ${outros.size - 4} outro(s) valor(es) na tela.")
+                append("\n\nDiga **atualizar saldo** para eu levar esses valores para o Muvo.")
             }
         }
     }
@@ -458,35 +445,36 @@ private fun RoboPanelScreen(
     fun runUpdate() {
         val v = vision
         if (v !is Vision.Ready) {
-            reply("Não estou vendo sua tela. Ative o ROBO compartilhando a tela, abra o app do banco na tela de saldo ou investimentos e me chame.")
+            replyAndMaybeSpeak("Não estou vendo sua tela. Toque em Ativar tela para compartilhar a tela e me chame de novo.")
             return
         }
         val r = v.reading
         if (r == null) {
-            reply("Ainda estou lendo a tela. Tente de novo em um segundo.")
+            replyAndMaybeSpeak("Ainda estou lendo a tela. Tente de novo em um segundo.")
             return
         }
-        val achados = (r.conta + r.invest).take(8)
+        val achados = r.syncable.take(8)
         if (achados.isEmpty()) {
-            reply(
+            replyAndMaybeSpeak(
                 if (r.isBlank) "Não consegui ler texto nesta tela. Alguns apps bloqueiam captura por segurança."
-                else "Vejo ${r.bank?.let { "o app **$it**" } ?: "a tela"}, mas não achei saldo nem investimentos em R$. Abra a tela de saldo ou de investimentos e me chame de novo.",
+                else "Vejo ${r.bank?.let { "o app **$it**" } ?: "a tela"}, mas não achei valores de saldo nem investimentos em R$. Abra a tela de saldo ou investimentos e me chame.",
             )
             return
         }
         mode = PanelMode.Thinking
+        setLiveBridgeState("thinking")
         scope.launch {
             val alvos = withContext(Dispatchers.IO) { runCatching { MuvoApi(context).loadSyncTargets() } }
             alvos.onSuccess { targets ->
                 val rows = achados.map { SyncRow(it, escolherDestino(it, r.bank, targets)) }
-                val prompt = "Li na tela${r.bank?.let { " do **$it**" } ?: ""}. Confira os valores e toque em **Aplicar**. Só gravo depois da sua confirmação."
+                val prompt = "Li ${achados.size} valor(es)${r.bank?.let { " no **$it**" } ?: ""}. Confira abaixo e toque em **Aplicar** ou diga **confirmar**."
                 addMuvo(prompt)
                 items += SyncItem(r.bank, targets, rows)
                 expandedHeight = true
                 mode = PanelMode.Idle
                 if (liveActive) speakAndRelisten(prompt)
-            }.onFailure {
-                reply("Li a tela, mas não consegui abrir suas contas no Muvo agora. Tente de novo em instantes.")
+            }.onFailure { err ->
+                replyAndMaybeSpeak(err.message?.takeIf { it.isNotBlank() } ?: "Li a tela, mas não consegui abrir suas contas no Muvo agora.")
             }
         }
     }
@@ -495,11 +483,12 @@ private fun RoboPanelScreen(
         if (item.applying || item.result != null) return
         val jobs = item.rows.filter { it.enabled && it.target != null }.map { it.target!! to it.value.amount }
         if (jobs.isEmpty()) {
-            reply("Marque pelo menos um valor e escolha a conta onde ele entra.")
+            replyAndMaybeSpeak("Marque pelo menos um valor e escolha a conta onde ele entra.")
             return
         }
         item.applying = true
         mode = PanelMode.Thinking
+        setLiveBridgeState("thinking")
         scope.launch {
             val api = MuvoApi(context)
             val linhas = withContext(Dispatchers.IO) {
@@ -511,12 +500,21 @@ private fun RoboPanelScreen(
             item.result = linhas.joinToString("\n") { "- $it" }
             item.applying = false
             mode = PanelMode.Idle
-            RoboPrefs.setLastInsight(context, linhas.joinToString(" "))
-            if (liveActive) speakAndRelisten("Pronto. " + linhas.joinToString(" "))
+            val resumo = linhas.joinToString(" ")
+            RoboPrefs.setLastInsight(context, resumo)
+            if (liveActive) speakAndRelisten("Pronto. $resumo")
         }
     }
 
-    fun askBot() {
+    /** Trata respostas do cérebro próprio do Muvo sem mencionar "sem IA" no modo Live. */
+    fun formatServerReply(bruto: String, perguntaNorm: String): String {
+        val fallback = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+        if (!fallback) return bruto
+        if (FALA_DA_TELA.containsMatchIn(perguntaNorm)) return describe()
+        return "Ainda estou aprendendo essa pergunta. Posso ver os valores da sua tela, atualizar seu saldo, mostrar sua carteira, explicar termos como CDI e CDB ou calcular rendimentos."
+    }
+
+    fun askBot(perguntaNorm: String) {
         mode = PanelMode.Thinking
         setLiveBridgeState("thinking")
         val history = items.mapNotNull {
@@ -528,25 +526,30 @@ private fun RoboPanelScreen(
         }
         scope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { MuvoApi(context).botChat(history, "robo").reply } }
-            result.onSuccess {
-                RoboPrefs.setLastInsight(context, it)
-                reply(it)
-                if (liveActive) speakAndRelisten(it)
-            }.onFailure {
-                error = "Não consegui responder. Tente de novo."
+            result.onSuccess { bruto ->
+                val resposta = formatServerReply(bruto, perguntaNorm)
+                if (!RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")) {
+                    RoboPrefs.setLastInsight(context, resposta)
+                }
+                replyAndMaybeSpeak(resposta)
+            }.onFailure { err ->
+                val msg = err.message?.takeIf { it.isNotBlank() } ?: "Não consegui responder agora. Tente de novo."
+                error = msg
                 mode = PanelMode.Idle
+                if (liveActive) setLiveBridgeState("idle")
             }
         }
     }
 
     /**
-     * Turno do modo Live: envia a fala + screenshot atual ao backend multimodal
-     * (visão em tempo real), fala a resposta e reabre a escuta automaticamente.
+     * Turno do modo Live: usa leitura local da tela + cérebro próprio do Muvo,
+     * responde falando e reabre a escuta automaticamente.
      */
     fun sendLive(raw: String) {
         val text = raw.trim()
-        if (text.isBlank() || mode == PanelMode.Thinking || mode == PanelMode.Speaking) return
+        if (text.isBlank() || mode == PanelMode.Thinking) return
         stopVoice()
+        speaker.stop()
         input = ""
         error = null
         addUser(text)
@@ -565,51 +568,8 @@ private fun RoboPanelScreen(
         when {
             pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
             QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
-            else -> {
-                mode = PanelMode.Thinking
-                setLiveBridgeState("thinking")
-                val previous = items.dropLast(1).mapNotNull {
-                    when (it) {
-                        is UserItem -> BotMessage("user", it.text)
-                        is MuvoItem -> BotMessage("assistant", it.text)
-                        else -> null
-                    }
-                }
-                scope.launch {
-                    val jpeg = withContext(Dispatchers.IO) { screenshotJpeg() }
-                    val result = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val api = MuvoApi(context)
-                            if (!jpeg.isNullOrBlank()) api.botChatComTela(text, jpeg, previous).reply
-                            else api.botChat(listOf(BotMessage("user", text)), "robo").reply
-                        }
-                    }
-                    result.onSuccess { bruto ->
-                        val semIA = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
-                        val resposta = when {
-                            !semIA -> bruto
-                            QUER_VER.containsMatchIn(n) -> describe()
-                            else -> "Ainda não converso livremente: a IA do servidor está desligada. " +
-                                "Diga \"o que você vê\" ou \"atualizar rendimento\"."
-                        }
-                        if (!semIA) RoboPrefs.setLastInsight(context, resposta)
-                        reply(resposta)
-                        speakAndRelisten(resposta)
-                    }.onFailure {
-                        error = "Não consegui responder. Tente de novo."
-                        mode = PanelMode.Idle
-                        if (liveActive) {
-                            liveErrors += 1
-                            if (liveErrors >= 2) stopLive() else {
-                                scope.launch {
-                                    delay(1_200)
-                                    if (liveActive) relistenFn()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            QUER_VER.containsMatchIn(n) -> replyAndMaybeSpeak(describe())
+            else -> askBot(n)
         }
     }
 
@@ -626,12 +586,16 @@ private fun RoboPanelScreen(
             pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
             QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
             QUER_VER.containsMatchIn(n) -> reply(describe())
-            else -> askBot()
+            else -> askBot(n)
         }
     }
 
     fun startListen() {
-        if (mode == PanelMode.Thinking || mode == PanelMode.Listening || mode == PanelMode.Speaking) return
+        if (mode == PanelMode.Thinking || mode == PanelMode.Listening) return
+        if (mode == PanelMode.Speaking) {
+            speaker.stop()
+            mode = PanelMode.Idle
+        }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
@@ -657,15 +621,19 @@ private fun RoboPanelScreen(
             onError = { msg, code ->
                 mode = PanelMode.Idle
                 if (liveActive) {
-                    liveErrors += 1
-                    if (liveErrors < 2) {
+                    val silencio = code == SpeechRecognizer.ERROR_NO_MATCH ||
+                        code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    if (silencio && liveErrors < 1) {
+                        liveErrors += 1
                         scope.launch {
-                            delay(1_200)
-                            if (liveActive) startListen()
+                            delay(650)
+                            if (liveActive && mode == PanelMode.Idle) startListen()
                         }
                     } else {
-                        stopLive()
-                        error = msg
+                        // Fica pronto dentro do Live sem fechar: basta tocar no microfone para continuar.
+                        liveErrors = 0
+                        setLiveBridgeState("idle")
+                        error = if (silencio) null else msg
                     }
                 } else if (RoboVoiceListener.usarFallback(code) && !triedSystemSpeech) {
                     triedSystemSpeech = true
@@ -699,24 +667,29 @@ private fun RoboPanelScreen(
     }
     BackHandler { onClose() }
 
-    // Abertura rápida: captura o quadro limpo antes do card brotar ao lado do orbe.
-    // O serviço já mantém a leitura OCR em tempo real com o painel fechado; aqui só o thumbnail.
+    // Captura o quadro limpo IMEDIATAMENTE antes do painel ficar visível e SEMPRE lê o OCR atual.
     LaunchedEffect(Unit) {
-        delay(240)
-        val frame = if (RoboCaptureBridge.sharing) withContext(Dispatchers.IO) { RoboCaptureBridge.frame() } else null
+        var frame = if (RoboCaptureBridge.sharing) withContext(Dispatchers.IO) { RoboCaptureBridge.frame() } else null
+        if (frame == null && RoboCaptureBridge.sharing) {
+            delay(180)
+            frame = withContext(Dispatchers.IO) { RoboCaptureBridge.frame() }
+        }
         RoboCaptureBridge.onPanelOpened()
         ready = true
         if (frame != null) {
-            val thumb = Bitmap.createScaledBitmap(frame, frame.width / 4, frame.height / 4, true).asImageBitmap()
-            val fresh = RoboCaptureBridge.latestReading
-                ?.takeIf { SystemClock.elapsedRealtime() - RoboCaptureBridge.latestReadingAtElapsed < 15_000 }
-            vision = Vision.Ready(thumb, fresh, done = fresh != null)
-            if (fresh == null) {
-                val lido = withContext(Dispatchers.IO) { runCatching { RoboScreenReader.read(frame) }.getOrNull() }
-                if (lido != null) RoboCaptureBridge.setLatestReading(lido)
-                vision = Vision.Ready(thumb, lido, done = true)
-            }
+            val thumb = Bitmap.createScaledBitmap(
+                frame,
+                (frame.width / 4).coerceAtLeast(1),
+                (frame.height / 4).coerceAtLeast(1),
+                true,
+            ).asImageBitmap()
+            val preview = RoboCaptureBridge.latestReading
+                ?.takeIf { SystemClock.elapsedRealtime() - RoboCaptureBridge.latestReadingAtElapsed < 3_000 }
+            vision = Vision.Ready(thumb, preview, done = false)
+            val lido = withContext(Dispatchers.IO) { runCatching { RoboScreenReader.read(frame) }.getOrNull() }
             frame.recycle()
+            if (lido != null) RoboCaptureBridge.setLatestReading(lido)
+            vision = Vision.Ready(thumb, lido ?: preview, done = true)
         }
         if (live) startLive() else if (autoListen) startListen()
     }
@@ -775,8 +748,14 @@ private fun RoboPanelScreen(
             .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val targetMaxH = (maxHeight * if (expandedHeight) 0.78f else 0.46f)
-                .coerceAtLeast(250.dp)
+            val pendingSync = items.lastOrNull { it is SyncItem && it.result == null } as? SyncItem
+            val targetMaxH = (maxHeight * when {
+                liveActive && pendingSync != null -> 0.72f
+                liveActive -> 0.48f
+                expandedHeight -> 0.78f
+                else -> 0.46f
+            })
+                .coerceAtLeast(220.dp)
                 .coerceAtMost(maxHeight)
             val anchorDp = remember(anchorYPx, maxHeight) {
                 if (anchorYPx >= 0) with(density) { anchorYPx.toDp() } - 48.dp
@@ -833,18 +812,45 @@ private fun RoboPanelScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (liveActive) {
-                        val ultima = items.lastOrNull { it is MuvoItem } as? MuvoItem
-                        val legenda = when (mode) {
-                            PanelMode.Listening -> input.ifBlank { "Pode falar…" }
-                            PanelMode.Thinking -> "Olhando sua tela…"
-                            else -> ultima?.let { RoboSpeaker.textoParaFalar(it.text) }.orEmpty()
-                                .ifBlank { "Diga \"encerrar\" para parar." }
+                        val ultimaFala = items.lastOrNull { it is UserItem } as? UserItem
+                        val ultimaResposta = items.lastOrNull { it is MuvoItem } as? MuvoItem
+                        val heard = when {
+                            mode == PanelMode.Listening && input.isNotBlank() -> input
+                            else -> ultimaFala?.text
+                        }
+                        val caption = when (mode) {
+                            PanelMode.Listening -> if (input.isNotBlank()) "Ouvindo…" else "Pode falar… pergunte sobre a tela ou sua carteira"
+                            PanelMode.Thinking -> "Consultando o Muvo…"
+                            PanelMode.Speaking -> ultimaResposta?.let { RoboSpeaker.textoParaFalar(it.text) }.orEmpty()
+                                .ifBlank { "Respondendo…" }
+                            PanelMode.Idle -> ultimaResposta?.let { RoboSpeaker.textoParaFalar(it.text) }.orEmpty()
+                                .ifBlank { "Toque no microfone para falar" }
                         }
                         LiveBody(
                             mode = mode,
-                            caption = legenda,
+                            heard = heard,
+                            caption = caption,
                             vision = vision,
+                            pendingSync = pendingSync,
                             error = error,
+                            onApplySync = { item -> applySync(item) },
+                            onTapValue = { runUpdate() },
+                            onEnableShare = {
+                                stopLive()
+                                onClose()
+                                RoboOverlayService.startModernFlow(context)
+                            },
+                            onMic = {
+                                when (mode) {
+                                    PanelMode.Listening -> {
+                                        stopVoice()
+                                        setLiveBridgeState("idle")
+                                    }
+                                    PanelMode.Speaking -> startListen()
+                                    PanelMode.Idle -> startListen()
+                                    PanelMode.Thinking -> Unit
+                                }
+                            },
                             onChat = { stopLive() },
                             onStop = { stopLive(); onClose() },
                         )
@@ -904,7 +910,14 @@ private fun RoboPanelScreen(
                     }
 
                     // Faixa compacta de visão de tela
-                    CompactVisionPill(vision, live = liveActive)
+                    CompactVisionPill(
+                        vision = vision,
+                        live = liveActive,
+                        onEnableShare = {
+                            onClose()
+                            RoboOverlayService.startModernFlow(context)
+                        },
+                    )
 
                     // Conversa
                     LazyColumn(
@@ -1162,13 +1175,19 @@ private fun CompanionGlowingOrb(
 // Peças compactas do chat flutuante
 // ---------------------------------------------------------------------------------------------
 
-/** Cartão compacto do Modo Live: onda de voz viva, legenda curta e dois botões. */
+/** Cartão compacto do Modo Live: visão real da tela + onda de voz viva + controles diretos. */
 @Composable
 private fun LiveBody(
     mode: PanelMode,
+    heard: String?,
     caption: String,
     vision: Vision,
+    pendingSync: SyncItem?,
     error: String?,
+    onApplySync: (SyncItem) -> Unit,
+    onTapValue: () -> Unit,
+    onEnableShare: () -> Unit,
+    onMic: () -> Unit,
     onChat: () -> Unit,
     onStop: () -> Unit,
 ) {
@@ -1177,7 +1196,7 @@ private fun LiveBody(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (mode == PanelMode.Listening) 900 else 1_500, easing = LinearEasing),
+            animation = tween(if (mode == PanelMode.Listening) 850 else 1_450, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "phase",
@@ -1185,60 +1204,60 @@ private fun LiveBody(
     val blink by infinite.animateFloat(
         initialValue = 0.35f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(750, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "blink",
     )
     val amp by animateFloatAsState(
         targetValue = when (mode) {
             PanelMode.Listening -> 1f
-            PanelMode.Speaking -> 0.8f
+            PanelMode.Speaking -> 0.85f
             PanelMode.Thinking -> 0.45f
-            PanelMode.Idle -> 0.18f
+            PanelMode.Idle -> 0.14f
         },
-        animationSpec = tween(300),
+        animationSpec = tween(260),
         label = "amp",
     )
     val colors = when (mode) {
         PanelMode.Listening -> listOf(ORB_VIOLET, Color(0xFFE879F9))
         PanelMode.Thinking -> listOf(ORB_AMBER, ORB_VIOLET)
         PanelMode.Speaking -> listOf(ORB_CYAN, ORB_EMERALD)
-        PanelMode.Idle -> listOf(ORB_VIOLET, ORB_CYAN)
+        PanelMode.Idle -> listOf(ORB_EMERALD, ORB_CYAN)
     }
-    val status = when (mode) {
+    val statusLabel = when (mode) {
         PanelMode.Listening -> "Ouvindo"
         PanelMode.Thinking -> "Pensando"
         PanelMode.Speaking -> "Falando"
         PanelMode.Idle -> "Pronto"
     }
-    val seen = (vision as? Vision.Ready)?.let { v ->
-        val r = v.reading
-        when {
-            !v.done -> "Lendo a tela"
-            r == null || r.isBlank -> "Tela sem texto"
-            r.bank != null -> "Vendo ${r.bank}"
-            else -> "Vendo sua tela"
-        }
-    } ?: "Sem tela"
+    val statusColor = when (mode) {
+        PanelMode.Listening -> ORB_VIOLET
+        PanelMode.Thinking -> ORB_AMBER
+        PanelMode.Speaking -> ORB_CYAN
+        PanelMode.Idle -> ORB_EMERALD
+    }
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Topo compacto: selo AO VIVO + status + visão da tela com miniatura
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val badge = RoundedCornerShape(999.dp)
             Row(
                 modifier = Modifier
                     .clip(badge)
-                    .background(Color(0x26F87171))
+                    .background(Color(0x28F87171))
                     .border(1.dp, Color(0x66F87171), badge)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -1246,78 +1265,209 @@ private fun LiveBody(
                         .clip(CircleShape)
                         .background(Color(0xFFF87171).copy(alpha = blink)),
                 )
-                Text("AO VIVO", style = SiteMicro.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold), color = Color(0xFFFECACA))
-            }
-            Text(
-                "$status · $seen",
-                style = SiteMicro.copy(fontSize = 11.sp),
-                color = SITE_MUTED,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-        ) {
-            val bars = 17
-            val gap = 4.dp.toPx()
-            val barW = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(2f)
-            val midY = size.height / 2f
-            for (i in 0 until bars) {
-                val x = i * (barW + gap)
-                val envelope = 1f - abs(i - (bars - 1) / 2f) / ((bars - 1) / 2f) * 0.72f
-                val wave = abs(sin(phase * 1.0 + i * 0.62)).toFloat() * 0.65f +
-                    abs(sin(phase * 2.0 + i * 1.3)).toFloat() * 0.35f
-                val h = (size.height * (0.10f + 0.90f * wave * envelope * amp)).coerceAtLeast(barW)
-                drawRoundRect(
-                    brush = Brush.verticalGradient(colors, startY = midY - h / 2f, endY = midY + h / 2f),
-                    topLeft = Offset(x, midY - h / 2f),
-                    size = Size(barW, h),
-                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                Text(
+                    "LIVE",
+                    style = SiteMicro.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
+                    color = Color(0xFFFECACA),
                 )
             }
+            Text(
+                statusLabel,
+                style = SiteMicro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                color = statusColor,
+                maxLines = 1,
+            )
+            Text("·", style = SiteMicro.copy(fontSize = 11.sp), color = SITE_MUTED)
+            when (vision) {
+                is Vision.Off -> {
+                    Text(
+                        "Ativar tela",
+                        style = SiteMicro.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                        color = ORB_AMBER,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0x1FFB923C))
+                            .clickable(onClick = onEnableShare)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                    )
+                }
+                is Vision.Ready -> {
+                    Image(
+                        bitmap = vision.thumb,
+                        contentDescription = "Miniatura da tela",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(14.dp)
+                            .height(20.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .border(0.7.dp, Color(0x66A78BFA), RoundedCornerShape(3.dp)),
+                    )
+                    val r = vision.reading
+                    val seen = when {
+                        !vision.done -> "Lendo tela…"
+                        r == null || r.isBlank -> "Tela protegida"
+                        r.bank != null && r.values.isNotEmpty() -> "${r.bank} · ${r.values.size} valor(es)"
+                        r.bank != null -> r.bank
+                        r.values.isNotEmpty() -> "${r.values.size} valor(es)"
+                        else -> "Vendo tela"
+                    }
+                    Text(
+                        seen,
+                        style = SiteMicro.copy(fontSize = 11.sp),
+                        color = SITE_FOREGROUND.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // Chips dos valores detectados na tela (confirmação visual imediata + toque para atualizar)
+        val detectedValues = (vision as? Vision.Ready)?.reading?.values.orEmpty()
+        if (detectedValues.isNotEmpty() && pendingSync == null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                detectedValues.take(5).forEach { v ->
+                    val chipShape = RoundedCornerShape(999.dp)
+                    val label = v.label.takeIf { it.isNotBlank() }?.take(14)
+                    val text = if (label != null) "$label · ${moeda(v.amount)}" else moeda(v.amount)
+                    Row(
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(Color(0x1E4ADE80))
+                            .border(1.dp, Color(0x4D4ADE80), chipShape)
+                            .clickable(onClick = onTapValue)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        StatusDot(ORB_EMERALD)
+                        Text(
+                            text,
+                            style = SiteMicro.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                            color = Color(0xFFDCFCE7),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Onda de voz compacta com brilho reativo ao estado
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(colors.first().copy(alpha = 0.16f), Color(0x10FFFFFF), Color.Transparent),
+                    ),
+                )
+                .padding(vertical = 8.dp, horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp),
+            ) {
+                val bars = 19
+                val gap = 4.dp.toPx()
+                val barW = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(2.2f)
+                val midY = size.height / 2f
+                for (i in 0 until bars) {
+                    val x = i * (barW + gap)
+                    val envelope = 1f - abs(i - (bars - 1) / 2f) / ((bars - 1) / 2f) * 0.70f
+                    val wave = abs(sin(phase * 1.0 + i * 0.58)).toFloat() * 0.65f +
+                        abs(sin(phase * 2.1 + i * 1.25)).toFloat() * 0.35f
+                    val h = (size.height * (0.12f + 0.88f * wave * envelope * amp)).coerceAtLeast(barW)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(colors, startY = midY - h / 2f, endY = midY + h / 2f),
+                        topLeft = Offset(x, midY - h / 2f),
+                        size = Size(barW, h),
+                        cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                    )
+                }
+            }
+        }
+
+        if (!heard.isNullOrBlank()) {
+            Text(
+                "“$heard”",
+                style = SiteMicro.copy(fontSize = 11.5.sp),
+                color = Color(0xFFD8B4FE),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         Text(
             caption,
-            style = SiteBody.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
+            style = SiteBody.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = SITE_FOREGROUND,
             textAlign = TextAlign.Center,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 38.dp)
                 .animateContentSize(),
         )
+
+        if (pendingSync != null) {
+            SyncCard(pendingSync, onApply = { onApplySync(pendingSync) })
+        }
 
         error?.let {
             Text(it, style = SiteMicro.copy(fontSize = 11.sp), color = Color(0xFFFF8A80), textAlign = TextAlign.Center)
         }
 
+        // Barra inferior compacta: Microfone (falar/interromper), Chat e Encerrar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val pill = RoundedCornerShape(999.dp)
+            val micActive = mode == PanelMode.Listening
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (micActive) ORB_VIOLET_SOLID else Color(0x2B8B5CF6))
+                    .border(1.2.dp, if (micActive) Color(0xFFE9D5FF) else ORB_VIOLET, CircleShape)
+                    .clickable(enabled = mode != PanelMode.Thinking, onClick = onMic)
+                    .semantics {
+                        contentDescription = when (mode) {
+                            PanelMode.Listening -> "Pausar microfone"
+                            PanelMode.Speaking -> "Interromper e falar"
+                            else -> "Falar agora"
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.Mic, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
             Row(
                 modifier = Modifier
                     .clip(pill)
                     .background(Color(0x1FFFFFFF))
                     .border(1.dp, ORB_SURFACE_BORDER, pill)
                     .clickable(onClick = onChat)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .padding(horizontal = 13.dp, vertical = 9.dp)
                     .semantics { contentDescription = "Voltar para o chat" },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(Lucide.MessageCircle, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(15.dp))
-                Text("Chat", style = SiteBodyStrong.copy(fontSize = 12.5.sp), color = SITE_FOREGROUND)
+                Icon(Lucide.MessageCircle, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(14.dp))
+                Text("Chat", style = SiteBodyStrong.copy(fontSize = 12.sp), color = SITE_FOREGROUND)
             }
             Row(
                 modifier = Modifier
@@ -1325,7 +1475,7 @@ private fun LiveBody(
                     .clip(pill)
                     .background(Color(0xFFDC2626))
                     .clickable(onClick = onStop)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
                     .semantics { contentDescription = "Encerrar Live" },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -1333,16 +1483,20 @@ private fun LiveBody(
                 Image(
                     painter = painterResource(R.drawable.ic_pip_close),
                     contentDescription = null,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.size(12.dp),
                 )
-                Text("  Encerrar", style = SiteBodyStrong.copy(fontSize = 12.5.sp), color = Color.White)
+                Text("  Encerrar", style = SiteBodyStrong.copy(fontSize = 12.sp), color = Color.White)
             }
         }
     }
 }
 
 @Composable
-private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
+private fun CompactVisionPill(
+    vision: Vision,
+    live: Boolean = false,
+    onEnableShare: () -> Unit = {},
+) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -1350,6 +1504,7 @@ private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
             .clip(shape)
             .background(ORB_SURFACE)
             .border(1.dp, ORB_SURFACE_BORDER, shape)
+            .clickable(enabled = vision is Vision.Off, onClick = onEnableShare)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1358,9 +1513,9 @@ private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
             is Vision.Off -> {
                 StatusDot(ORB_AMBER)
                 Text(
-                    "Tela não compartilhada",
+                    "Tela não compartilhada · toque para ativar",
                     style = SiteMicro.copy(fontSize = 11.5.sp),
-                    color = SITE_MUTED,
+                    color = ORB_AMBER,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -1381,9 +1536,9 @@ private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
                 val base = when {
                     !vision.done -> "Lendo a tela no aparelho…"
                     r == null || r.isBlank -> "Tela protegida ou sem texto"
-                    r.bank != null && r.values.isNotEmpty() -> "${r.bank} · ${r.conta.size + r.invest.size} valor(es)"
+                    r.bank != null && r.values.isNotEmpty() -> "${r.bank} · ${r.values.size} valor(es)"
                     r.bank != null -> "Vendo ${r.bank}"
-                    r.values.isNotEmpty() -> "${r.conta.size + r.invest.size} valor(es) na tela"
+                    r.values.isNotEmpty() -> "${r.values.size} valor(es) na tela"
                     else -> "Vendo sua tela"
                 }
                 val title = if (live) "Ao vivo · $base" else base
@@ -1581,7 +1736,11 @@ private fun SyncRowView(row: SyncRow, targets: List<SyncTarget>, locked: Boolean
             }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val tipo = if (row.value.kind == ValueKind.CONTA) "No banco" else "Investido"
+            val tipo = when (row.value.kind) {
+                ValueKind.CONTA -> "No banco"
+                ValueKind.INVEST -> "Investido"
+                ValueKind.OUTRO -> "Na tela"
+            }
             Text(
                 listOf(tipo, row.value.label.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
                 style = SiteMicro.copy(fontSize = 11.sp),

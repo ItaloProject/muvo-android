@@ -118,6 +118,14 @@ class RoboOverlayService : Service() {
                     RoboPipActivity.dismiss()
                 }
             }
+            else -> {
+                // Novo consentimento de tela com o serviço já em pé: inicia a captura agora.
+                maybeStartCapture()
+                attachOrb()
+                floatingOrb?.setSharing(sharing)
+                RoboPipActivity.updateSharing(sharing)
+                updateNotification(statusText())
+            }
         }
         return START_STICKY
     }
@@ -191,8 +199,10 @@ class RoboOverlayService : Service() {
     private fun startVisionLoop() {
         visionJob?.cancel()
         visionJob = scope.launch {
+            var first = true
             while (isActive) {
-                delay(VISION_INTERVAL_MS)
+                delay(if (first) 1_200L else VISION_INTERVAL_MS)
+                first = false
                 if (!sharing || RoboCaptureBridge.panelVisible) continue
                 val frame = RoboCaptureBridge.frame() ?: continue
                 val reading = withContext(Dispatchers.IO) {
@@ -200,10 +210,11 @@ class RoboOverlayService : Service() {
                 }
                 frame.recycle()
                 if (reading == null) continue
-                // Telas do próprio Muvo mencionam "Nubank" no cartão do ROBO: não é banco em foco.
-                if (reading.lines.any { RoboScreenReader.norm(it).contains("muvo") }) continue
+                // Sempre salva a leitura atual (inclusive em telas do Muvo, para enxergar valores).
                 RoboCaptureBridge.setLatestReading(reading)
-                if (reading.bank != null) {
+                // Telas do próprio Muvo mencionam "Nubank" no cartão do ROBO: não entra em modo banco/PiP.
+                val isMuvoScreen = reading.lines.any { RoboScreenReader.norm(it).contains("muvo") }
+                if (reading.bank != null && !isMuvoScreen) {
                     RoboPrefs.setLastBank(this@RoboOverlayService, reading.bank)
                     bankHits += 1
                     clearHits = 0
@@ -232,9 +243,10 @@ class RoboOverlayService : Service() {
             capturer = RoboScreenCapturer(this, projection).also {
                 it.onStopped = {
                     mainHandler.post {
+                        Log.w(TAG, "screen share projection stopped by system")
                         sharing = false
                         capturer = null
-                        RoboCaptureBridge.clear()
+                        RoboCaptureBridge.clearCapture()
                         floatingOrb?.setSharing(false)
                         RoboPipActivity.updateSharing(false)
                         downgradeForegroundType()
@@ -282,7 +294,7 @@ class RoboOverlayService : Service() {
         runCatching { capturer?.release() }
         capturer = null
         sharing = false
-        RoboCaptureBridge.clear()
+        RoboCaptureBridge.clearCapture()
     }
 
     private fun statusText(): String = when {
@@ -369,7 +381,7 @@ class RoboOverlayService : Service() {
 
     companion object {
         private const val TAG = "RoboOverlay"
-        private const val VISION_INTERVAL_MS = 6_000L
+        private const val VISION_INTERVAL_MS = 4_000L
         private const val BANK_HITS_TO_SWITCH = 2
         private const val CLEAR_HITS_TO_SWITCH = 2
         const val CHANNEL_ID = "muvo_robo"

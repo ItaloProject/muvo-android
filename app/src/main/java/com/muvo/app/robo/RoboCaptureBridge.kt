@@ -74,16 +74,21 @@ object RoboCaptureBridge {
         chatHistory.clear()
     }
 
-    fun clear() {
+    /** Limpa apenas o estado da captura (mantém callbacks do serviço vivos). */
+    fun clearCapture() {
         frameProvider = null
-        onPanelChanged = null
-        onLiveChanged = null
-        panelVisible = false
         sharing = false
-        liveActive = false
-        liveState = "idle"
         latestReading = null
         latestReadingAtElapsed = 0L
         bankMode = false
+    }
+
+    fun clear() {
+        clearCapture()
+        onPanelChanged = null
+        onLiveChanged = null
+        panelVisible = false
+        liveActive = false
+        liveState = "idle"
     }
 }

@@ -1,6 +1,7 @@
 package com.muvo.app.robo
 
 import android.graphics.Bitmap
+import android.util.Log
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -22,6 +23,11 @@ data class ScreenReading(
 ) {
     val conta: List<ScreenValue> get() = values.filter { it.kind == ValueKind.CONTA }
     val invest: List<ScreenValue> get() = values.filter { it.kind == ValueKind.INVEST }
+    /** Valores elegíveis para sincronizar (conta + investimento; ou valores em R$ que não são fatura/limite). */
+    val syncable: List<ScreenValue>
+        get() = (conta + invest).ifEmpty {
+            values.filter { !RoboScreenReader.isDebtOrCard(it.label) }
+        }
     val isBlank: Boolean get() = lines.isEmpty()
 }
 
@@ -31,6 +37,7 @@ data class ScreenReading(
  */
 object RoboScreenReader {
 
+    private const val TAG = "RoboScreenReader"
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     private class OcrLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int) {
@@ -38,8 +45,8 @@ object RoboScreenReader {
         val centerY get() = (top + bottom) / 2
     }
 
-    // "R$ 1.234,56", e "RS"/"R5" que o OCR troca pelo cifrão. Valor de percentual (5,56%) fica de fora.
-    private val DINHEIRO = Regex("""R[${'$'}S5]\s?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d|\s?%)""")
+    // "R$ 1.234,56", tolerando falhas comuns de OCR ("RS", "R5", "R§", espaço entre R e $, ponto nos centavos).
+    private val DINHEIRO = Regex("""R\s?[${'$'}S5§]\s*(\d{1,3}(?:\.\d{3})+|\d+)\s*[,.]\s*(\d{2})(?!\d|\s?%)""")
 
     private val BANCOS = listOf(
         "Nubank" to listOf("nubank", "nucoin", "nu conta", "ultravioleta"),
@@ -60,15 +67,23 @@ object RoboScreenReader {
         "Will Bank" to listOf("will bank", "willbank"),
     )
 
-    private val PALAVRAS_OUTRO = listOf("fatura", "cartao", "limite", "parcel", "vencimento", "emprestimo", "divida", "boleto", "pix", "cashback")
+    private val PALAVRAS_OUTRO = listOf(
+        "fatura", "cartao", "limite", "parcel", "vencimento", "emprestimo", "divida", "boleto", "pix", "cashback",
+    )
     private val PALAVRAS_INVEST = listOf(
         "invest", "guardad", "caixinha", "cofrinho", "rendend", "rendimento", "aplica", "turbo",
         "poupanc", "cdb", "lci", "lca", "tesouro", "patrimonio", "reserva", "renda fixa", "acoes", "fii",
+        "carteira", "provento", "dividendo", "fundo", "cripto", "bolsa", "valor total", "liquidez", "cdi", "total",
     )
-    private val PALAVRAS_CONTA = listOf("saldo", "conta", "disponivel", "dinheiro")
+    private val PALAVRAS_CONTA = listOf("saldo", "conta", "disponivel", "dinheiro", "corrente", "caixa")
 
     fun norm(texto: String): String =
         Normalizer.normalize(texto.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    fun isDebtOrCard(rotulo: String): Boolean {
+        val n = norm(rotulo)
+        return PALAVRAS_OUTRO.any { n.contains(it) }
+    }
 
     /** Roda o OCR (chamar fora da thread principal). */
     fun read(bitmap: Bitmap): ScreenReading {
@@ -77,7 +92,13 @@ object RoboScreenReader {
             val box = l.boundingBox ?: return@mapNotNull null
             OcrLine(l.text.trim(), box.left, box.top, box.right, box.bottom)
         }.filter { it.text.isNotBlank() }
-        return interpret(lines)
+        val reading = interpret(lines)
+        Log.d(
+            TAG,
+            "OCR bank=${reading.bank} lines=${reading.lines.size} values=${reading.values.size} " +
+                "(conta=${reading.conta.size}, invest=${reading.invest.size})",
+        )
+        return reading
     }
 
     private fun interpret(lines: List<OcrLine>): ScreenReading {
@@ -99,24 +120,32 @@ object RoboScreenReader {
         return ScreenReading(banco, valores, lines.map { it.text })
     }
 
-    /** Rótulo: texto antes do valor na mesma linha; senão a linha à esquerda; senão a linha logo acima. */
+    /** Rótulo: texto antes do valor na mesma linha; à esquerda; logo acima; ou logo abaixo. */
     private fun rotuloDe(linha: OcrLine, inicioValor: Int, todas: List<OcrLine>): String {
         val antes = linha.text.substring(0, inicioValor).trim().trimEnd(':', '-', '·')
-        if (antes.length >= 3) return antes
+        if (antes.length >= 2) return antes
 
         val naMesmaLinha = todas.filter {
-            it !== linha && abs(it.centerY - linha.centerY) < linha.height * 0.8 && it.right <= linha.left + 12 &&
+            it !== linha && abs(it.centerY - linha.centerY) < linha.height * 0.9 && it.right <= linha.left + 20 &&
                 !DINHEIRO.containsMatchIn(it.text)
         }.maxByOrNull { it.right }
         if (naMesmaLinha != null) return naMesmaLinha.text
 
         val acima = todas.filter {
-            it !== linha && it.bottom <= linha.top + linha.height * 0.3 &&
-                linha.top - it.bottom < linha.height * 2.6 &&
-                (it.left <= linha.right && it.right >= linha.left || abs(it.left - linha.left) < 80) &&
+            it !== linha && it.bottom <= linha.top + linha.height * 0.35 &&
+                linha.top - it.bottom < linha.height * 4.2 &&
+                (it.left <= linha.right + 40 && it.right >= linha.left - 40 || abs(it.left - linha.left) < 160) &&
                 !DINHEIRO.containsMatchIn(it.text)
         }.maxByOrNull { it.bottom }
-        return acima?.text.orEmpty()
+        if (acima != null) return acima.text
+
+        val abaixo = todas.filter {
+            it !== linha && it.top >= linha.bottom - linha.height * 0.3 &&
+                it.top - linha.bottom < linha.height * 2.2 &&
+                (it.left <= linha.right + 40 && it.right >= linha.left - 40 || abs(it.left - linha.left) < 120) &&
+                !DINHEIRO.containsMatchIn(it.text)
+        }.minByOrNull { it.top }
+        return abaixo?.text.orEmpty()
     }
 
     private fun classificar(rotulo: String): ValueKind {

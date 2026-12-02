@@ -12,54 +12,28 @@ data class BotActionItem(val kind: String, val label: String)
 data class BotReply(val reply: String, val actions: List<BotActionItem>)
 
 /**
- * Conversa com o assistente pelo servidor (POST /api/bot/chat), a mesma do site.
- * A resposta pode demorar: o servidor usa até 60 segundos.
+ * Conversa com o assistente próprio do Muvo pelo servidor (POST /api/bot/chat), a mesma do site.
+ * Envia o histórico limpo para que o reconhecimento de intenções (carteira, meta, termos, contas)
+ * funcione exatamente como no site, sem depender de IA externa.
  */
 fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
-    val history = JSONArray()
+    val turns = ArrayList<BotMessage>()
     messages.takeLast(12).forEach { m ->
+        val clean = m.content.trim()
+        if (clean.isEmpty()) return@forEach
+        if (turns.isNotEmpty() && turns.last().role == m.role) turns.removeAt(turns.lastIndex)
+        turns.add(BotMessage(m.role, clean))
+    }
+    while (turns.isNotEmpty() && turns.first().role != "user") turns.removeAt(0)
+
+    val history = JSONArray()
+    turns.forEach { m ->
         history.put(JSONObject().put("role", m.role).put("content", m.content))
     }
     val body = JSONObject()
         .put("messages", history)
         .put("page", JSONObject().put("tela", tela))
-    return parseBotReply(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 90))
-}
-
-/**
- * Conversa com visão da tela compartilhada (fluxo tipo Gemini).
- * Envia JPEG base64 no page; o backend pode usar modelo multimodal.
- */
-fun MuvoApi.botChatComTela(
-    userText: String,
-    screenshotJpegBase64: String?,
-    previous: List<BotMessage> = emptyList(),
-): BotReply {
-    val prompt = buildString {
-        append(userText.trim().ifBlank {
-            "Olhe a tela que estou compartilhando e me explique o que é relevante para minhas finanças. Seja objetivo, em português."
-        })
-        append("\n\n(Contexto: compartilhamento de tela autorizado pelo usuário no modo ROBO do Muvo.)")
-    }
-    val turns = ArrayList<BotMessage>()
-    (previous.takeLast(8) + BotMessage("user", prompt)).forEach { m ->
-        if (turns.isNotEmpty() && turns.last().role == m.role) turns.removeAt(turns.lastIndex)
-        turns.add(m)
-    }
-    while (turns.isNotEmpty() && turns.first().role != "user") turns.removeAt(0)
-    val history = JSONArray()
-    turns.forEach { history.put(JSONObject().put("role", it.role).put("content", it.content)) }
-    val page = JSONObject()
-        .put("tela", "robo")
-        .put("mode", "screen_share")
-    if (!screenshotJpegBase64.isNullOrBlank()) {
-        page.put("screenshot_jpeg_base64", screenshotJpegBase64)
-        page.put("screenshot_mime", "image/jpeg")
-    }
-    val body = JSONObject()
-        .put("messages", history)
-        .put("page", page)
-    return parseBotReply(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 90))
+    return parseBotReply(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 60))
 }
 
 private fun parseBotReply(raw: String): BotReply {
