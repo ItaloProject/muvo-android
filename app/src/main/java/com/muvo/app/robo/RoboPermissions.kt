@@ -29,6 +29,10 @@ object RoboPermissions {
             PackageManager.PERMISSION_GRANTED
     }
 
+    fun supportsPip(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= 26 &&
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
     fun nextAction(context: Context): String = when {
         !canDrawOverlay(context) -> "overlay"
         !hasNotifications(context) -> "notifications"

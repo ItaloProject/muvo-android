@@ -10,25 +10,31 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.util.Rational
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
 import com.muvo.app.R
 
 /**
- * Chip PiP circular escuro. Toque / ação "Abrir" abre o painel (texto + voz).
- * Bancos escondem overlay; PiP permanece.
+ * Chip PiP horizontal compacto. Toque / ação "Abrir" abre o painel (texto + voz);
+ * fechar no "X" encerra o ROBO por completo. Permanece visível mesmo em apps de banco.
  */
 class RoboPipActivity : Activity() {
 
     private var started = false
     private var openingPanel = false
+    private var dismissedProgrammatically = false
     private var receiverRegistered = false
 
     private val pipActionReceiver = object : BroadcastReceiver() {
@@ -45,25 +51,7 @@ class RoboPipActivity : Activity() {
         current = this
         registerPipActions()
         val density = resources.displayMetrics.density
-        val pad = (12 * density).toInt()
-        val stroke = (2.5f * density).toInt().coerceAtLeast(2)
-
-        val root = object : FrameLayout(this) {
-            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-                super.onSizeChanged(w, h, oldw, oldh)
-                val side = (minOf(w, h) - pad * 2).coerceAtLeast((48 * density).toInt())
-                getChildAt(0)?.let { child ->
-                    val lp = child.layoutParams as LayoutParams
-                    if (lp.width != side || lp.height != side) {
-                        lp.width = side
-                        lp.height = side
-                        child.layoutParams = lp
-                    }
-                }
-            }
-        }.apply {
-            setBackgroundColor(Color.parseColor("#0D0D0D"))
-        }
+        val stroke = (2f * density).toInt().coerceAtLeast(2)
 
         val ring = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -71,13 +59,50 @@ class RoboPipActivity : Activity() {
             setStroke(stroke, Color.parseColor("#A78BFA"))
         }
 
-        val image = ImageView(this).apply {
+        val avatar = ImageView(this).apply {
             setImageResource(R.drawable.muvo_bot)
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = ring
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             contentDescription = "Abrir Muvo ROBO"
+        }
+
+        val title = TextView(this).apply {
+            text = "Muvo ROBO"
+            setTextColor(Color.parseColor("#FAFAFA"))
+            setTypeface(Typeface.DEFAULT_BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+        }
+
+        val subtitle = TextView(this).apply {
+            text = "Toque para abrir"
+            setTextColor(Color.parseColor("#A1A1AA"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            includeFontPadding = false
+        }
+
+        val textColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title)
+            addView(subtitle)
+        }
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val initialAvatar = (44 * density).toInt()
+            addView(avatar, LinearLayout.LayoutParams(initialAvatar, initialAvatar))
+            addView(
+                textColumn,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = (10 * density).toInt()
+                },
+            )
             setOnClickListener { expandToPanel(autoListen = false) }
             setOnLongClickListener {
                 expandToPanel(autoListen = true)
@@ -85,11 +110,50 @@ class RoboPipActivity : Activity() {
             }
         }
 
-        val initialSide = (96 * density).toInt()
-        root.addView(
-            image,
-            FrameLayout.LayoutParams(initialSide, initialSide, Gravity.CENTER),
-        )
+        val chipBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#0D0D0D"))
+            setStroke((1.5f * density).toInt().coerceAtLeast(1), Color.parseColor("#2E2640"))
+        }
+
+        val root = object : FrameLayout(this) {
+            override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+                super.onSizeChanged(w, h, oldw, oldh)
+                if (w <= 0 || h <= 0) return
+                val hPad = (w * 0.06f).toInt().coerceAtLeast((8 * density).toInt())
+                val vPad = (h * 0.12f).toInt().coerceAtLeast((6 * density).toInt())
+                row.setPadding(hPad, vPad, hPad, vPad)
+
+                val avatarSide = (h * 0.64f).toInt()
+                    .coerceIn((28 * density).toInt(), (72 * density).toInt())
+                val avatarLp = avatar.layoutParams as LinearLayout.LayoutParams
+                if (avatarLp.width != avatarSide || avatarLp.height != avatarSide) {
+                    avatarLp.width = avatarSide
+                    avatarLp.height = avatarSide
+                    avatar.layoutParams = avatarLp
+                }
+
+                val gap = (w * 0.04f).toInt().coerceIn((6 * density).toInt(), (16 * density).toInt())
+                val textLp = textColumn.layoutParams as LinearLayout.LayoutParams
+                if (textLp.marginStart != gap) {
+                    textLp.marginStart = gap
+                    textColumn.layoutParams = textLp
+                }
+
+                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, (h * 0.22f).coerceIn(11f * density, 22f * density))
+                subtitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, (h * 0.15f).coerceIn(9f * density, 15f * density))
+            }
+        }.apply {
+            background = chipBg
+            addView(
+                row,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Gravity.CENTER,
+                ),
+            )
+        }
+
         setContentView(
             root,
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -111,12 +175,15 @@ class RoboPipActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         openingPanel = false
+        dismissedProgrammatically = false
         enterPipIfPossible()
     }
 
     override fun onResume() {
         super.onResume()
-        if (!isInPictureInPictureMode && !openingPanel && !isFinishing) enterPipIfPossible()
+        if (!isInPictureInPictureMode && !openingPanel && !dismissedProgrammatically && !isFinishing) {
+            enterPipIfPossible()
+        }
     }
 
     override fun onPictureInPictureModeChanged(
@@ -129,7 +196,10 @@ class RoboPipActivity : Activity() {
                 // Expandiu o PiP: abre o painel de texto/voz e encerra a Activity PiP.
                 expandToPanel(autoListen = false)
             } else {
-                // Fechou o PiP (botão X ou arrastou para dispensar): não reabre o painel.
+                // Fechou o PiP pelo botão X ou arrastando para dispensar: encerra o ROBO por completo.
+                if (!openingPanel && !dismissedProgrammatically) {
+                    RoboOverlayService.stop(this)
+                }
                 finishAndRemoveTask()
             }
         }
@@ -137,7 +207,7 @@ class RoboPipActivity : Activity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!openingPanel && !isFinishing) enterPipIfPossible()
+        if (!openingPanel && !dismissedProgrammatically && !isFinishing) enterPipIfPossible()
     }
 
     private fun registerPipActions() {
@@ -164,7 +234,7 @@ class RoboPipActivity : Activity() {
 
     private fun enterPipIfPossible() {
         if (Build.VERSION.SDK_INT < 26) return
-        if (isInPictureInPictureMode || openingPanel || isFinishing) return
+        if (isInPictureInPictureMode || openingPanel || dismissedProgrammatically || isFinishing) return
         try {
             // Usa Broadcast interno recebido pela própria Activity visível em PiP
             // para evitar bloqueio BAL (result code 102) de PendingIntent.getActivity no Android 15.
@@ -207,14 +277,15 @@ class RoboPipActivity : Activity() {
                 ),
             )
             val builder = PictureInPictureParams.Builder()
-                .setAspectRatio(Rational(1, 1))
+                // Proporção horizontal mais fina suportada pelo Android (2.39:1), evitando o quadrado grande.
+                .setAspectRatio(Rational(239, 100))
                 .setActions(actions)
             if (Build.VERSION.SDK_INT >= 31) {
                 builder.setSeamlessResizeEnabled(true)
             }
             enterPictureInPictureMode(builder.build())
         } catch (_: Throwable) {
-            // Sem PiP: ainda assim o overlay/painel funcionam.
+            // Sem PiP: ainda assim o painel/notificação funcionam.
         }
     }
 
@@ -233,9 +304,12 @@ class RoboPipActivity : Activity() {
 
         @Volatile private var current: RoboPipActivity? = null
 
-        /** O painel aberto precisa do canto livre: o chip PiP ficava por cima dos botões. */
+        /** O painel aberto precisa do canto livre: fecha o chip PiP sem encerrar o ROBO. */
         fun dismiss() {
-            current?.let { it.runOnUiThread { it.finishAndRemoveTask() } }
+            current?.let {
+                it.dismissedProgrammatically = true
+                it.runOnUiThread { it.finishAndRemoveTask() }
+            }
         }
 
         fun intent(context: Context): Intent =

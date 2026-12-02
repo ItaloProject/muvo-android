@@ -48,10 +48,15 @@ class RoboOverlayService : Service() {
     private var capturer: RoboScreenCapturer? = null
     private var sharing = false
 
+    private val usePipOnly: Boolean
+        get() = RoboPermissions.supportsPip(this)
+
     private val keepAlive = object : Runnable {
         override fun run() {
-            ensureBubbleAttached()
-            mainHandler.postDelayed(this, 2_500L)
+            if (!usePipOnly) {
+                ensureBubbleAttached()
+                mainHandler.postDelayed(this, 2_500L)
+            }
         }
     }
 
@@ -66,14 +71,20 @@ class RoboOverlayService : Service() {
             RoboPrefs.setActive(this, true)
             RoboCaptureBridge.onPanelChanged = { visible ->
                 mainHandler.post {
-                    bubble?.visibility = if (visible) View.GONE else View.VISIBLE
-                    if (visible) RoboPipActivity.dismiss() else launchPipBubble()
+                    if (usePipOnly) {
+                        if (visible) RoboPipActivity.dismiss() else launchPipBubble()
+                    } else {
+                        bubble?.visibility = if (visible) View.GONE else View.VISIBLE
+                    }
                 }
             }
             maybeStartCapture()
-            attachBubble()
-            launchPipBubble()
-            mainHandler.postDelayed(keepAlive, 1_500L)
+            if (usePipOnly) {
+                launchPipBubble()
+            } else {
+                attachBubble()
+                mainHandler.postDelayed(keepAlive, 1_500L)
+            }
         } catch (t: Throwable) {
             Log.e(TAG, "onCreate failed", t)
             releaseCapture()
@@ -97,11 +108,10 @@ class RoboOverlayService : Service() {
                 updateNotification(statusText())
             }
             ACTION_SHOW_BUBBLE -> {
-                attachBubble()
-                launchPipBubble()
+                if (usePipOnly) launchPipBubble() else attachBubble()
             }
         }
-        ensureBubbleAttached()
+        if (!usePipOnly) ensureBubbleAttached()
         return START_STICKY
     }
 
