@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Muvo</string>
+    <string name="robo_channel_name">Muvo ROBO</string>
+    <string name="robo_channel_desc">Status do assistente em segundo plano</string>
+    <string name="robo_notif_title">Muvo ROBO ativo</string>
+    <string name="robo_notif_waiting">Bolha ativa · aguardando comando</string>
+    <string name="robo_notif_sharing">Tela compartilhada · toque na bolha/PiP ou use Texto/Falar na notificação</string>
+</resources>

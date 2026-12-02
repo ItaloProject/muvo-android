@@ -2,6 +2,7 @@ package com.muvo.app
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,6 +26,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    /** Sobe a cada intent do ROBO (bolha / notificação) para o Compose reagir. */
+    var roboIntentTick = mutableIntStateOf(0)
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -40,6 +46,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (intent?.getBooleanExtra(com.muvo.app.robo.RoboOverlayService.EXTRA_OPEN_ROBO, false) == true) {
+            roboIntentTick.intValue += 1
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        roboIntentTick.intValue += 1
     }
 }
 

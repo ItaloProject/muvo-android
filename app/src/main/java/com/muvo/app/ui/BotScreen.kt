@@ -1,5 +1,9 @@
 package com.muvo.app.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -61,6 +65,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -84,6 +89,9 @@ import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
 import com.muvo.app.data.respostaCalculadora
+import com.muvo.app.robo.RoboOverlayService
+import com.muvo.app.robo.RoboPermissions
+import com.muvo.app.robo.RoboPrefs
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -127,12 +135,18 @@ private val FormaErro = RoundedCornerShape(12.dp)
 fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: () -> Unit, perguntaInicial: String? = null) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
+    val context = LocalContext.current
     var lines by remember { mutableStateOf<List<ChatLine>>(emptyList()) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var generacao by remember { mutableIntStateOf(0) }
     var anuncio by remember { mutableStateOf("") }
+    var roboTick by remember { mutableIntStateOf(0) }
+    val roboAtivo = remember(roboTick) { RoboPrefs.isActive(context) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { roboTick += 1 }
 
     fun limparConversa() {
         generacao += 1
@@ -249,6 +263,42 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                     Text(SAUDACAO, style = TituloSaudacao, color = SITE_FOREGROUND)
                     Spacer(Modifier.height(4.dp))
                     Text(APRESENTACAO, style = TextoResposta, color = SITE_FOREGROUND.copy(alpha = 0.88f))
+                    Spacer(Modifier.height(10.dp))
+                    RoboModeCard(
+                        ativo = roboAtivo,
+                        onToggle = {
+                            if (roboAtivo) {
+                                RoboOverlayService.stop(context)
+                                roboTick += 1
+                                anuncio = "Modo ROBO encerrado"
+                                return@RoboModeCard
+                            }
+                            when (RoboPermissions.nextAction(context)) {
+                                "overlay" -> context.startActivity(RoboPermissions.overlaySettingsIntent(context))
+                                "notifications" -> {
+                                    val perms = buildList {
+                                        add(Manifest.permission.RECORD_AUDIO)
+                                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                                    }.toTypedArray()
+                                    permLauncher.launch(perms)
+                                }
+                                else -> {
+                                    if (!RoboPermissions.hasMic(context) || !RoboPermissions.hasNotifications(context)) {
+                                        val perms = buildList {
+                                            add(Manifest.permission.RECORD_AUDIO)
+                                            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                                        }.toTypedArray()
+                                        permLauncher.launch(perms)
+                                    }
+                                    // Fluxo Gemini: diálogo do sistema → compartilhar tela → bolha com visão.
+                                    RoboOverlayService.startModernFlow(context)
+                                    onClose()
+                                    anuncio = "Autorize compartilhar a tela com o Muvo"
+                                }
+                            }
+                            roboTick += 1
+                        },
+                    )
                     if (lines.isEmpty() && !busy) {
                         Spacer(Modifier.height(4.dp))
                         ListaSugestoes(enabled = !busy, onEscolher = { send(it) })
@@ -417,6 +467,49 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
     }
 }
 
+/** Card para ligar o ROBO moderno: bolha + visão de tela + voz. */
+@Composable
+private fun RoboModeCard(ativo: Boolean, onToggle: () -> Unit) {
+    val forma = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(SITE_CARD_BG)
+            .border(1.dp, SITE_CARD_BORDER, forma)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("MODO ROBO", style = SiteLabel, color = SITE_MUTED)
+        Text(
+            if (ativo) "Tela compartilhada · bolha/PiP ativos"
+            else "Como o Gemini: você autoriza compartilhar a tela; o Muvo vê o que aparece e responde por voz.",
+            style = SiteSub,
+            color = SITE_FOREGROUND,
+        )
+        Text(
+            "Toque na bolha abre texto + voz. Bancos escondem overlay — use o PiP ou a notificação.",
+            style = SiteMicro,
+            color = SITE_MUTED,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (ativo) SITE_DESTRUCTIVE else SITE_FOREGROUND)
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (ativo) "Encerrar ROBO" else "Compartilhar tela com o Muvo",
+                style = SiteBodyStrong,
+                color = if (ativo) Color.White else SITE_BACKGROUND,
+            )
+        }
+    }
+}
+
 @Composable
 private fun StatusPonto(ativo: Boolean) {
     Box(
@@ -464,7 +557,7 @@ private fun Assistente(conteudo: @Composable () -> Unit) {
 
 /** Pergunta do usuário: balão claro alinhado à direita. */
 @Composable
-private fun MensagemUsuario(texto: String) {
+internal fun MensagemUsuario(texto: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         Text(
             text = texto,
@@ -482,7 +575,7 @@ private fun MensagemUsuario(texto: String) {
 
 /** Texto da IA: parágrafos, listas e **negrito**. */
 @Composable
-private fun Resposta(texto: String, modifier: Modifier = Modifier) {
+internal fun Resposta(texto: String, modifier: Modifier = Modifier) {
     val numerado = Regex("^(\\d+)[.)]\\s+(.*)$")
     val marcado = Regex("^[-•*]\\s+(.*)$")
     val titulo = Regex("^#+\\s*")
@@ -504,7 +597,7 @@ private fun Resposta(texto: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ItemLista(marcador: String, conteudo: String) {
+internal fun ItemLista(marcador: String, conteudo: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = marcador,
@@ -567,7 +660,7 @@ private fun ListaSugestoes(enabled: Boolean = true, onEscolher: (String) -> Unit
 
 /** Follow-up curto após uma resposta: pílula compacta (não compete com o menu inicial). */
 @Composable
-private fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -590,7 +683,7 @@ private fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit
 }
 
 @Composable
-private fun PontosDigitando() {
+internal fun PontosDigitando() {
     val transicao = rememberInfiniteTransition(label = "pontos")
     Row(
         verticalAlignment = Alignment.CenterVertically,

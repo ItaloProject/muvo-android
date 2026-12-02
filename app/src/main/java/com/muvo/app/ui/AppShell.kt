@@ -1,5 +1,6 @@
 package com.muvo.app.ui
 
+
 import com.muvo.app.ui.icons.Lucide
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -32,14 +33,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
+import com.muvo.app.MainActivity
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.robo.RoboOverlayService
+import com.muvo.app.robo.RoboPrefs
 
 /** As cinco abas da navegação inferior, na mesma ordem do site. */
 enum class Tab(val label: String) {
@@ -89,6 +95,24 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var avisosOpen by remember { mutableStateOf(false) }
     // Com o teclado aberto, a barra e o FAB somem para o campo editado não ficar coberto.
     val tecladoAberto = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val context = LocalContext.current
+    val activity = context as? MainActivity
+    val roboTick = activity?.roboIntentTick?.intValue ?: 0
+
+    LaunchedEffect(roboTick) {
+        val intent = activity?.intent ?: return@LaunchedEffect
+        if (!intent.getBooleanExtra(RoboOverlayService.EXTRA_OPEN_ROBO, false)) return@LaunchedEffect
+        val showInsight = intent.getBooleanExtra(RoboOverlayService.EXTRA_SHOW_INSIGHT, false)
+        val insight = RoboPrefs.lastInsight(context)
+        botOpen = true
+        perguntaBot = if (showInsight && insight.isNotBlank()) {
+            "Sobre o último insight do ROBO: $insight"
+        } else {
+            null
+        }
+        intent.removeExtra(RoboOverlayService.EXTRA_OPEN_ROBO)
+        intent.removeExtra(RoboOverlayService.EXTRA_SHOW_INSIGHT)
+    }
 
     // Chat fora de Dialog: na Window da Activity os insets do IME funcionam; no Dialog afundava no teclado.
     Box(modifier = Modifier.fillMaxSize()) {

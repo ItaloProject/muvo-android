@@ -12,8 +12,8 @@ android {
         applicationId = "com.muvo.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildFeatures {
@@ -53,4 +53,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
+
+    // OCR local (modelo embutido): o Muvo lê a tela compartilhada sem enviar o print para fora do aparelho.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

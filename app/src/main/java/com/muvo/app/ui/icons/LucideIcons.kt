@@ -258,6 +258,15 @@ object Lucide {
         }
     }
 
+    /** lucide "mic": microfone do modo voz do ROBO. */
+    val Mic: ImageVector by lazy {
+        lucide("Mic") {
+            traco("M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z")
+            traco("M19 10v2a7 7 0 0 1-14 0v-2")
+            traco("M12 19v3")
+        }
+    }
+
     val CheckCircle2: ImageVector by lazy {
         lucide("CheckCircle2") {
             traco("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0")

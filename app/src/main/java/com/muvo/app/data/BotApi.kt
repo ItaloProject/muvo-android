@@ -23,8 +23,39 @@ fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
     val body = JSONObject()
         .put("messages", history)
         .put("page", JSONObject().put("tela", tela))
-    val response = JSONObject(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 90))
+    return parseBotReply(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 90))
+}
 
+/**
+ * Conversa com visão da tela compartilhada (fluxo tipo Gemini).
+ * Envia JPEG base64 no page; o backend pode usar modelo multimodal.
+ */
+fun MuvoApi.botChatComTela(
+    userText: String,
+    screenshotJpegBase64: String?,
+): BotReply {
+    val prompt = buildString {
+        append(userText.trim().ifBlank {
+            "Olhe a tela que estou compartilhando e me explique o que é relevante para minhas finanças. Seja objetivo, em português."
+        })
+        append("\n\n(Contexto: compartilhamento de tela autorizado pelo usuário no modo ROBO do Muvo.)")
+    }
+    val history = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
+    val page = JSONObject()
+        .put("tela", "robo")
+        .put("mode", "screen_share")
+    if (!screenshotJpegBase64.isNullOrBlank()) {
+        page.put("screenshot_jpeg_base64", screenshotJpegBase64)
+        page.put("screenshot_mime", "image/jpeg")
+    }
+    val body = JSONObject()
+        .put("messages", history)
+        .put("page", page)
+    return parseBotReply(request("POST", "/api/bot/chat", body, readTimeoutSeconds = 90))
+}
+
+private fun parseBotReply(raw: String): BotReply {
+    val response = JSONObject(raw)
     val actions = response.optJSONArray("actions")?.let { array ->
         (0 until array.length()).mapNotNull { i ->
             val a = array.getJSONObject(i)
@@ -36,6 +67,5 @@ fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
             }
         }
     }.orEmpty()
-
     return BotReply(reply = response.optString("reply"), actions = actions)
 }
