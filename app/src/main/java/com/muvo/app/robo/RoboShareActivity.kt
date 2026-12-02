@@ -31,6 +31,9 @@ class RoboShareActivity : Activity() {
             if (resultCode == RESULT_OK && data != null) {
                 RoboProjectionHolder.store(resultCode, data)
                 RoboOverlayService.start(this)
+                if (RoboPermissions.supportsPip(this)) {
+                    startActivity(RoboPipActivity.intent(this))
+                }
             } else {
                 RoboProjectionHolder.clear()
                 RoboPrefs.setActive(this, false)

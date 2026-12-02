@@ -491,7 +491,7 @@ private fun RoboModeCard(
             color = SITE_FOREGROUND,
         )
         Text(
-            "Toque na bolha para abrir chat ou voz ao lado dela (arraste ao X na base para encerrar). Em bancos como o Nubank, que ocultam bolhas por segurança, puxe a barra superior e toque em Muvo ROBO.",
+            "O orbe flutuante do Muvo fica visível inclusive sobre apps bancários como o Nubank. Arraste para a lateral se quiser recolher, toque para abrir chat ou voz e feche no X para encerrar.",
             style = SiteMicro,
             color = SITE_MUTED,
         )

@@ -25,11 +25,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
 /**
- * ROBO estilo Gemini: compartilhamento de tela + orbe flutuante dinâmico e animado.
+ * ROBO estilo Gemini: compartilhamento de tela + orbe Muvo em Picture-in-Picture (PiP).
  *
- * Usa apenas TYPE_APPLICATION_OVERLAY (sem AccessibilityService, mantendo compatibilidade total
- * com o antifraude de bancos como Nubank). Quando um banco oculta overlays temporariamente
- * (HIDE_NON_SYSTEM_OVERLAY_WINDOWS), a notificação fixa abre o chat flutuante em 1 toque.
+ * O PiP permanece visível mesmo sobre apps bancários (como o Nubank) que ocultam overlays comuns
+ * (HIDE_NON_SYSTEM_OVERLAY_WINDOWS), sem usar AccessibilityService (zero alertas de antifraude).
+ * Em aparelhos sem suporte a PiP, usa automaticamente o orbe em TYPE_APPLICATION_OVERLAY.
  */
 class RoboOverlayService : Service() {
 
@@ -38,6 +38,7 @@ class RoboOverlayService : Service() {
     private var floatingOrb: RoboFloatingOrb? = null
     private var capturer: RoboScreenCapturer? = null
     private var sharing = false
+    private var usePip = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,17 +46,28 @@ class RoboOverlayService : Service() {
         super.onCreate()
         Log.i(TAG, "onCreate")
         try {
+            usePip = RoboPermissions.supportsPip(this)
             ensureChannel()
             startAsForeground()
             RoboPrefs.setActive(this, true)
-            RoboPipActivity.dismiss()
 
             RoboCaptureBridge.onPanelChanged = { visible ->
-                mainHandler.post { floatingOrb?.setPanelVisible(visible) }
+                mainHandler.post {
+                    if (usePip) {
+                        if (visible) RoboPipActivity.dismiss()
+                    } else {
+                        floatingOrb?.setPanelVisible(visible)
+                    }
+                }
             }
 
             maybeStartCapture()
-            attachOrb()
+            if (usePip) {
+                mainHandler.postDelayed({ ensurePipVisible() }, 350L)
+            } else {
+                RoboPipActivity.dismiss()
+                attachOrb()
+            }
         } catch (t: Throwable) {
             Log.e(TAG, "onCreate failed", t)
             floatingOrb?.destroy()
@@ -79,11 +91,16 @@ class RoboOverlayService : Service() {
             ACTION_REFRESH_SHARE -> {
                 maybeStartCapture()
                 floatingOrb?.setSharing(sharing)
+                RoboPipActivity.updateSharing(sharing)
                 updateNotification(statusText())
             }
             ACTION_SHOW_BUBBLE -> {
-                attachOrb()
-                floatingOrb?.setPanelVisible(false)
+                if (usePip) {
+                    ensurePipVisible()
+                } else {
+                    attachOrb()
+                    floatingOrb?.setPanelVisible(false)
+                }
             }
         }
         return START_STICKY
@@ -96,6 +113,7 @@ class RoboOverlayService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        mainHandler.removeCallbacksAndMessages(null)
         floatingOrb?.destroy()
         floatingOrb = null
         RoboPipActivity.dismiss()
@@ -105,6 +123,11 @@ class RoboOverlayService : Service() {
         RoboProjectionHolder.clear()
         RoboPrefs.setActive(this, false)
         super.onDestroy()
+    }
+
+    private fun ensurePipVisible() {
+        if (!usePip || RoboCaptureBridge.panelVisible || RoboPipActivity.isAlive()) return
+        runCatching { startActivity(RoboPipActivity.intent(this)) }
     }
 
     private fun attachOrb() {
@@ -151,6 +174,7 @@ class RoboOverlayService : Service() {
                         capturer = null
                         RoboCaptureBridge.clear()
                         floatingOrb?.setSharing(false)
+                        RoboPipActivity.updateSharing(false)
                         downgradeForegroundType()
                         updateNotification(statusText())
                     }
@@ -161,6 +185,7 @@ class RoboOverlayService : Service() {
             RoboCaptureBridge.sharing = true
             RoboCaptureBridge.frameProvider = { limit -> capturer?.frameBefore(limit) }
             floatingOrb?.setSharing(true)
+            RoboPipActivity.updateSharing(true)
             Log.i(TAG, "screen share capture started")
             if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(

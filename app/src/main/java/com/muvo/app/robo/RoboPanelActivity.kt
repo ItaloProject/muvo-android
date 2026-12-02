@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -126,6 +127,7 @@ class RoboPanelActivity : ComponentActivity() {
 
     /** Enquanto true, o painel não se fecha ao sair da tela (diálogo de voz/permissão por cima). */
     private var keepOpen = false
+    private var closing = false
     private val listenTick = mutableIntStateOf(0)
     private val anchorYPx = mutableIntStateOf(-1)
     private val dockedRight = mutableStateOf(true)
@@ -174,14 +176,25 @@ class RoboPanelActivity : ComponentActivity() {
                         false
                     }
                 },
-                onClose = { finish() },
+                onClose = { closeAndRestorePip() },
             )
         }
+    }
+
+    private fun closeAndRestorePip() {
+        if (closing) return
+        closing = true
+        RoboCaptureBridge.onPanelClosed()
+        if (RoboPrefs.isActive(this) && RoboPermissions.supportsPip(this)) {
+            runCatching { startActivity(RoboPipActivity.intent(this)) }
+        }
+        finish()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        closing = false
         val y = intent.getIntExtra(EXTRA_ANCHOR_Y_PX, -1)
         if (y >= 0) anchorYPx.intValue = y
         if (intent.hasExtra(EXTRA_DOCKED_RIGHT)) {
@@ -192,8 +205,17 @@ class RoboPanelActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        if (keepOpen || isChangingConfigurations) return
+        if (keepOpen || isChangingConfigurations || closing) return
+        closing = true
         RoboCaptureBridge.onPanelClosed()
+        if (RoboPrefs.isActive(this) && RoboPermissions.supportsPip(this)) {
+            runCatching {
+                startService(
+                    Intent(this, RoboOverlayService::class.java)
+                        .setAction(RoboOverlayService.ACTION_SHOW_BUBBLE),
+                )
+            }
+        }
         finish()
     }
 
@@ -481,6 +503,7 @@ private fun RoboPanelScreen(
     }
 
     DisposableEffect(Unit) { onDispose { stopVoice() } }
+    BackHandler { onClose() }
 
     // Abertura rápida: captura o quadro limpo antes do card brotar ao lado do orbe.
     LaunchedEffect(Unit) {
