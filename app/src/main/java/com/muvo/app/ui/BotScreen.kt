@@ -144,7 +144,6 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
     var anuncio by remember { mutableStateOf("") }
     var roboTick by remember { mutableIntStateOf(0) }
     val roboAtivo = remember(roboTick) { RoboPrefs.isActive(context) }
-    val visivelBancos = remember(roboTick) { RoboPermissions.isAccessibilityEnabled(context) }
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { roboTick += 1 }
@@ -267,11 +266,6 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
                     Spacer(Modifier.height(10.dp))
                     RoboModeCard(
                         ativo = roboAtivo,
-                        visivelBancos = visivelBancos,
-                        onOpenA11y = {
-                            context.startActivity(RoboPermissions.accessibilitySettingsIntent())
-                            roboTick += 1
-                        },
                         onToggle = {
                             if (roboAtivo) {
                                 RoboOverlayService.stop(context)
@@ -477,8 +471,6 @@ fun BotScreen(api: MuvoApi, tela: String, onClose: () -> Unit, onOpenInvestir: (
 @Composable
 private fun RoboModeCard(
     ativo: Boolean,
-    visivelBancos: Boolean,
-    onOpenA11y: () -> Unit,
     onToggle: () -> Unit,
 ) {
     val forma = RoundedCornerShape(14.dp)
@@ -499,39 +491,10 @@ private fun RoboModeCard(
             color = SITE_FOREGROUND,
         )
         Text(
-            "Toque na bolha flutuante para abrir chat ou voz ao lado dela, ou arraste até o X na base para encerrar.",
+            "Toque na bolha para abrir chat ou voz ao lado dela (arraste ao X na base para encerrar). Em bancos como o Nubank, que ocultam bolhas por segurança, puxe a barra superior e toque em Muvo ROBO.",
             style = SiteMicro,
             color = SITE_MUTED,
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (visivelBancos) Color(0x184ADE80) else Color(0x1FA78BFA))
-                .border(
-                    1.dp,
-                    if (visivelBancos) Color(0x444ADE80) else Color(0x55A78BFA),
-                    RoundedCornerShape(10.dp),
-                )
-                .clickable(enabled = !visivelBancos, onClick = onOpenA11y)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(if (visivelBancos) SITE_GREEN_400 else Color(0xFFA78BFA)),
-            )
-            Text(
-                if (visivelBancos) "Visível sobre Nubank e apps de banco"
-                else "Manter visível no Nubank e bancos · Ativar",
-                style = SiteMicro,
-                color = if (visivelBancos) SITE_GREEN_400 else Color(0xFFE9D5FF),
-                modifier = Modifier.weight(1f),
-            )
-        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()

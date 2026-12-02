@@ -33,20 +33,6 @@ object RoboPermissions {
         Build.VERSION.SDK_INT >= 26 &&
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
-    fun isAccessibilityEnabled(context: Context): Boolean {
-        if (RoboAccessibilityService.instance != null) return true
-        val enabled = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ).orEmpty()
-        val flat = "${context.packageName}/${RoboAccessibilityService::class.java.name}"
-        val short = "${context.packageName}/.robo.RoboAccessibilityService"
-        return enabled.split(':').any { it.equals(flat, ignoreCase = true) || it.equals(short, ignoreCase = true) }
-    }
-
-    fun accessibilitySettingsIntent(): Intent =
-        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
     fun nextAction(context: Context): String = when {
         !canDrawOverlay(context) -> "overlay"
         !hasNotifications(context) -> "notifications"

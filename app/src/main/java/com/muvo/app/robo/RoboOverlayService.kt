@@ -27,15 +27,15 @@ import kotlinx.coroutines.cancel
 /**
  * ROBO estilo Gemini: compartilhamento de tela + orbe flutuante dinâmico e animado.
  *
- * Usa TYPE_ACCESSIBILITY_OVERLAY quando RoboAccessibilityService está ativo (permanece visível
- * sobre Nubank, Itaú, Inter etc.) e cai automaticamente para TYPE_APPLICATION_OVERLAY caso contrário.
+ * Usa apenas TYPE_APPLICATION_OVERLAY (sem AccessibilityService, mantendo compatibilidade total
+ * com o antifraude de bancos como Nubank). Quando um banco oculta overlays temporariamente
+ * (HIDE_NON_SYSTEM_OVERLAY_WINDOWS), a notificação fixa abre o chat flutuante em 1 toque.
  */
 class RoboOverlayService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var floatingOrb: RoboFloatingOrb? = null
-    private var currentWindowType: Int = 0
     private var capturer: RoboScreenCapturer? = null
     private var sharing = false
 
@@ -53,12 +53,9 @@ class RoboOverlayService : Service() {
             RoboCaptureBridge.onPanelChanged = { visible ->
                 mainHandler.post { floatingOrb?.setPanelVisible(visible) }
             }
-            RoboAccessibilityService.onConnectionChanged = {
-                mainHandler.post { attachOrUpgradeOrb() }
-            }
 
             maybeStartCapture()
-            attachOrUpgradeOrb()
+            attachOrb()
         } catch (t: Throwable) {
             Log.e(TAG, "onCreate failed", t)
             floatingOrb?.destroy()
@@ -85,7 +82,7 @@ class RoboOverlayService : Service() {
                 updateNotification(statusText())
             }
             ACTION_SHOW_BUBBLE -> {
-                attachOrUpgradeOrb()
+                attachOrb()
                 floatingOrb?.setPanelVisible(false)
             }
         }
@@ -98,7 +95,6 @@ class RoboOverlayService : Service() {
     }
 
     override fun onDestroy() {
-        RoboAccessibilityService.onConnectionChanged = null
         scope.cancel()
         floatingOrb?.destroy()
         floatingOrb = null
@@ -111,24 +107,16 @@ class RoboOverlayService : Service() {
         super.onDestroy()
     }
 
-    private fun attachOrUpgradeOrb() {
-        val a11y = RoboAccessibilityService.instance
-        val desiredType = if (a11y != null) {
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        } else {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        }
-        if (floatingOrb != null && currentWindowType == desiredType) {
+    private fun attachOrb() {
+        if (floatingOrb != null) {
             floatingOrb?.setSharing(sharing)
             return
         }
-        floatingOrb?.destroy()
-        floatingOrb = null
-        val wm = a11y?.overlayWindowManager() ?: (getSystemService(WINDOW_SERVICE) as WindowManager)
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val orb = RoboFloatingOrb(
             context = this,
             windowManager = wm,
-            windowType = desiredType,
+            windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             onOpenChat = { openPanel(autoListen = false) },
             onOpenVoice = { openPanel(autoListen = true) },
             onCloseRobo = { stopSelf() },
@@ -136,9 +124,7 @@ class RoboOverlayService : Service() {
         orb.setSharing(sharing)
         if (orb.attach()) {
             floatingOrb = orb
-            currentWindowType = desiredType
             if (RoboCaptureBridge.panelVisible) orb.setPanelVisible(true)
-            Log.i(TAG, "orb attached using layer=${if (a11y != null) "ACCESSIBILITY_OVERLAY" else "APPLICATION_OVERLAY"}")
         }
     }
 
@@ -263,7 +249,7 @@ class RoboOverlayService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(content))
             .setOngoing(true)
             .setContentIntent(panel)
-            .addAction(0, "Texto", panel)
+            .addAction(0, "Chat", panel)
             .addAction(0, "Falar", listen)
             .addAction(0, "Encerrar", stop)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
