@@ -491,7 +491,7 @@ private fun RoboModeCard(
             color = SITE_FOREGROUND,
         )
         Text(
-            "O orbe flutuante do Muvo fica visível inclusive sobre apps bancários como o Nubank. Arraste para a lateral se quiser recolher, toque para abrir chat ou voz e feche no X para encerrar.",
+            "O orbe flutuante do Muvo acompanha você em qualquer app — sobre bancos como o Nubank ele vira o PiP automaticamente. Toque na bolha e use o Live para conversar por voz enquanto o Muvo vê sua tela em tempo real e responde falando. Feche no X ou diga \"encerrar\" para parar.",
             style = SiteMicro,
             color = SITE_MUTED,
         )

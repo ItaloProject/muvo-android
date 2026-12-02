@@ -93,6 +93,8 @@ class RoboFloatingOrb(
     private var animatingTransition = false
     private var dockedRight = true
     private var panelHidden = false
+    private var pipHidden = false
+    private var liveActive = false
     private var sharing = false
     private var destroyed = false
 
@@ -228,7 +230,7 @@ class RoboFloatingOrb(
         return try {
             windowManager.addView(container, lp)
             attached = true
-            if (panelHidden) {
+            if (panelHidden || pipHidden) {
                 container.visibility = View.GONE
             } else {
                 orb.scaleX = 0.4f
@@ -255,6 +257,27 @@ class RoboFloatingOrb(
     fun setSharing(active: Boolean) {
         sharing = active
         orbView?.setSharing(active)
+    }
+
+    /** Modo Live ativo: o anel gira mais rápido, como a onda do Gemini Live. */
+    fun setLive(active: Boolean) {
+        liveActive = active
+        orbView?.setLive(active)
+    }
+
+    /** Esconde o orbe enquanto o PiP está visível sobre um banco (que oculta overlays comuns). */
+    fun setPipHidden(hidden: Boolean) {
+        pipHidden = hidden
+        val root = rootView ?: return
+        if (!attached) return
+        if (hidden) {
+            cancelTimers()
+            hideDismissZone(immediate = true)
+            root.visibility = View.GONE
+        } else if (!panelHidden) {
+            root.visibility = View.VISIBLE
+            scheduleIdleTuck()
+        }
     }
 
     /** Posição vertical central (px) e lado ancorado, para o chat abrir exatamente ao lado do orbe. */
@@ -285,6 +308,7 @@ class RoboFloatingOrb(
                 }
                 .start()
         } else {
+            if (pipHidden) return
             root.visibility = View.VISIBLE
             orb.animate().cancel()
             orb.translationX = 0f
@@ -1045,6 +1069,14 @@ class RoboFloatingOrb(
         fun setSharing(active: Boolean) {
             sharing = active
             invalidate()
+        }
+
+        fun setLive(active: Boolean) {
+            loopAnimator.duration = if (active) 1_400L else 3_600L
+            if (loopAnimator.isRunning) {
+                loopAnimator.cancel()
+                loopAnimator.start()
+            }
         }
 
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

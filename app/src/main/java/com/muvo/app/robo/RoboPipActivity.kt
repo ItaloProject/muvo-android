@@ -60,8 +60,8 @@ class RoboPipActivity : Activity() {
     private val pipActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ACTION_PIP_OPEN -> expandToPanel(autoListen = false)
-                ACTION_PIP_LISTEN -> expandToPanel(autoListen = true)
+                ACTION_PIP_OPEN -> expandToPanel(autoListen = false, live = false)
+                ACTION_PIP_LISTEN -> expandToPanel(autoListen = true, live = true)
             }
         }
     }
@@ -205,9 +205,9 @@ class RoboPipActivity : Activity() {
                     Gravity.CENTER_VERTICAL,
                 ),
             )
-            setOnClickListener { expandToPanel(autoListen = false) }
+            setOnClickListener { expandToPanel(autoListen = false, live = false) }
             setOnLongClickListener {
-                expandToPanel(autoListen = true)
+                expandToPanel(autoListen = true, live = true)
                 true
             }
         }
@@ -257,7 +257,7 @@ class RoboPipActivity : Activity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (!isInPictureInPictureMode && !isFinishing) {
             if (started) {
-                expandToPanel(autoListen = false)
+                expandToPanel(autoListen = false, live = false)
             } else {
                 if (!openingPanel && !dismissedProgrammatically) {
                     RoboOverlayService.stop(this)
@@ -331,7 +331,7 @@ class RoboPipActivity : Activity() {
         }
     }
 
-    private fun expandToPanel(autoListen: Boolean) {
+    private fun expandToPanel(autoListen: Boolean, live: Boolean) {
         if (openingPanel) return
         openingPanel = true
         val (anchorY, dockedRight) = currentAnchor()
@@ -339,6 +339,7 @@ class RoboPipActivity : Activity() {
             RoboPanelActivity.intent(
                 context = this,
                 autoListen = autoListen,
+                live = live,
                 anchorYPx = anchorY,
                 dockedRight = dockedRight,
             ),
@@ -378,8 +379,8 @@ class RoboPipActivity : Activity() {
                 ),
                 RemoteAction(
                     Icon.createWithResource(this, R.drawable.ic_pip_mic),
-                    "Falar",
-                    "Abrir e ouvir",
+                    "Live",
+                    "Modo Live: conversa contínua por voz",
                     listen,
                 ),
                 RemoteAction(

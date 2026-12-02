@@ -31,9 +31,7 @@ class RoboShareActivity : Activity() {
             if (resultCode == RESULT_OK && data != null) {
                 RoboProjectionHolder.store(resultCode, data)
                 RoboOverlayService.start(this)
-                if (RoboPermissions.supportsPip(this)) {
-                    startActivity(RoboPipActivity.intent(this))
-                }
+                // O serviço sobe o orbe antigo; o PiP só aparece automaticamente sobre bancos.
             } else {
                 RoboProjectionHolder.clear()
                 RoboPrefs.setActive(this, false)

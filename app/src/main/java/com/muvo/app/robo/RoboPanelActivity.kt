@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.RecognizerIntent
+import android.util.Base64
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -100,6 +102,7 @@ import com.muvo.app.R
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
+import com.muvo.app.data.botChatComTela
 import com.muvo.app.ui.PontosDigitando
 import com.muvo.app.ui.Resposta
 import com.muvo.app.ui.SITE_FOREGROUND
@@ -129,6 +132,7 @@ class RoboPanelActivity : ComponentActivity() {
     private var keepOpen = false
     private var closing = false
     private val listenTick = mutableIntStateOf(0)
+    private val liveTick = mutableIntStateOf(0)
     private val anchorYPx = mutableIntStateOf(-1)
     private val dockedRight = mutableStateOf(true)
 
@@ -147,6 +151,7 @@ class RoboPanelActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val autoListen = intent.getBooleanExtra(EXTRA_AUTO_LISTEN, false)
+        val live = intent.getBooleanExtra(EXTRA_LIVE, false)
         anchorYPx.intValue = intent.getIntExtra(EXTRA_ANCHOR_Y_PX, -1)
         dockedRight.value = intent.getBooleanExtra(EXTRA_DOCKED_RIGHT, true)
 
@@ -154,6 +159,8 @@ class RoboPanelActivity : ComponentActivity() {
             RoboPanelScreen(
                 autoListen = autoListen,
                 listenTick = listenTick.intValue,
+                live = live,
+                liveTick = liveTick.intValue,
                 anchorYPx = anchorYPx.intValue,
                 dockedRight = dockedRight.value,
                 onRequestMic = { resume ->
@@ -184,9 +191,18 @@ class RoboPanelActivity : ComponentActivity() {
     private fun closeAndRestorePip() {
         if (closing) return
         closing = true
+        RoboCaptureBridge.setLive(false)
         RoboCaptureBridge.onPanelClosed()
-        if (RoboPrefs.isActive(this) && RoboPermissions.supportsPip(this)) {
+        val active = RoboPrefs.isActive(this)
+        if (active && RoboCaptureBridge.bankMode && RoboPermissions.supportsPip(this)) {
             runCatching { startActivity(RoboPipActivity.intent(this)) }
+        } else if (active) {
+            runCatching {
+                startService(
+                    Intent(this, RoboOverlayService::class.java)
+                        .setAction(RoboOverlayService.ACTION_SHOW_BUBBLE),
+                )
+            }
         }
         finish()
     }
@@ -201,14 +217,16 @@ class RoboPanelActivity : ComponentActivity() {
             dockedRight.value = intent.getBooleanExtra(EXTRA_DOCKED_RIGHT, true)
         }
         if (intent.getBooleanExtra(EXTRA_AUTO_LISTEN, false)) listenTick.intValue += 1
+        if (intent.getBooleanExtra(EXTRA_LIVE, false)) liveTick.intValue += 1
     }
 
     override fun onStop() {
         super.onStop()
         if (keepOpen || isChangingConfigurations || closing) return
         closing = true
+        RoboCaptureBridge.setLive(false)
         RoboCaptureBridge.onPanelClosed()
-        if (RoboPrefs.isActive(this) && RoboPermissions.supportsPip(this)) {
+        if (RoboPrefs.isActive(this)) {
             runCatching {
                 startService(
                     Intent(this, RoboOverlayService::class.java)
@@ -226,12 +244,14 @@ class RoboPanelActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTO_LISTEN = "auto_listen"
+        const val EXTRA_LIVE = "live"
         const val EXTRA_ANCHOR_Y_PX = "anchor_y_px"
         const val EXTRA_DOCKED_RIGHT = "docked_right"
 
         fun intent(
             context: Context,
             autoListen: Boolean = false,
+            live: Boolean = false,
             anchorYPx: Int = -1,
             dockedRight: Boolean = true,
         ): Intent =
@@ -242,6 +262,7 @@ class RoboPanelActivity : ComponentActivity() {
                         Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
                 )
                 .putExtra(EXTRA_AUTO_LISTEN, autoListen)
+                .putExtra(EXTRA_LIVE, live)
                 .putExtra(EXTRA_ANCHOR_Y_PX, anchorYPx)
                 .putExtra(EXTRA_DOCKED_RIGHT, dockedRight)
     }
@@ -266,7 +287,7 @@ private val ORB_USER_BORDER = Color(0x66A78BFA)
 // Modelo da conversa
 // ---------------------------------------------------------------------------------------------
 
-private enum class PanelMode { Idle, Listening, Thinking }
+private enum class PanelMode { Idle, Listening, Thinking, Speaking }
 
 private sealed interface PanelItem
 private class UserItem(val text: String) : PanelItem
@@ -292,6 +313,7 @@ private sealed interface Vision {
 private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc)\w*.*(rendiment|saldo|invest|banco|valor|conta)|\brendimentos?\b|quanto rendeu""")
 private val QUER_VER = Regex("""(o que|oque|que).*(ve|vendo|ver|enxerg|aparece)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela""")
 private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora))$""")
+private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar)$""")
 
 private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira")
 
@@ -303,6 +325,8 @@ private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira")
 private fun RoboPanelScreen(
     autoListen: Boolean,
     listenTick: Int,
+    live: Boolean,
+    liveTick: Int,
     anchorYPx: Int,
     dockedRight: Boolean,
     onRequestMic: (resume: () -> Unit) -> Unit,
@@ -327,12 +351,30 @@ private fun RoboPanelScreen(
     var expandedHeight by remember { mutableStateOf(false) }
     var vision by remember { mutableStateOf<Vision>(Vision.Off) }
     var triedSystemSpeech by remember { mutableStateOf(false) }
+    var liveActive by remember { mutableStateOf(false) }
+    var liveErrors by remember { mutableIntStateOf(0) }
+    val speaker = remember { RoboSpeaker(context) }
 
     fun stopVoice() {
         voice?.stop()
         voice = null
         if (mode == PanelMode.Listening) mode = PanelMode.Idle
     }
+
+    fun stopLive() {
+        liveActive = false
+        RoboCaptureBridge.setLive(false)
+        stopVoice()
+        speaker.stop()
+        if (mode == PanelMode.Speaking) mode = PanelMode.Idle
+    }
+
+    fun setLiveBridgeState(state: String) {
+        if (liveActive) RoboCaptureBridge.setLive(true, state)
+    }
+
+    /** Definido junto de [startListen] (funções locais não têm referência forward em Kotlin). */
+    var relistenFn: () -> Unit = {}
 
     fun addUser(text: String) {
         items += UserItem(text)
@@ -347,6 +389,40 @@ private fun RoboPanelScreen(
     fun reply(text: String) {
         addMuvo(text)
         mode = PanelMode.Idle
+    }
+
+    /** Fala a resposta em voz alta (modo Live) e reabre a escuta ao terminar, como o Gemini Live. */
+    fun speakAndRelisten(text: String) {
+        if (!liveActive) return
+        mode = PanelMode.Speaking
+        setLiveBridgeState("speaking")
+        speaker.speak(text) {
+            if (!liveActive) return@speak
+            mode = PanelMode.Idle
+            relistenFn()
+        }
+    }
+
+    /** Screenshot atual em JPEG base64 (720px) para o backend multimodal ver a tela a cada turno. */
+    fun screenshotJpeg(): String? {
+        val frame = RoboCaptureBridge.frame() ?: return null
+        return try {
+            val targetW = 720
+            val scaled = if (frame.width > targetW) {
+                val h = (frame.height * targetW / frame.width).coerceAtLeast(1)
+                Bitmap.createScaledBitmap(frame, targetW, h, true)
+            } else {
+                frame
+            }
+            val baos = java.io.ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 70, baos)
+            if (scaled !== frame) scaled.recycle()
+            Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            frame.recycle()
+        }
     }
 
     fun describe(): String {
@@ -398,10 +474,12 @@ private fun RoboPanelScreen(
             val alvos = withContext(Dispatchers.IO) { runCatching { MuvoApi(context).loadSyncTargets() } }
             alvos.onSuccess { targets ->
                 val rows = achados.map { SyncRow(it, escolherDestino(it, r.bank, targets)) }
-                addMuvo("Li na tela${r.bank?.let { " do **$it**" } ?: ""}. Confira os valores e toque em **Aplicar**. Só gravo depois da sua confirmação.")
+                val prompt = "Li na tela${r.bank?.let { " do **$it**" } ?: ""}. Confira os valores e toque em **Aplicar**. Só gravo depois da sua confirmação."
+                addMuvo(prompt)
                 items += SyncItem(r.bank, targets, rows)
                 expandedHeight = true
                 mode = PanelMode.Idle
+                if (liveActive) speakAndRelisten(prompt)
             }.onFailure {
                 reply("Li a tela, mas não consegui abrir suas contas no Muvo agora. Tente de novo em instantes.")
             }
@@ -429,11 +507,13 @@ private fun RoboPanelScreen(
             item.applying = false
             mode = PanelMode.Idle
             RoboPrefs.setLastInsight(context, linhas.joinToString(" "))
+            if (liveActive) speakAndRelisten("Pronto. " + linhas.joinToString(" "))
         }
     }
 
     fun askBot() {
         mode = PanelMode.Thinking
+        setLiveBridgeState("thinking")
         val history = items.mapNotNull {
             when (it) {
                 is UserItem -> BotMessage("user", it.text)
@@ -446,9 +526,75 @@ private fun RoboPanelScreen(
             result.onSuccess {
                 RoboPrefs.setLastInsight(context, it)
                 reply(it)
+                if (liveActive) speakAndRelisten(it)
             }.onFailure {
                 error = "Não consegui responder. Tente de novo."
                 mode = PanelMode.Idle
+            }
+        }
+    }
+
+    /**
+     * Turno do modo Live: envia a fala + screenshot atual ao backend multimodal
+     * (visão em tempo real), fala a resposta e reabre a escuta automaticamente.
+     */
+    fun sendLive(raw: String) {
+        val text = raw.trim()
+        if (text.isBlank() || mode == PanelMode.Thinking || mode == PanelMode.Speaking) return
+        stopVoice()
+        input = ""
+        error = null
+        addUser(text)
+        val n = RoboScreenReader.norm(text)
+
+        if (QUER_ENCERRAR_LIVE.containsMatchIn(n)) {
+            mode = PanelMode.Speaking
+            setLiveBridgeState("speaking")
+            val farewell = "Até logo! O modo Live foi encerrado."
+            addMuvo(farewell)
+            speaker.speak(farewell) { stopLive() }
+            return
+        }
+
+        val pendente = items.lastOrNull { it is SyncItem && it.result == null } as? SyncItem
+        when {
+            pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
+            QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
+            QUER_VER.containsMatchIn(n) -> {
+                val text2 = describe()
+                reply(text2)
+                speakAndRelisten(text2)
+            }
+            else -> {
+                mode = PanelMode.Thinking
+                setLiveBridgeState("thinking")
+                scope.launch {
+                    val jpeg = withContext(Dispatchers.IO) { screenshotJpeg() }
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val api = MuvoApi(context)
+                            if (!jpeg.isNullOrBlank()) api.botChatComTela(text, jpeg).reply
+                            else api.botChat(listOf(BotMessage("user", text)), "robo").reply
+                        }
+                    }
+                    result.onSuccess {
+                        RoboPrefs.setLastInsight(context, it)
+                        reply(it)
+                        speakAndRelisten(it)
+                    }.onFailure {
+                        error = "Não consegui responder. Tente de novo."
+                        mode = PanelMode.Idle
+                        if (liveActive) {
+                            liveErrors += 1
+                            if (liveErrors >= 2) stopLive() else {
+                                scope.launch {
+                                    delay(1_200)
+                                    if (liveActive) relistenFn()
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -471,25 +617,43 @@ private fun RoboPanelScreen(
     }
 
     fun startListen() {
-        if (mode == PanelMode.Thinking || mode == PanelMode.Listening) return
+        if (mode == PanelMode.Thinking || mode == PanelMode.Listening || mode == PanelMode.Speaking) return
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            onRequestMic { }
+            onRequestMic { if (liveActive) startListen() }
             return
         }
         error = null
         mode = PanelMode.Listening
+        setLiveBridgeState("listening")
         val listener = RoboVoiceListener(
             context = context,
             onPartial = { input = it },
             onResult = { text ->
-                mode = PanelMode.Idle
-                send(text)
+                liveErrors = 0
+                if (liveActive) {
+                    mode = PanelMode.Idle
+                    sendLive(text)
+                } else {
+                    mode = PanelMode.Idle
+                    send(text)
+                }
             },
             onError = { msg, code ->
                 mode = PanelMode.Idle
-                if (RoboVoiceListener.usarFallback(code) && !triedSystemSpeech) {
+                if (liveActive) {
+                    liveErrors += 1
+                    if (liveErrors < 2) {
+                        scope.launch {
+                            delay(1_200)
+                            if (liveActive) startListen()
+                        }
+                    } else {
+                        stopLive()
+                        error = msg
+                    }
+                } else if (RoboVoiceListener.usarFallback(code) && !triedSystemSpeech) {
                     triedSystemSpeech = true
                     val abriu = onSystemSpeech { texto -> send(texto) }
                     if (!abriu) error = msg
@@ -502,10 +666,27 @@ private fun RoboPanelScreen(
         listener.start()
     }
 
-    DisposableEffect(Unit) { onDispose { stopVoice() } }
+    relistenFn = { startListen() }
+
+    fun startLive() {
+        if (liveActive) return
+        liveActive = true
+        liveErrors = 0
+        RoboCaptureBridge.setLive(true, "listening")
+        startListen()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            stopVoice()
+            speaker.shutdown()
+            if (liveActive) RoboCaptureBridge.setLive(false)
+        }
+    }
     BackHandler { onClose() }
 
     // Abertura rápida: captura o quadro limpo antes do card brotar ao lado do orbe.
+    // O serviço já mantém a leitura OCR em tempo real com o painel fechado; aqui só o thumbnail.
     LaunchedEffect(Unit) {
         delay(240)
         val frame = if (RoboCaptureBridge.sharing) withContext(Dispatchers.IO) { RoboCaptureBridge.frame() } else null
@@ -513,15 +694,21 @@ private fun RoboPanelScreen(
         ready = true
         if (frame != null) {
             val thumb = Bitmap.createScaledBitmap(frame, frame.width / 4, frame.height / 4, true).asImageBitmap()
-            vision = Vision.Ready(thumb, null, done = false)
-            val lido = withContext(Dispatchers.IO) { runCatching { RoboScreenReader.read(frame) }.getOrNull() }
+            val fresh = RoboCaptureBridge.latestReading
+                ?.takeIf { SystemClock.elapsedRealtime() - RoboCaptureBridge.latestReadingAtElapsed < 15_000 }
+            vision = Vision.Ready(thumb, fresh, done = fresh != null)
+            if (fresh == null) {
+                val lido = withContext(Dispatchers.IO) { runCatching { RoboScreenReader.read(frame) }.getOrNull() }
+                if (lido != null) RoboCaptureBridge.setLatestReading(lido)
+                vision = Vision.Ready(thumb, lido, done = true)
+            }
             frame.recycle()
-            vision = Vision.Ready(thumb, lido, done = true)
         }
-        if (autoListen) startListen()
+        if (live) startLive() else if (autoListen) startListen()
     }
 
-    LaunchedEffect(listenTick) { if (listenTick > 0) startListen() }
+    LaunchedEffect(listenTick) { if (listenTick > 0 && !liveActive) startListen() }
+    LaunchedEffect(liveTick) { if (liveTick > 0) startLive() }
 
     val listState = rememberLazyListState()
     LaunchedEffect(items.size, mode) {
@@ -641,20 +828,22 @@ private fun RoboPanelScreen(
                             when (mode) {
                                 PanelMode.Listening -> ORB_VIOLET
                                 PanelMode.Thinking -> ORB_AMBER
+                                PanelMode.Speaking -> ORB_CYAN
                                 PanelMode.Idle -> ORB_EMERALD
                             },
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Muvo",
+                                if (liveActive) "Muvo Live" else "Muvo",
                                 style = SiteBodyStrong.copy(fontSize = 14.sp, lineHeight = 16.sp),
                                 color = SITE_FOREGROUND,
                             )
                             Text(
                                 when (mode) {
-                                    PanelMode.Listening -> "Ouvindo… fale agora"
-                                    PanelMode.Thinking -> "Pensando…"
-                                    PanelMode.Idle -> "Assistente ao vivo"
+                                    PanelMode.Listening -> if (liveActive) "Ao vivo · ouvindo… fale agora" else "Ouvindo… fale agora"
+                                    PanelMode.Thinking -> if (liveActive) "Ao vivo · pensando…" else "Pensando…"
+                                    PanelMode.Speaking -> "Ao vivo · falando…"
+                                    PanelMode.Idle -> if (liveActive) "Ao vivo · diga \"encerrar\" para parar" else "Assistente ao vivo"
                                 },
                                 style = SiteMicro.copy(fontSize = 11.sp),
                                 color = SITE_MUTED,
@@ -684,7 +873,7 @@ private fun RoboPanelScreen(
                     }
 
                     // Faixa compacta de visão de tela
-                    CompactVisionPill(vision)
+                    CompactVisionPill(vision, live = liveActive)
 
                     // Conversa
                     LazyColumn(
@@ -776,12 +965,22 @@ private fun RoboPanelScreen(
                             )
                         }
                         CompactRoundAction(
-                            description = if (listening) "Parar de ouvir" else "Falar",
-                            filled = listening,
+                            description = when {
+                                liveActive -> "Parar Live"
+                                listening -> "Parar de ouvir"
+                                else -> "Modo Live: conversa contínua por voz"
+                            },
+                            filled = listening || liveActive,
                             accent = ORB_VIOLET_SOLID,
-                            enabled = mode != PanelMode.Thinking,
+                            enabled = mode != PanelMode.Thinking && mode != PanelMode.Speaking,
                             icon = Lucide.Mic,
-                            onClick = { if (listening) stopVoice() else startListen() },
+                            onClick = {
+                                when {
+                                    liveActive -> stopLive()
+                                    listening -> stopVoice()
+                                    else -> startLive()
+                                }
+                            },
                         )
                         CompactRoundAction(
                             description = "Enviar",
@@ -847,6 +1046,7 @@ private fun CompanionGlowingOrb(
         when (mode) {
             PanelMode.Listening -> listOf(ORB_VIOLET, Color(0xFFE879F9), ORB_CYAN, ORB_VIOLET)
             PanelMode.Thinking -> listOf(ORB_AMBER, ORB_VIOLET, ORB_CYAN, ORB_AMBER)
+            PanelMode.Speaking -> listOf(ORB_CYAN, ORB_EMERALD, ORB_VIOLET, ORB_CYAN)
             PanelMode.Idle -> listOf(ORB_VIOLET, ORB_CYAN, ORB_EMERALD, Color(0xFFC084FC), ORB_VIOLET)
         }
     }
@@ -931,7 +1131,7 @@ private fun CompanionGlowingOrb(
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun CompactVisionPill(vision: Vision) {
+private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
     val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
@@ -967,7 +1167,7 @@ private fun CompactVisionPill(vision: Vision) {
                         .border(0.8.dp, Color(0x44A78BFA), RoundedCornerShape(4.dp)),
                 )
                 val r = vision.reading
-                val title = when {
+                val base = when {
                     !vision.done -> "Lendo a tela no aparelho…"
                     r == null || r.isBlank -> "Tela protegida ou sem texto"
                     r.bank != null && r.values.isNotEmpty() -> "${r.bank} · ${r.conta.size + r.invest.size} valor(es)"
@@ -975,6 +1175,7 @@ private fun CompactVisionPill(vision: Vision) {
                     r.values.isNotEmpty() -> "${r.conta.size + r.invest.size} valor(es) na tela"
                     else -> "Vendo sua tela"
                 }
+                val title = if (live) "Ao vivo · $base" else base
                 Text(
                     title,
                     style = SiteMicro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),

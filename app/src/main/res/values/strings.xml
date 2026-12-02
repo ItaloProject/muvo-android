@@ -5,5 +5,5 @@
     <string name="robo_channel_desc">Status do assistente em segundo plano</string>
     <string name="robo_notif_title">Muvo ROBO ativo</string>
     <string name="robo_notif_waiting">Bolha ativa · aguardando comando</string>
-    <string name="robo_notif_sharing">Orbe ativo sobre apps e bancos · toque para abrir Chat ou Falar</string>
+    <string name="robo_notif_sharing">Orbe ativo · toque para abrir o Chat ou entre no Modo Live por voz</string>
 </resources>

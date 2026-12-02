@@ -21,15 +21,27 @@ import com.muvo.app.MainActivity
 import com.muvo.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * ROBO estilo Gemini: compartilhamento de tela + orbe Muvo em Picture-in-Picture (PiP).
+ * ROBO estilo Gemini: compartilhamento de tela + orbe flutuante dinâmico (visual antigo).
  *
- * O PiP permanece visível mesmo sobre apps bancários (como o Nubank) que ocultam overlays comuns
- * (HIDE_NON_SYSTEM_OVERLAY_WINDOWS), sem usar AccessibilityService (zero alertas de antifraude).
- * Em aparelhos sem suporte a PiP, usa automaticamente o orbe em TYPE_APPLICATION_OVERLAY.
+ * O orbe (`RoboFloatingOrb`, TYPE_APPLICATION_OVERLAY) é o visual padrão em todos os apps.
+ * Sobre bancos como o Nubank — que ocultam overlays comuns (HIDE_NON_SYSTEM_OVERLAY_WINDOWS)
+ * sem usar AccessibilityService (zero alertas de antifraude) — o serviço troca
+ * automaticamente para o PiP (`RoboPipActivity`), que permanece visível sobre o banco,
+ * e volta ao orbe ao sair do banco.
+ *
+ * Em segundo plano, o serviço mantém a visão em tempo real: a cada poucos segundos lê a
+ * tela com OCR e atualiza `RoboCaptureBridge.latestReading` / `bankMode`, para o orbe e o
+ * painel sempre saberem o que está na tela. O modo Live (voz contínua + resposta falada)
+ * roda no painel em primeiro plano.
  */
 class RoboOverlayService : Service() {
 
@@ -38,7 +50,9 @@ class RoboOverlayService : Service() {
     private var floatingOrb: RoboFloatingOrb? = null
     private var capturer: RoboScreenCapturer? = null
     private var sharing = false
-    private var usePip = false
+    private var visionJob: Job? = null
+    private var bankHits = 0
+    private var clearHits = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,28 +60,27 @@ class RoboOverlayService : Service() {
         super.onCreate()
         Log.i(TAG, "onCreate")
         try {
-            usePip = RoboPermissions.supportsPip(this)
             ensureChannel()
             startAsForeground()
             RoboPrefs.setActive(this, true)
+            RoboPipActivity.dismiss()
 
             RoboCaptureBridge.onPanelChanged = { visible ->
                 mainHandler.post {
-                    if (usePip) {
-                        if (visible) RoboPipActivity.dismiss()
+                    if (visible) {
+                        RoboPipActivity.dismiss()
                     } else {
-                        floatingOrb?.setPanelVisible(visible)
+                        floatingOrb?.setPanelVisible(false)
                     }
                 }
             }
+            RoboCaptureBridge.onLiveChanged = { active, _ ->
+                mainHandler.post { floatingOrb?.setLive(active) }
+            }
 
             maybeStartCapture()
-            if (usePip) {
-                mainHandler.postDelayed({ ensurePipVisible() }, 350L)
-            } else {
-                RoboPipActivity.dismiss()
-                attachOrb()
-            }
+            attachOrb()
+            startVisionLoop()
         } catch (t: Throwable) {
             Log.e(TAG, "onCreate failed", t)
             floatingOrb?.destroy()
@@ -86,8 +99,8 @@ class RoboOverlayService : Service() {
             }
             ACTION_OPEN -> openApp(withInsight = false)
             ACTION_OPEN_INSIGHT -> openApp(withInsight = true)
-            ACTION_LISTEN -> openPanel(autoListen = true)
-            ACTION_OPEN_PANEL -> openPanel(autoListen = false)
+            ACTION_LISTEN -> openPanel(autoListen = true, live = true)
+            ACTION_OPEN_PANEL -> openPanel(autoListen = false, live = false)
             ACTION_REFRESH_SHARE -> {
                 maybeStartCapture()
                 floatingOrb?.setSharing(sharing)
@@ -95,11 +108,14 @@ class RoboOverlayService : Service() {
                 updateNotification(statusText())
             }
             ACTION_SHOW_BUBBLE -> {
-                if (usePip) {
+                attachOrb()
+                floatingOrb?.setPanelVisible(false)
+                if (RoboCaptureBridge.bankMode) {
+                    floatingOrb?.setPipHidden(true)
                     ensurePipVisible()
                 } else {
-                    attachOrb()
-                    floatingOrb?.setPanelVisible(false)
+                    floatingOrb?.setPipHidden(false)
+                    RoboPipActivity.dismiss()
                 }
             }
         }
@@ -126,13 +142,14 @@ class RoboOverlayService : Service() {
     }
 
     private fun ensurePipVisible() {
-        if (!usePip || RoboCaptureBridge.panelVisible || RoboPipActivity.isAlive()) return
+        if (RoboCaptureBridge.panelVisible || RoboPipActivity.isAlive()) return
         runCatching { startActivity(RoboPipActivity.intent(this)) }
     }
 
     private fun attachOrb() {
         if (floatingOrb != null) {
             floatingOrb?.setSharing(sharing)
+            floatingOrb?.setLive(RoboCaptureBridge.liveActive)
             return
         }
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -140,27 +157,72 @@ class RoboOverlayService : Service() {
             context = this,
             windowManager = wm,
             windowType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            onOpenChat = { openPanel(autoListen = false) },
-            onOpenVoice = { openPanel(autoListen = true) },
+            onOpenChat = { openPanel(autoListen = false, live = false) },
+            onOpenVoice = { openPanel(autoListen = true, live = true) },
             onCloseRobo = { stopSelf() },
         )
         orb.setSharing(sharing)
+        orb.setLive(RoboCaptureBridge.liveActive)
         if (orb.attach()) {
             floatingOrb = orb
             if (RoboCaptureBridge.panelVisible) orb.setPanelVisible(true)
+            if (RoboCaptureBridge.bankMode) orb.setPipHidden(true)
         }
     }
 
-    private fun openPanel(autoListen: Boolean) {
+    private fun openPanel(autoListen: Boolean, live: Boolean) {
         val anchor = floatingOrb?.anchorState()
         startActivity(
             RoboPanelActivity.intent(
                 context = this,
                 autoListen = autoListen,
+                live = live,
                 anchorYPx = anchor?.first ?: -1,
                 dockedRight = anchor?.second ?: true,
             ),
         )
+    }
+
+    /**
+     * Visão em tempo real + detecção de banco: com o painel fechado, lê a tela a cada
+     * poucos segundos, atualiza a última leitura e troca orbe ↔ PiP conforme o app em foco.
+     * Exige 2 leituras seguidas para trocar (sem piscar entre os dois visuais).
+     */
+    private fun startVisionLoop() {
+        visionJob?.cancel()
+        visionJob = scope.launch {
+            while (isActive) {
+                delay(VISION_INTERVAL_MS)
+                if (!sharing || RoboCaptureBridge.panelVisible) continue
+                val frame = RoboCaptureBridge.frame() ?: continue
+                val reading = withContext(Dispatchers.IO) {
+                    runCatching { RoboScreenReader.read(frame) }.getOrNull()
+                }
+                frame.recycle()
+                if (reading == null) continue
+                // Telas do próprio Muvo mencionam "Nubank" no cartão do ROBO: não é banco em foco.
+                if (reading.lines.any { RoboScreenReader.norm(it).contains("muvo") }) continue
+                RoboCaptureBridge.setLatestReading(reading)
+                if (reading.bank != null) {
+                    RoboPrefs.setLastBank(this@RoboOverlayService, reading.bank)
+                    bankHits += 1
+                    clearHits = 0
+                    if (bankHits >= BANK_HITS_TO_SWITCH && !RoboCaptureBridge.bankMode) {
+                        RoboCaptureBridge.setBankMode(true)
+                        floatingOrb?.setPipHidden(true)
+                        ensurePipVisible()
+                    }
+                } else {
+                    clearHits += 1
+                    bankHits = 0
+                    if (clearHits >= CLEAR_HITS_TO_SWITCH && RoboCaptureBridge.bankMode) {
+                        RoboCaptureBridge.setBankMode(false)
+                        RoboPipActivity.dismiss()
+                        floatingOrb?.setPipHidden(false)
+                    }
+                }
+            }
+        }
     }
 
     private fun maybeStartCapture() {
@@ -252,13 +314,13 @@ class RoboOverlayService : Service() {
         val panel = PendingIntent.getActivity(
             this,
             3,
-            RoboPanelActivity.intent(this, autoListen = false),
+            RoboPanelActivity.intent(this, autoListen = false, live = false),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val listen = PendingIntent.getActivity(
             this,
             5,
-            RoboPanelActivity.intent(this, autoListen = true),
+            RoboPanelActivity.intent(this, autoListen = true, live = true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
@@ -275,7 +337,7 @@ class RoboOverlayService : Service() {
             .setOngoing(true)
             .setContentIntent(panel)
             .addAction(0, "Chat", panel)
-            .addAction(0, "Falar", listen)
+            .addAction(0, "Live", listen)
             .addAction(0, "Encerrar", stop)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
@@ -307,6 +369,9 @@ class RoboOverlayService : Service() {
 
     companion object {
         private const val TAG = "RoboOverlay"
+        private const val VISION_INTERVAL_MS = 6_000L
+        private const val BANK_HITS_TO_SWITCH = 2
+        private const val CLEAR_HITS_TO_SWITCH = 2
         const val CHANNEL_ID = "muvo_robo"
         const val NOTIF_ID = 7701
         const val ACTION_STOP = "com.muvo.app.robo.STOP"
