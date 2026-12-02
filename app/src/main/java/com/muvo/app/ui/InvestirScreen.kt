@@ -50,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import com.muvo.app.data.deleteInvestment
+import com.muvo.app.data.deleteInvestmentAccount
 import com.muvo.app.data.deleteStockTrade
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -691,6 +692,38 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 if (conta.isTurbo) {
                     SiteRow("Atualizar com o valor do banco", Lucide.RefreshCw) { dialog = "turbo_saldo" }
                 }
+                SiteRow("Excluir conta", Lucide.Trash2) { dialog = "excluir_conta" }
+            }
+        }
+        "excluir_conta" -> contaOpcoes?.let { conta ->
+            val movimentos = investments.count { it.accountId == conta.id }
+            SiteSheet(
+                titulo = "Excluir conta?",
+                descricao = conta.name,
+                onDismiss = { dialog = "opcoes_conta" },
+            ) {
+                Text(
+                    "Isso exclui a conta e seus $movimentos movimento${if (movimentos != 1) "s" else ""} para sempre. Não dá para desfazer.",
+                    style = SiteBody,
+                    color = SITE_MUTED,
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .background(SITE_DESTRUCTIVE, RoundedCornerShape(12.dp))
+                            .clickable {
+                                dialog = null
+                                contaOpcoes = null
+                                submit { api.deleteInvestmentAccount(conta.id) }
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Excluir tudo", style = SiteBodyStrong, color = Color.White)
+                    }
+                    OutlinedButton(onClick = { dialog = "opcoes_conta" }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
+                }
             }
         }
         "turbo_saldo" -> contaOpcoes?.let { conta ->
@@ -790,6 +823,11 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
             ticker = alvo,
             quantidade = posicao,
             preco = prices[alvo]?.price ?: catalogPrices[alvo],
+            operacoes = trades.count { it.ticker == alvo },
+            onExcluida = {
+                fichaTicker = null
+                reloadTick += 1
+            },
             onDismiss = { fichaTicker = null },
         )
     }

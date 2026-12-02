@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import com.muvo.app.data.Provento
 import com.muvo.app.data.StockInfo
 import com.muvo.app.data.addProvento
 import com.muvo.app.data.deleteProvento
+import com.muvo.app.data.deleteStockPosition
 import com.muvo.app.data.detectAssetType
 import com.muvo.app.data.fiiInfo
 import com.muvo.app.data.proventos
@@ -55,6 +57,8 @@ fun FichaDialog(
     ticker: String,
     quantidade: Double,
     preco: Double?,
+    operacoes: Int = 0,
+    onExcluida: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -65,6 +69,7 @@ fun FichaDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var novo by remember { mutableStateOf(false) }
+    var confirmarExclusao by remember { mutableStateOf(false) }
 
     LaunchedEffect(reloadTick) {
         try {
@@ -248,6 +253,59 @@ fun FichaDialog(
                         }
                     }
                 }
+            }
+        }
+
+        if (operacoes > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, SITE_DESTRUCTIVE, RoundedCornerShape(12.dp))
+                    .clickable { confirmarExclusao = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Icon(Lucide.Trash2, contentDescription = null, tint = SITE_DESTRUCTIVE, modifier = Modifier.size(16.dp))
+                Text("  Excluir $ticker da carteira", style = SiteBodyStrong, color = SITE_DESTRUCTIVE)
+            }
+        }
+    }
+
+    if (confirmarExclusao) {
+        SiteSheet(
+            titulo = "Excluir $ticker?",
+            descricao = "$operacoes operação${if (operacoes != 1) "ões" else ""} de compra e venda",
+            onDismiss = { confirmarExclusao = false },
+        ) {
+            Text(
+                "Isso apaga todas as operações de $ticker da carteira. Os saldos e o patrimônio são recalculados. Não dá para desfazer.",
+                style = SiteBody,
+                color = SITE_MUTED,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .background(SITE_DESTRUCTIVE, RoundedCornerShape(12.dp))
+                        .clickable {
+                            confirmarExclusao = false
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { api.deleteStockPosition(ticker) }
+                                    onExcluida()
+                                } catch (e: Exception) {
+                                    error = e.message ?: "Não foi possível excluir. Tente de novo."
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Excluir", style = SiteBodyStrong, color = Color.White)
+                }
+                OutlinedButton(onClick = { confirmarExclusao = false }, modifier = Modifier.weight(1f)) { Text("Cancelar") }
             }
         }
     }
