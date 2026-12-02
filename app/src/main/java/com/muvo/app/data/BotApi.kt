@@ -33,6 +33,7 @@ fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
 fun MuvoApi.botChatComTela(
     userText: String,
     screenshotJpegBase64: String?,
+    previous: List<BotMessage> = emptyList(),
 ): BotReply {
     val prompt = buildString {
         append(userText.trim().ifBlank {
@@ -40,7 +41,14 @@ fun MuvoApi.botChatComTela(
         })
         append("\n\n(Contexto: compartilhamento de tela autorizado pelo usuário no modo ROBO do Muvo.)")
     }
-    val history = JSONArray().put(JSONObject().put("role", "user").put("content", prompt))
+    val turns = ArrayList<BotMessage>()
+    (previous.takeLast(8) + BotMessage("user", prompt)).forEach { m ->
+        if (turns.isNotEmpty() && turns.last().role == m.role) turns.removeAt(turns.lastIndex)
+        turns.add(m)
+    }
+    while (turns.isNotEmpty() && turns.first().role != "user") turns.removeAt(0)
+    val history = JSONArray()
+    turns.forEach { history.put(JSONObject().put("role", it.role).put("content", it.content)) }
     val page = JSONObject()
         .put("tela", "robo")
         .put("mode", "screen_share")

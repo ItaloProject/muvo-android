@@ -117,7 +117,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 /**
  * Painel flutuante do ROBO: abre compacto exatamente ao lado do orbe flutuante, mantendo o mesmo
@@ -560,27 +565,36 @@ private fun RoboPanelScreen(
         when {
             pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
             QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
-            QUER_VER.containsMatchIn(n) -> {
-                val text2 = describe()
-                reply(text2)
-                speakAndRelisten(text2)
-            }
             else -> {
                 mode = PanelMode.Thinking
                 setLiveBridgeState("thinking")
+                val previous = items.dropLast(1).mapNotNull {
+                    when (it) {
+                        is UserItem -> BotMessage("user", it.text)
+                        is MuvoItem -> BotMessage("assistant", it.text)
+                        else -> null
+                    }
+                }
                 scope.launch {
                     val jpeg = withContext(Dispatchers.IO) { screenshotJpeg() }
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
                             val api = MuvoApi(context)
-                            if (!jpeg.isNullOrBlank()) api.botChatComTela(text, jpeg).reply
+                            if (!jpeg.isNullOrBlank()) api.botChatComTela(text, jpeg, previous).reply
                             else api.botChat(listOf(BotMessage("user", text)), "robo").reply
                         }
                     }
-                    result.onSuccess {
-                        RoboPrefs.setLastInsight(context, it)
-                        reply(it)
-                        speakAndRelisten(it)
+                    result.onSuccess { bruto ->
+                        val semIA = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+                        val resposta = when {
+                            !semIA -> bruto
+                            QUER_VER.containsMatchIn(n) -> describe()
+                            else -> "Ainda não converso livremente: a IA do servidor está desligada. " +
+                                "Diga \"o que você vê\" ou \"atualizar rendimento\"."
+                        }
+                        if (!semIA) RoboPrefs.setLastInsight(context, resposta)
+                        reply(resposta)
+                        speakAndRelisten(resposta)
                     }.onFailure {
                         error = "Não consegui responder. Tente de novo."
                         mode = PanelMode.Idle
@@ -818,6 +832,23 @@ private fun RoboPanelScreen(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    if (liveActive) {
+                        val ultima = items.lastOrNull { it is MuvoItem } as? MuvoItem
+                        val legenda = when (mode) {
+                            PanelMode.Listening -> input.ifBlank { "Pode falar…" }
+                            PanelMode.Thinking -> "Olhando sua tela…"
+                            else -> ultima?.let { RoboSpeaker.textoParaFalar(it.text) }.orEmpty()
+                                .ifBlank { "Diga \"encerrar\" para parar." }
+                        }
+                        LiveBody(
+                            mode = mode,
+                            caption = legenda,
+                            vision = vision,
+                            error = error,
+                            onChat = { stopLive() },
+                            onStop = { stopLive(); onClose() },
+                        )
+                    } else {
                     // Cabeçalho compacto
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -991,6 +1022,7 @@ private fun RoboPanelScreen(
                             onClick = { send(input) },
                         )
                     }
+                    }
                 }
 
                 if (dockedRight) {
@@ -1129,6 +1161,185 @@ private fun CompanionGlowingOrb(
 // ---------------------------------------------------------------------------------------------
 // Peças compactas do chat flutuante
 // ---------------------------------------------------------------------------------------------
+
+/** Cartão compacto do Modo Live: onda de voz viva, legenda curta e dois botões. */
+@Composable
+private fun LiveBody(
+    mode: PanelMode,
+    caption: String,
+    vision: Vision,
+    error: String?,
+    onChat: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val infinite = rememberInfiniteTransition(label = "live")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(if (mode == PanelMode.Listening) 900 else 1_500, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "phase",
+    )
+    val blink by infinite.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "blink",
+    )
+    val amp by animateFloatAsState(
+        targetValue = when (mode) {
+            PanelMode.Listening -> 1f
+            PanelMode.Speaking -> 0.8f
+            PanelMode.Thinking -> 0.45f
+            PanelMode.Idle -> 0.18f
+        },
+        animationSpec = tween(300),
+        label = "amp",
+    )
+    val colors = when (mode) {
+        PanelMode.Listening -> listOf(ORB_VIOLET, Color(0xFFE879F9))
+        PanelMode.Thinking -> listOf(ORB_AMBER, ORB_VIOLET)
+        PanelMode.Speaking -> listOf(ORB_CYAN, ORB_EMERALD)
+        PanelMode.Idle -> listOf(ORB_VIOLET, ORB_CYAN)
+    }
+    val status = when (mode) {
+        PanelMode.Listening -> "Ouvindo"
+        PanelMode.Thinking -> "Pensando"
+        PanelMode.Speaking -> "Falando"
+        PanelMode.Idle -> "Pronto"
+    }
+    val seen = (vision as? Vision.Ready)?.let { v ->
+        val r = v.reading
+        when {
+            !v.done -> "Lendo a tela"
+            r == null || r.isBlank -> "Tela sem texto"
+            r.bank != null -> "Vendo ${r.bank}"
+            else -> "Vendo sua tela"
+        }
+    } ?: "Sem tela"
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val badge = RoundedCornerShape(999.dp)
+            Row(
+                modifier = Modifier
+                    .clip(badge)
+                    .background(Color(0x26F87171))
+                    .border(1.dp, Color(0x66F87171), badge)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF87171).copy(alpha = blink)),
+                )
+                Text("AO VIVO", style = SiteMicro.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold), color = Color(0xFFFECACA))
+            }
+            Text(
+                "$status · $seen",
+                style = SiteMicro.copy(fontSize = 11.sp),
+                color = SITE_MUTED,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
+        ) {
+            val bars = 17
+            val gap = 4.dp.toPx()
+            val barW = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(2f)
+            val midY = size.height / 2f
+            for (i in 0 until bars) {
+                val x = i * (barW + gap)
+                val envelope = 1f - abs(i - (bars - 1) / 2f) / ((bars - 1) / 2f) * 0.72f
+                val wave = abs(sin(phase * 1.0 + i * 0.62)).toFloat() * 0.65f +
+                    abs(sin(phase * 2.0 + i * 1.3)).toFloat() * 0.35f
+                val h = (size.height * (0.10f + 0.90f * wave * envelope * amp)).coerceAtLeast(barW)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(colors, startY = midY - h / 2f, endY = midY + h / 2f),
+                    topLeft = Offset(x, midY - h / 2f),
+                    size = Size(barW, h),
+                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                )
+            }
+        }
+
+        Text(
+            caption,
+            style = SiteBody.copy(fontSize = 13.5.sp, lineHeight = 19.sp),
+            color = SITE_FOREGROUND,
+            textAlign = TextAlign.Center,
+            maxLines = 4,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 38.dp)
+                .animateContentSize(),
+        )
+
+        error?.let {
+            Text(it, style = SiteMicro.copy(fontSize = 11.sp), color = Color(0xFFFF8A80), textAlign = TextAlign.Center)
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val pill = RoundedCornerShape(999.dp)
+            Row(
+                modifier = Modifier
+                    .clip(pill)
+                    .background(Color(0x1FFFFFFF))
+                    .border(1.dp, ORB_SURFACE_BORDER, pill)
+                    .clickable(onClick = onChat)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .semantics { contentDescription = "Voltar para o chat" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Lucide.MessageCircle, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(15.dp))
+                Text("Chat", style = SiteBodyStrong.copy(fontSize = 12.5.sp), color = SITE_FOREGROUND)
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(pill)
+                    .background(Color(0xFFDC2626))
+                    .clickable(onClick = onStop)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                    .semantics { contentDescription = "Encerrar Live" },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_pip_close),
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text("  Encerrar", style = SiteBodyStrong.copy(fontSize = 12.5.sp), color = Color.White)
+            }
+        }
+    }
+}
 
 @Composable
 private fun CompactVisionPill(vision: Vision, live: Boolean = false) {
