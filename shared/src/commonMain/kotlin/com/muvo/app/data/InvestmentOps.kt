@@ -77,6 +77,16 @@ fun MuvoApi.criarCaixinha(
     return JSONObject(request("POST", "/api/investment-accounts", body)).optString("id")
 }
 
+/** Exclui a conta e todos os lançamentos dela (DELETE /api/investment-accounts/{id}, como o site). */
+fun MuvoApi.deleteInvestmentAccount(id: String) {
+    request("DELETE", "/api/investment-accounts/$id")
+}
+
+/** Remove uma ação ou FII da carteira apagando todas as operações dela (o site só apaga operação por operação). */
+fun MuvoApi.deleteStockPosition(ticker: String) {
+    stockTrades().filter { it.ticker == ticker }.forEach { deleteStockTrade(it.id) }
+}
+
 /** Atualiza o saldo de uma conta Turbo com o valor que o banco mostra (PATCH /api/investment-accounts/{id}). */
 fun MuvoApi.updateAccountBalance(id: String, currentBalance: Double): JSONObject =
     JSONObject(request("PATCH", "/api/investment-accounts/$id", JSONObject().put("current_balance", currentBalance)))
