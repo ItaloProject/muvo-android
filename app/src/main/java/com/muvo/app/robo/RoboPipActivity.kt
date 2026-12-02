@@ -294,6 +294,9 @@ class RoboPipActivity : Activity() {
             runCatching { unregisterReceiver(pipActionReceiver) }
             receiverRegistered = false
         }
+        if (!isChangingConfigurations && !openingPanel && !dismissedProgrammatically) {
+            RoboOverlayService.stop(this)
+        }
         if (current === this) current = null
         super.onDestroy()
     }
