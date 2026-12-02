@@ -482,13 +482,13 @@ private fun RoboModeCard(ativo: Boolean, onToggle: () -> Unit) {
     ) {
         Text("MODO ROBO", style = SiteLabel, color = SITE_MUTED)
         Text(
-            if (ativo) "Tela compartilhada · chip PiP ativo"
+            if (ativo) "Tela compartilhada · bolha Muvo ativa"
             else "Como o Gemini: você autoriza compartilhar a tela; o Muvo vê o que aparece e responde por voz.",
             style = SiteSub,
             color = SITE_FOREGROUND,
         )
         Text(
-            "Toque no chip PiP para abrir texto + voz (funciona inclusive em apps de banco). Fechar no X encerra o ROBO.",
+            "Toque na bolha flutuante para abrir chat ou voz, ou arraste até o X na base para encerrar.",
             style = SiteMicro,
             color = SITE_MUTED,
         )

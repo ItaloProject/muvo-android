@@ -5,5 +5,5 @@
     <string name="robo_channel_desc">Status do assistente em segundo plano</string>
     <string name="robo_notif_title">Muvo ROBO ativo</string>
     <string name="robo_notif_waiting">Bolha ativa · aguardando comando</string>
-    <string name="robo_notif_sharing">Tela compartilhada · toque na bolha/PiP ou use Texto/Falar na notificação</string>
+    <string name="robo_notif_sharing">Tela compartilhada · toque na bolha ou use Texto/Falar aqui</string>
 </resources>
