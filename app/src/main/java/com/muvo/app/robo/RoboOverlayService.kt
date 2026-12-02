@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.muvo.app.MainActivity
@@ -25,14 +26,16 @@ import kotlinx.coroutines.cancel
 
 /**
  * ROBO estilo Gemini: compartilhamento de tela + orbe flutuante dinâmico e animado.
- * Em apps de banco que ocultam overlays (HIDE_NON_SYSTEM_OVERLAY_WINDOWS), a notificação fixa
- * continua oferecendo Texto / Falar / Encerrar.
+ *
+ * Usa TYPE_ACCESSIBILITY_OVERLAY quando RoboAccessibilityService está ativo (permanece visível
+ * sobre Nubank, Itaú, Inter etc.) e cai automaticamente para TYPE_APPLICATION_OVERLAY caso contrário.
  */
 class RoboOverlayService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var floatingOrb: RoboFloatingOrb? = null
+    private var currentWindowType: Int = 0
     private var capturer: RoboScreenCapturer? = null
     private var sharing = false
 
@@ -47,21 +50,15 @@ class RoboOverlayService : Service() {
             RoboPrefs.setActive(this, true)
             RoboPipActivity.dismiss()
 
-            val orb = RoboFloatingOrb(
-                context = this,
-                onOpenChat = { openPanel(autoListen = false) },
-                onOpenVoice = { openPanel(autoListen = true) },
-                onCloseRobo = { stopSelf() },
-            )
-            floatingOrb = orb
-
             RoboCaptureBridge.onPanelChanged = { visible ->
                 mainHandler.post { floatingOrb?.setPanelVisible(visible) }
             }
+            RoboAccessibilityService.onConnectionChanged = {
+                mainHandler.post { attachOrUpgradeOrb() }
+            }
 
             maybeStartCapture()
-            orb.setSharing(sharing)
-            orb.attach()
+            attachOrUpgradeOrb()
         } catch (t: Throwable) {
             Log.e(TAG, "onCreate failed", t)
             floatingOrb?.destroy()
@@ -88,7 +85,7 @@ class RoboOverlayService : Service() {
                 updateNotification(statusText())
             }
             ACTION_SHOW_BUBBLE -> {
-                floatingOrb?.attach()
+                attachOrUpgradeOrb()
                 floatingOrb?.setPanelVisible(false)
             }
         }
@@ -101,6 +98,7 @@ class RoboOverlayService : Service() {
     }
 
     override fun onDestroy() {
+        RoboAccessibilityService.onConnectionChanged = null
         scope.cancel()
         floatingOrb?.destroy()
         floatingOrb = null
@@ -113,8 +111,47 @@ class RoboOverlayService : Service() {
         super.onDestroy()
     }
 
+    private fun attachOrUpgradeOrb() {
+        val a11y = RoboAccessibilityService.instance
+        val desiredType = if (a11y != null) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        }
+        if (floatingOrb != null && currentWindowType == desiredType) {
+            floatingOrb?.setSharing(sharing)
+            return
+        }
+        floatingOrb?.destroy()
+        floatingOrb = null
+        val wm = a11y?.overlayWindowManager() ?: (getSystemService(WINDOW_SERVICE) as WindowManager)
+        val orb = RoboFloatingOrb(
+            context = this,
+            windowManager = wm,
+            windowType = desiredType,
+            onOpenChat = { openPanel(autoListen = false) },
+            onOpenVoice = { openPanel(autoListen = true) },
+            onCloseRobo = { stopSelf() },
+        )
+        orb.setSharing(sharing)
+        if (orb.attach()) {
+            floatingOrb = orb
+            currentWindowType = desiredType
+            if (RoboCaptureBridge.panelVisible) orb.setPanelVisible(true)
+            Log.i(TAG, "orb attached using layer=${if (a11y != null) "ACCESSIBILITY_OVERLAY" else "APPLICATION_OVERLAY"}")
+        }
+    }
+
     private fun openPanel(autoListen: Boolean) {
-        startActivity(RoboPanelActivity.intent(this, autoListen = autoListen))
+        val anchor = floatingOrb?.anchorState()
+        startActivity(
+            RoboPanelActivity.intent(
+                context = this,
+                autoListen = autoListen,
+                anchorYPx = anchor?.first ?: -1,
+                dockedRight = anchor?.second ?: true,
+            ),
+        )
     }
 
     private fun maybeStartCapture() {

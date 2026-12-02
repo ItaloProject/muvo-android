@@ -6,4 +6,6 @@
     <string name="robo_notif_title">Muvo ROBO ativo</string>
     <string name="robo_notif_waiting">Bolha ativa · aguardando comando</string>
     <string name="robo_notif_sharing">Tela compartilhada · toque na bolha ou use Texto/Falar aqui</string>
+    <string name="robo_a11y_label">Muvo ROBO (sobre bancos)</string>
+    <string name="robo_a11y_desc">Mantém o botão flutuante do Muvo visível inclusive sobre apps de banco (como Nubank). Não lê senhas nem eventos de tela.</string>
 </resources>

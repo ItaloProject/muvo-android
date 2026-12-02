@@ -6,31 +6,39 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.speech.RecognizerIntent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -49,7 +57,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,20 +70,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,13 +99,8 @@ import com.muvo.app.R
 import com.muvo.app.data.BotMessage
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.botChat
-import com.muvo.app.ui.ChipBot
-import com.muvo.app.ui.MensagemUsuario
 import com.muvo.app.ui.PontosDigitando
 import com.muvo.app.ui.Resposta
-import com.muvo.app.ui.SITE_BACKGROUND
-import com.muvo.app.ui.SITE_CARD_BG
-import com.muvo.app.ui.SITE_CARD_BORDER
 import com.muvo.app.ui.SITE_FOREGROUND
 import com.muvo.app.ui.SITE_GREEN_400
 import com.muvo.app.ui.SITE_MUTED
@@ -109,10 +116,8 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
- * Painel do ROBO: conversa por texto ou voz, mostra o que o Muvo enxerga na tela compartilhada
- * e atualiza saldo em conta e investimentos a partir do que está no app do banco (sempre com confirmação).
- *
- * Roda numa Activity em primeiro plano porque o SpeechRecognizer exige isso.
+ * Painel flutuante do ROBO: abre compacto exatamente ao lado do orbe flutuante, mantendo o mesmo
+ * visual de vidro escuro + anel iridescente e deixando o app de trás visível.
  */
 class RoboPanelActivity : ComponentActivity() {
 
@@ -122,6 +127,8 @@ class RoboPanelActivity : ComponentActivity() {
     /** Enquanto true, o painel não se fecha ao sair da tela (diálogo de voz/permissão por cima). */
     private var keepOpen = false
     private val listenTick = mutableIntStateOf(0)
+    private val anchorYPx = mutableIntStateOf(-1)
+    private val dockedRight = mutableStateOf(true)
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         keepOpen = false
@@ -138,10 +145,15 @@ class RoboPanelActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val autoListen = intent.getBooleanExtra(EXTRA_AUTO_LISTEN, false)
+        anchorYPx.intValue = intent.getIntExtra(EXTRA_ANCHOR_Y_PX, -1)
+        dockedRight.value = intent.getBooleanExtra(EXTRA_DOCKED_RIGHT, true)
+
         setContent {
             RoboPanelScreen(
                 autoListen = autoListen,
                 listenTick = listenTick.intValue,
+                anchorYPx = anchorYPx.intValue,
+                dockedRight = dockedRight.value,
                 onRequestMic = { resume ->
                     keepOpen = true
                     onMicGranted = resume
@@ -170,13 +182,17 @@ class RoboPanelActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val y = intent.getIntExtra(EXTRA_ANCHOR_Y_PX, -1)
+        if (y >= 0) anchorYPx.intValue = y
+        if (intent.hasExtra(EXTRA_DOCKED_RIGHT)) {
+            dockedRight.value = intent.getBooleanExtra(EXTRA_DOCKED_RIGHT, true)
+        }
         if (intent.getBooleanExtra(EXTRA_AUTO_LISTEN, false)) listenTick.intValue += 1
     }
 
     override fun onStop() {
         super.onStop()
         if (keepOpen || isChangingConfigurations) return
-        // Quem sai do painel (home, outro app) volta a ser visto pelo capturador na próxima abertura.
         RoboCaptureBridge.onPanelClosed()
         finish()
     }
@@ -188,8 +204,15 @@ class RoboPanelActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_AUTO_LISTEN = "auto_listen"
+        const val EXTRA_ANCHOR_Y_PX = "anchor_y_px"
+        const val EXTRA_DOCKED_RIGHT = "docked_right"
 
-        fun intent(context: Context, autoListen: Boolean = false): Intent =
+        fun intent(
+            context: Context,
+            autoListen: Boolean = false,
+            anchorYPx: Int = -1,
+            dockedRight: Boolean = true,
+        ): Intent =
             Intent(context, RoboPanelActivity::class.java)
                 .addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -197,8 +220,25 @@ class RoboPanelActivity : ComponentActivity() {
                         Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
                 )
                 .putExtra(EXTRA_AUTO_LISTEN, autoListen)
+                .putExtra(EXTRA_ANCHOR_Y_PX, anchorYPx)
+                .putExtra(EXTRA_DOCKED_RIGHT, dockedRight)
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Cores do ecossistema do Orbe Flutuante
+// ---------------------------------------------------------------------------------------------
+
+private val ORB_GLASS_BG = Color(0xF511111B)
+private val ORB_SURFACE = Color(0xFF191926)
+private val ORB_SURFACE_BORDER = Color(0x28FFFFFF)
+private val ORB_VIOLET = Color(0xFFA78BFA)
+private val ORB_VIOLET_SOLID = Color(0xFF8B5CF6)
+private val ORB_CYAN = Color(0xFF38BDF8)
+private val ORB_EMERALD = Color(0xFF4ADE80)
+private val ORB_AMBER = Color(0xFFFB923C)
+private val ORB_USER_BUBBLE = Color(0x3D8B5CF6)
+private val ORB_USER_BORDER = Color(0x66A78BFA)
 
 // ---------------------------------------------------------------------------------------------
 // Modelo da conversa
@@ -223,7 +263,6 @@ private class SyncItem(val bank: String?, val targets: List<SyncTarget>, val row
 }
 
 private sealed interface Vision {
-    /** Sem tela compartilhada. */
     data object Off : Vision
     class Ready(val thumb: ImageBitmap, val reading: ScreenReading?, val done: Boolean) : Vision
 }
@@ -232,21 +271,24 @@ private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|regis
 private val QUER_VER = Regex("""(o que|oque|que).*(ve|vendo|ver|enxerg|aparece)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela""")
 private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora))$""")
 
-private val SUGESTOES = listOf("O que você vê?", "Atualizar rendimento", "Minha carteira")
+private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira")
 
 // ---------------------------------------------------------------------------------------------
-// Tela
+// Tela flutuante ancorada ao lado do orbe
 // ---------------------------------------------------------------------------------------------
 
 @Composable
 private fun RoboPanelScreen(
     autoListen: Boolean,
     listenTick: Int,
+    anchorYPx: Int,
+    dockedRight: Boolean,
     onRequestMic: (resume: () -> Unit) -> Unit,
     onSystemSpeech: (onText: (String) -> Unit) -> Boolean,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val items = remember {
         mutableStateListOf<PanelItem>().apply {
@@ -260,6 +302,7 @@ private fun RoboPanelScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var voice by remember { mutableStateOf<RoboVoiceListener?>(null) }
     var ready by remember { mutableStateOf(false) }
+    var expandedHeight by remember { mutableStateOf(false) }
     var vision by remember { mutableStateOf<Vision>(Vision.Off) }
     var triedSystemSpeech by remember { mutableStateOf(false) }
 
@@ -284,15 +327,12 @@ private fun RoboPanelScreen(
         mode = PanelMode.Idle
     }
 
-    fun reading(): ScreenReading? = (vision as? Vision.Ready)?.reading
-
     fun describe(): String {
         val v = vision
         if (v !is Vision.Ready) {
             return "Não estou vendo sua tela. Ative o ROBO compartilhando a tela, abra o app do banco e me chame de novo."
         }
-        val r = v.reading
-            ?: return "Ainda estou lendo a tela. Tente de novo em um segundo."
+        val r = v.reading ?: return "Ainda estou lendo a tela. Tente de novo em um segundo."
         if (r.isBlank) {
             return "Recebi a imagem da tela, mas não achei texto nela. Alguns apps bloqueiam captura de tela por segurança."
         }
@@ -338,6 +378,7 @@ private fun RoboPanelScreen(
                 val rows = achados.map { SyncRow(it, escolherDestino(it, r.bank, targets)) }
                 addMuvo("Li na tela${r.bank?.let { " do **$it**" } ?: ""}. Confira os valores e toque em **Aplicar**. Só gravo depois da sua confirmação.")
                 items += SyncItem(r.bank, targets, rows)
+                expandedHeight = true
                 mode = PanelMode.Idle
             }.onFailure {
                 reply("Li a tela, mas não consegui abrir suas contas no Muvo agora. Tente de novo em instantes.")
@@ -412,7 +453,7 @@ private fun RoboPanelScreen(
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            onRequestMic { /* o clique em Falar já refaz o pedido */ }
+            onRequestMic { }
             return
         }
         error = null
@@ -441,9 +482,9 @@ private fun RoboPanelScreen(
 
     DisposableEffect(Unit) { onDispose { stopVoice() } }
 
-    // Abertura: deixa o painel invisível um instante para fotografar o app de trás (e não a si mesmo).
+    // Abertura rápida: captura o quadro limpo antes do card brotar ao lado do orbe.
     LaunchedEffect(Unit) {
-        delay(420)
+        delay(240)
         val frame = if (RoboCaptureBridge.sharing) withContext(Dispatchers.IO) { RoboCaptureBridge.frame() } else null
         RoboCaptureBridge.onPanelOpened()
         ready = true
@@ -466,184 +507,396 @@ private fun RoboPanelScreen(
     }
 
     val listening = mode == PanelMode.Listening
-    val appear by animateFloatAsState(if (ready) 1f else 0f, tween(180), label = "appear")
-    val pulse = rememberInfiniteTransition(label = "pulse")
-    val ringScale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (listening) 1.08f else 1f,
-        animationSpec = infiniteRepeatable(tween(700, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "ring",
+    val appearAlpha by animateFloatAsState(
+        targetValue = if (ready) 1f else 0f,
+        animationSpec = tween(180),
+        label = "appearAlpha",
     )
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
+    val appearScale by animateFloatAsState(
+        targetValue = if (ready) 1f else 0.84f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "appearScale",
+    )
+
+    val cardShape = remember(dockedRight) {
+        if (dockedRight) {
+            RoundedCornerShape(topStart = 22.dp, topEnd = 8.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+        } else {
+            RoundedCornerShape(topStart = 8.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
+        }
+    }
+    val borderBrush = remember {
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0x99A78BFA),
+                Color(0x6638BDF8),
+                Color(0x554ADE80),
+                Color(0x88C084FC),
+            ),
+        )
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.55f * appear))
-            .clickable(enabled = ready) { onClose() }
+            .background(Color.Black.copy(alpha = 0.20f * appearAlpha))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = ready,
+            ) { onClose() }
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        contentAlignment = Alignment.BottomCenter,
+            .padding(horizontal = 8.dp, vertical = 8.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .graphicsLayer { alpha = appear; translationY = (1f - appear) * 40f }
-                .fillMaxWidth()
-                .heightIn(max = maxHeight)
-                .clip(RoundedCornerShape(22.dp))
-                .background(SITE_BACKGROUND)
-                .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(22.dp))
-                .clickable(enabled = false) {}
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // Cabeçalho
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .scale(ringScale)
-                        .clip(CircleShape)
-                        .background(Color.White)
-                        .border(
-                            2.dp,
-                            when (mode) {
-                                PanelMode.Listening -> Color(0xFFA78BFA)
-                                PanelMode.Thinking -> Color(0xFFFB923C)
-                                PanelMode.Idle -> SITE_CARD_BORDER
-                            },
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.muvo_bot),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(40.dp).clip(CircleShape),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Muvo", style = SiteBodyStrong, color = SITE_FOREGROUND)
-                    Text(
-                        when (mode) {
-                            PanelMode.Listening -> "Ouvindo… fale agora"
-                            PanelMode.Thinking -> "Pensando…"
-                            PanelMode.Idle -> "Escreva ou fale"
-                        },
-                        style = SiteMicro,
-                        color = SITE_MUTED,
-                    )
-                }
-                Text(
-                    "Fechar",
-                    style = SiteMicro.copy(fontSize = 12.sp),
-                    color = SITE_MUTED,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(onClick = onClose)
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val targetMaxH = (maxHeight * if (expandedHeight) 0.78f else 0.46f)
+                .coerceAtLeast(250.dp)
+                .coerceAtMost(maxHeight)
+            val anchorDp = remember(anchorYPx, maxHeight) {
+                if (anchorYPx >= 0) with(density) { anchorYPx.toDp() } - 48.dp
+                else maxHeight * 0.22f
             }
+            val topOffset = anchorDp.coerceIn(0.dp, (maxHeight - targetMaxH).coerceAtLeast(0.dp))
 
-            VisionStrip(vision)
-
-            // Conversa
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(vertical = 2.dp),
-            ) {
-                if (items.isEmpty()) {
-                    item {
-                        Text(
-                            "Diga \"atualizar rendimento\" com o app do banco aberto, e eu leio o saldo e os investimentos da tela.",
-                            style = SiteBody,
-                            color = SITE_MUTED,
-                        )
-                    }
-                }
-                itemsIndexed(items) { _, item ->
-                    when (item) {
-                        is UserItem -> MensagemUsuario(item.text)
-                        is MuvoItem -> MuvoBubble { Resposta(item.text) }
-                        is SyncItem -> SyncCard(item, onApply = { applySync(item) })
-                    }
-                }
-                if (mode == PanelMode.Thinking) {
-                    item { MuvoBubble { PontosDigitando() } }
-                }
-            }
-
-            error?.let { Text(it, style = SiteMicro.copy(fontSize = 12.sp), color = Color(0xFFFF8A80)) }
-
-            // Atalhos
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = topOffset),
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SUGESTOES.forEach { rotulo -> ChipBot(rotulo, enabled = mode != PanelMode.Thinking) { send(rotulo) } }
-            }
+                if (!dockedRight) {
+                    CompanionGlowingOrb(
+                        mode = mode,
+                        sharing = RoboCaptureBridge.sharing,
+                        appear = appearAlpha,
+                        onClick = onClose,
+                    )
+                }
 
-            // Entrada
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
+                // Card de chat flutuante com visual de vidro escuro + borda iridescente
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(SITE_CARD_BG)
-                        .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .graphicsLayer {
+                            alpha = appearAlpha
+                            scaleX = appearScale
+                            scaleY = appearScale
+                            transformOrigin = TransformOrigin(
+                                pivotFractionX = if (dockedRight) 1f else 0f,
+                                pivotFractionY = 0.08f,
+                            )
+                            translationX = (1f - appearAlpha) * (if (dockedRight) 22f else -22f)
+                        }
+                        .heightIn(max = targetMaxH)
+                        .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                        .clip(cardShape)
+                        .background(ORB_GLASS_BG)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0x22A78BFA), Color.Transparent),
+                                endY = 180f,
+                            ),
+                        )
+                        .border(1.2.dp, borderBrush, cardShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {}
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (input.isEmpty()) {
-                        Text(
-                            if (listening) "Ouvindo… fale agora" else "Escreva ou toque no microfone",
-                            style = SiteBody,
-                            color = SITE_MUTED,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    // Cabeçalho compacto
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        StatusDot(
+                            when (mode) {
+                                PanelMode.Listening -> ORB_VIOLET
+                                PanelMode.Thinking -> ORB_AMBER
+                                PanelMode.Idle -> ORB_EMERALD
+                            },
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Muvo",
+                                style = SiteBodyStrong.copy(fontSize = 14.sp, lineHeight = 16.sp),
+                                color = SITE_FOREGROUND,
+                            )
+                            Text(
+                                when (mode) {
+                                    PanelMode.Listening -> "Ouvindo… fale agora"
+                                    PanelMode.Thinking -> "Pensando…"
+                                    PanelMode.Idle -> "Assistente ao vivo"
+                                },
+                                style = SiteMicro.copy(fontSize = 11.sp),
+                                color = SITE_MUTED,
+                            )
+                        }
+                        HeaderIconButton(
+                            description = if (expandedHeight) "Compactar" else "Expandir",
+                            icon = if (expandedHeight) Lucide.ChevronUp else Lucide.ChevronDown,
+                            onClick = { expandedHeight = !expandedHeight },
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Color(0x1FFFFFFF))
+                                .border(1.dp, ORB_SURFACE_BORDER, CircleShape)
+                                .clickable(onClick = onClose)
+                                .semantics { contentDescription = "Fechar" },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.ic_pip_close),
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                    }
+
+                    // Faixa compacta de visão de tela
+                    CompactVisionPill(vision)
+
+                    // Conversa
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.weight(1f, fill = false),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(vertical = 2.dp),
+                    ) {
+                        if (items.isEmpty()) {
+                            item {
+                                Text(
+                                    "Pergunte algo sobre esta tela ou toque em \"Atualizar saldo\".",
+                                    style = SiteBody.copy(fontSize = 13.sp, lineHeight = 18.sp),
+                                    color = SITE_MUTED,
+                                )
+                            }
+                        }
+                        itemsIndexed(items) { _, item ->
+                            when (item) {
+                                is UserItem -> UserGlassBubble(item.text)
+                                is MuvoItem -> MuvoGlassBubble { Resposta(item.text) }
+                                is SyncItem -> SyncCard(item, onApply = { applySync(item) })
+                            }
+                        }
+                        if (mode == PanelMode.Thinking) {
+                            item { MuvoGlassBubble { PontosDigitando() } }
+                        }
+                    }
+
+                    error?.let {
+                        Text(it, style = SiteMicro.copy(fontSize = 11.sp), color = Color(0xFFFF8A80))
+                    }
+
+                    // Atalhos compactos com borda violeta
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        SUGESTOES.forEach { rotulo ->
+                            GlassQuickChip(rotulo, enabled = mode != PanelMode.Thinking) { send(rotulo) }
+                        }
+                    }
+
+                    // Barra de entrada em cápsula unificada
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(ORB_SURFACE)
+                            .border(
+                                1.dp,
+                                if (listening) ORB_VIOLET else Color(0x38A78BFA),
+                                RoundedCornerShape(22.dp),
+                            )
+                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (input.isEmpty()) {
+                                Text(
+                                    if (listening) "Ouvindo… fale agora" else "Pergunte ou fale…",
+                                    style = SiteBody.copy(fontSize = 13.5.sp),
+                                    color = SITE_MUTED,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = input,
+                                onValueChange = { if (mode != PanelMode.Thinking) input = it.take(500) },
+                                enabled = mode != PanelMode.Thinking,
+                                maxLines = 3,
+                                textStyle = TextStyle(color = SITE_FOREGROUND, fontSize = 13.5.sp, lineHeight = 18.sp),
+                                cursorBrush = SolidColor(ORB_VIOLET),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Sentences,
+                                    imeAction = ImeAction.Send,
+                                ),
+                                keyboardActions = KeyboardActions(onSend = { send(input) }),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        CompactRoundAction(
+                            description = if (listening) "Parar de ouvir" else "Falar",
+                            filled = listening,
+                            accent = ORB_VIOLET_SOLID,
+                            enabled = mode != PanelMode.Thinking,
+                            icon = Lucide.Mic,
+                            onClick = { if (listening) stopVoice() else startListen() },
+                        )
+                        CompactRoundAction(
+                            description = "Enviar",
+                            filled = input.isNotBlank() && mode != PanelMode.Thinking,
+                            accent = ORB_VIOLET_SOLID,
+                            enabled = input.isNotBlank() && mode != PanelMode.Thinking,
+                            icon = Lucide.ArrowUp,
+                            onClick = { send(input) },
                         )
                     }
-                    BasicTextField(
-                        value = input,
-                        onValueChange = { if (mode != PanelMode.Thinking) input = it.take(500) },
-                        enabled = mode != PanelMode.Thinking,
-                        maxLines = 4,
-                        textStyle = TextStyle(color = SITE_FOREGROUND, fontSize = 15.sp, lineHeight = 20.sp),
-                        cursorBrush = SolidColor(SITE_FOREGROUND),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Send,
-                        ),
-                        keyboardActions = KeyboardActions(onSend = { send(input) }),
-                        modifier = Modifier.fillMaxWidth(),
+                }
+
+                if (dockedRight) {
+                    CompanionGlowingOrb(
+                        mode = mode,
+                        sharing = RoboCaptureBridge.sharing,
+                        appear = appearAlpha,
+                        onClick = onClose,
                     )
                 }
-                RoundAction(
-                    description = if (listening) "Parar de ouvir" else "Falar",
-                    filled = listening,
-                    accent = Color(0xFFA78BFA),
-                    enabled = mode != PanelMode.Thinking,
-                    icon = Lucide.Mic,
-                    onClick = { if (listening) stopVoice() else startListen() },
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Orbe vivo acoplado ao lado do chat (mesmo visual do RoboFloatingOrb)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun CompanionGlowingOrb(
+    mode: PanelMode,
+    sharing: Boolean,
+    appear: Float,
+    onClick: () -> Unit,
+) {
+    val infinite = rememberInfiniteTransition(label = "orbRing")
+    val angle by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (mode == PanelMode.Listening) 1_600 else 3_600,
+                easing = LinearEasing,
+            ),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "angle",
+    )
+    val pulse by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = if (mode == PanelMode.Listening) 650 else 1_800,
+                easing = FastOutSlowInEasing,
+            ),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulse",
+    )
+    val ringColors = remember(mode) {
+        when (mode) {
+            PanelMode.Listening -> listOf(ORB_VIOLET, Color(0xFFE879F9), ORB_CYAN, ORB_VIOLET)
+            PanelMode.Thinking -> listOf(ORB_AMBER, ORB_VIOLET, ORB_CYAN, ORB_AMBER)
+            PanelMode.Idle -> listOf(ORB_VIOLET, ORB_CYAN, ORB_EMERALD, Color(0xFFC084FC), ORB_VIOLET)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .graphicsLayer { alpha = appear }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = "Recolher chat do Muvo" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val coreR = 23.dp.toPx()
+            val haloR = coreR + (4.dp.toPx() + 2.5.dp.toPx() * pulse)
+
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        ORB_VIOLET.copy(alpha = 0.36f + 0.20f * pulse),
+                        ORB_CYAN.copy(alpha = 0.14f + 0.10f * pulse),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx, cy),
+                    radius = haloR,
+                ),
+                radius = haloR,
+                center = Offset(cx, cy),
+            )
+
+            drawCircle(color = Color(0xFF0F0F14), radius = coreR, center = Offset(cx, cy))
+
+            rotate(degrees = angle, pivot = Offset(cx, cy)) {
+                drawCircle(
+                    brush = Brush.sweepGradient(colors = ringColors, center = Offset(cx, cy)),
+                    radius = coreR - 1.2.dp.toPx(),
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 2.4.dp.toPx()),
                 )
-                RoundAction(
-                    description = "Enviar",
-                    filled = input.isNotBlank() && mode != PanelMode.Thinking,
-                    accent = SITE_FOREGROUND,
-                    enabled = input.isNotBlank() && mode != PanelMode.Thinking,
-                    icon = Lucide.ArrowUp,
-                    onClick = { send(input) },
+            }
+        }
+
+        Image(
+            painter = painterResource(R.drawable.muvo_bot),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(0.8.dp, Color(0x2AFFFFFF), CircleShape),
+        )
+
+        if (sharing) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 5.dp, bottom = 5.dp)
+                    .size(10.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0F0F14)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.5.dp)
+                        .clip(CircleShape)
+                        .background(ORB_EMERALD),
                 )
             }
         }
@@ -651,100 +904,166 @@ private fun RoboPanelScreen(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Peças
+// Peças compactas do chat flutuante
 // ---------------------------------------------------------------------------------------------
 
-/** Mostra o que o Muvo está enxergando: miniatura da tela e o que foi lido. */
 @Composable
-private fun VisionStrip(vision: Vision) {
-    val forma = RoundedCornerShape(14.dp)
+private fun CompactVisionPill(vision: Vision) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(forma)
-            .background(SITE_CARD_BG)
-            .border(1.dp, SITE_CARD_BORDER, forma)
-            .padding(10.dp),
+            .clip(shape)
+            .background(ORB_SURFACE)
+            .border(1.dp, ORB_SURFACE_BORDER, shape)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (vision) {
             is Vision.Off -> {
-                StatusDot(Color(0xFFFB923C))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Sem tela compartilhada", style = SiteBodyStrong, color = SITE_FOREGROUND)
-                    Text(
-                        "Ative o ROBO com compartilhamento de tela para eu ver o app do banco.",
-                        style = SiteMicro,
-                        color = SITE_MUTED,
-                    )
-                }
+                StatusDot(ORB_AMBER)
+                Text(
+                    "Tela não compartilhada",
+                    style = SiteMicro.copy(fontSize = 11.5.sp),
+                    color = SITE_MUTED,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             }
             is Vision.Ready -> {
                 Image(
                     bitmap = vision.thumb,
-                    contentDescription = "Miniatura da tela que o Muvo está vendo",
+                    contentDescription = "Miniatura da tela",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .width(34.dp)
-                        .size(width = 34.dp, height = 60.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .border(1.dp, SITE_CARD_BORDER, RoundedCornerShape(6.dp)),
+                        .width(18.dp)
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .border(0.8.dp, Color(0x44A78BFA), RoundedCornerShape(4.dp)),
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    val r = vision.reading
-                    Text(
-                        when {
-                            !vision.done -> "Lendo a tela…"
-                            r == null || r.isBlank -> "Vejo a tela, mas não consegui ler texto"
-                            r.bank != null -> "Vendo o app ${r.bank}"
-                            else -> "Vendo a sua tela"
-                        },
-                        style = SiteBodyStrong,
-                        color = SITE_FOREGROUND,
-                    )
-                    Text(
-                        when {
-                            !vision.done -> "Leitura feita no aparelho; o print não sai do celular."
-                            r == null || r.isBlank -> "Alguns apps bloqueiam captura por segurança."
-                            r.values.isEmpty() -> "${r.lines.size} linhas de texto, nenhum valor em R$"
-                            else -> "${r.conta.size} no banco · ${r.invest.size} investido · leitura no aparelho"
-                        },
-                        style = SiteMicro,
-                        color = SITE_MUTED,
-                    )
+                val r = vision.reading
+                val title = when {
+                    !vision.done -> "Lendo a tela no aparelho…"
+                    r == null || r.isBlank -> "Tela protegida ou sem texto"
+                    r.bank != null && r.values.isNotEmpty() -> "${r.bank} · ${r.conta.size + r.invest.size} valor(es)"
+                    r.bank != null -> "Vendo ${r.bank}"
+                    r.values.isNotEmpty() -> "${r.conta.size + r.invest.size} valor(es) na tela"
+                    else -> "Vendo sua tela"
                 }
-                if (vision.done) StatusDot(SITE_GREEN_400)
+                Text(
+                    title,
+                    style = SiteMicro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+                    color = SITE_FOREGROUND,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusDot(if (vision.done) ORB_EMERALD else ORB_VIOLET)
             }
         }
+    }
+}
+
+@Composable
+private fun UserGlassBubble(text: String) {
+    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 4.dp)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .background(ORB_USER_BUBBLE)
+                .border(1.dp, ORB_USER_BORDER, shape)
+                .padding(horizontal = 11.dp, vertical = 8.dp),
+        ) {
+            Text(text, style = SiteBody.copy(fontSize = 13.sp, lineHeight = 18.sp), color = Color.White)
+        }
+    }
+}
+
+@Composable
+private fun MuvoGlassBubble(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(ORB_SURFACE)
+            .border(1.dp, ORB_SURFACE_BORDER, shape)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun GlassQuickChip(label: String, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(Color(0x1FA78BFA))
+            .border(1.dp, Color(0x4DA78BFA), shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = SiteMicro.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Medium),
+            color = if (enabled) Color(0xFFE9D5FF) else SITE_MUTED,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HeaderIconButton(description: String, icon: ImageVector, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(Color(0x1AFFFFFF))
+            .border(1.dp, ORB_SURFACE_BORDER, CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = SITE_FOREGROUND, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
+private fun CompactRoundAction(
+    description: String,
+    filled: Boolean,
+    accent: Color,
+    enabled: Boolean,
+    icon: ImageVector,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(if (filled) accent else Color(0x1FFFFFFF))
+            .border(1.dp, if (filled) Color(0x88DDD6FE) else ORB_SURFACE_BORDER, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = if (filled) Color.White else if (enabled) SITE_FOREGROUND else SITE_MUTED,
+            modifier = Modifier.size(17.dp),
+        )
     }
 }
 
 @Composable
 private fun StatusDot(color: Color) {
-    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(color))
-}
-
-/** Fala do Muvo: avatar pequeno e balão escuro com o texto formatado. */
-@Composable
-private fun MuvoBubble(content: @Composable () -> Unit) {
-    val forma = RoundedCornerShape(14.dp)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(
-            painter = painterResource(R.drawable.muvo_bot),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.padding(top = 2.dp).size(26.dp).clip(CircleShape).background(Color.White),
-        )
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .clip(forma)
-                .background(SITE_CARD_BG)
-                .border(1.dp, SITE_CARD_BORDER, forma)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) { content() }
-    }
+    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(color))
 }
 
 @Composable
@@ -756,14 +1075,14 @@ private fun SyncCard(item: SyncItem, onApply: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(forma)
-            .background(SITE_CARD_BG)
-            .border(1.dp, SITE_CARD_BORDER, forma)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(ORB_SURFACE)
+            .border(1.dp, Color(0x4DA78BFA), forma)
+            .padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             "Valores lidos${item.bank?.let { " · $it" }.orEmpty()}",
-            style = SiteBodyStrong,
+            style = SiteBodyStrong.copy(fontSize = 13.sp),
             color = SITE_FOREGROUND,
         )
         item.rows.forEach { row -> SyncRowView(row, item.targets, travado) }
@@ -775,10 +1094,10 @@ private fun SyncCard(item: SyncItem, onApply: () -> Unit) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 42.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (ativo) SITE_FOREGROUND else SITE_BACKGROUND)
-                    .border(1.dp, if (ativo) SITE_FOREGROUND else SITE_CARD_BORDER, RoundedCornerShape(12.dp))
+                    .background(if (ativo) ORB_VIOLET_SOLID else Color(0x18FFFFFF))
+                    .border(1.dp, if (ativo) ORB_VIOLET else ORB_SURFACE_BORDER, RoundedCornerShape(12.dp))
                     .clickable(enabled = ativo, onClick = onApply),
                 contentAlignment = Alignment.Center,
             ) {
@@ -789,8 +1108,8 @@ private fun SyncCard(item: SyncItem, onApply: () -> Unit) {
                         marcados == 1 -> "Aplicar 1 valor no Muvo"
                         else -> "Aplicar $marcados valores no Muvo"
                     },
-                    style = SiteBodyStrong,
-                    color = if (ativo) SITE_BACKGROUND else SITE_MUTED,
+                    style = SiteBodyStrong.copy(fontSize = 13.sp),
+                    color = if (ativo) Color.White else SITE_MUTED,
                 )
             }
         }
@@ -803,12 +1122,11 @@ private fun SyncRowView(row: SyncRow, targets: List<SyncTarget>, locked: Boolean
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
             modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .size(48.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .clickable(enabled = !locked && alvo != null) { row.enabled = !row.enabled }
                 .semantics { contentDescription = if (row.enabled) "Aplicar este valor" else "Não aplicar este valor" },
@@ -816,73 +1134,41 @@ private fun SyncRowView(row: SyncRow, targets: List<SyncTarget>, locked: Boolean
         ) {
             Box(
                 modifier = Modifier
-                    .size(24.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(if (row.enabled && alvo != null) SITE_FOREGROUND else Color.Transparent)
-                    .border(1.5.dp, if (row.enabled && alvo != null) SITE_FOREGROUND else SITE_MUTED, CircleShape),
+                    .background(if (row.enabled && alvo != null) ORB_VIOLET_SOLID else Color.Transparent)
+                    .border(1.5.dp, if (row.enabled && alvo != null) ORB_VIOLET else SITE_MUTED, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (row.enabled && alvo != null) {
-                    Icon(Lucide.Check, contentDescription = null, tint = SITE_BACKGROUND, modifier = Modifier.size(14.dp))
+                    Icon(Lucide.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                 }
             }
         }
-        Column(modifier = Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val tipo = if (row.value.kind == ValueKind.CONTA) "No banco" else "Investido"
             Text(
                 listOf(tipo, row.value.label.takeIf { it.isNotBlank() }).filterNotNull().joinToString(" · "),
-                style = SiteMicro,
+                style = SiteMicro.copy(fontSize = 11.sp),
                 color = SITE_MUTED,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(moeda(row.value.amount), style = SiteBodyStrong, color = SITE_FOREGROUND)
+            Text(moeda(row.value.amount), style = SiteBodyStrong.copy(fontSize = 13.5.sp), color = SITE_FOREGROUND)
             val delta = if (alvo != null) row.value.amount - alvo.current else 0.0
             Text(
                 if (alvo == null) "Toque para escolher a conta"
                 else "→ ${alvo.name} · hoje ${moeda(alvo.current)} (${if (delta >= 0) "+" else "−"}${moeda(abs(delta))})",
-                style = SiteMicro,
-                color = if (alvo == null) Color(0xFFFB923C) else SITE_FOREGROUND.copy(alpha = 0.8f),
+                style = SiteMicro.copy(fontSize = 11.sp),
+                color = if (alvo == null) ORB_AMBER else SITE_FOREGROUND.copy(alpha = 0.8f),
                 modifier = Modifier
-                    .minimumInteractiveComponentSize()
                     .clickable(enabled = !locked && targets.isNotEmpty()) {
                         val i = targets.indexOf(row.target)
                         row.target = targets[(i + 1) % targets.size]
                         row.enabled = true
-                    },
+                    }
+                    .padding(vertical = 2.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun RoundAction(
-    description: String,
-    filled: Boolean,
-    accent: Color,
-    enabled: Boolean,
-    icon: ImageVector,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(if (filled) accent else SITE_CARD_BG)
-            .border(1.dp, if (filled) accent else SITE_CARD_BORDER, CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = description,
-            tint = when {
-                filled && accent == SITE_FOREGROUND -> SITE_BACKGROUND
-                filled -> Color.White
-                enabled -> SITE_FOREGROUND
-                else -> SITE_MUTED
-            },
-            modifier = Modifier.size(20.dp),
-        )
     }
 }

@@ -9,10 +9,12 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.graphics.Typeface
@@ -56,11 +58,12 @@ import kotlin.math.sin
  */
 class RoboFloatingOrb(
     private val context: Context,
+    private val windowManager: WindowManager,
+    private val windowType: Int,
     private val onOpenChat: () -> Unit,
     private val onOpenVoice: () -> Unit,
     private val onCloseRobo: () -> Unit,
 ) {
-    private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
     private val density = context.resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
@@ -100,7 +103,7 @@ class RoboFloatingOrb(
 
     fun attach(): Boolean {
         if (destroyed || attached) return attached
-        if (!RoboPermissions.canDrawOverlay(context)) {
+        if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY && !RoboPermissions.canDrawOverlay(context)) {
             Log.w(TAG, "overlay permission missing")
             return false
         }
@@ -117,7 +120,7 @@ class RoboFloatingOrb(
         val lp = WindowManager.LayoutParams(
             orbWindowSize,
             orbWindowSize,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            windowType,
             baseFlags(watchOutside = false),
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -139,14 +142,9 @@ class RoboFloatingOrb(
             clipToPadding = false
         }
 
-        val pillBg = View(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = pillHeight / 2f
-                setColor(Color.parseColor("#F013131A"))
-                setStroke(dp(1), Color.parseColor("#4DA78BFA"))
-            }
-            elevation = dp(8).toFloat()
+        // Sem elevation na cápsula de fundo: elevation > 0 sobrepunha sombra escura acima dos botões irmãos.
+        val pillBg = CapsuleGlassView(context).apply {
+            elevation = 0f
             visibility = View.GONE
             alpha = 0f
         }
@@ -161,6 +159,7 @@ class RoboFloatingOrb(
         val actions = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            elevation = dp(4).toFloat()
             visibility = View.GONE
             clipChildren = false
             clipToPadding = false
@@ -169,8 +168,8 @@ class RoboFloatingOrb(
         val chatBtn = buildActionButton(
             iconRes = R.drawable.ic_pip_chat,
             contentDesc = "Abrir chat",
-            bgColor = Color.parseColor("#24FFFFFF"),
-            strokeColor = Color.parseColor("#2EFFFFFF"),
+            bgColor = Color.parseColor("#33FFFFFF"),
+            strokeColor = Color.parseColor("#66FFFFFF"),
             iconTint = Color.WHITE,
         ) {
             launchAction { onOpenChat() }
@@ -179,7 +178,7 @@ class RoboFloatingOrb(
             iconRes = R.drawable.ic_pip_mic,
             contentDesc = "Falar com o Muvo",
             bgColor = Color.parseColor("#8B5CF6"),
-            strokeColor = Color.parseColor("#66DDD6FE"),
+            strokeColor = Color.parseColor("#99DDD6FE"),
             iconTint = Color.WHITE,
         ) {
             launchAction { onOpenVoice() }
@@ -187,9 +186,9 @@ class RoboFloatingOrb(
         val closeBtn = buildActionButton(
             iconRes = R.drawable.ic_pip_close,
             contentDesc = "Encerrar ROBO",
-            bgColor = Color.parseColor("#2BEF4444"),
-            strokeColor = Color.parseColor("#4DF87171"),
-            iconTint = Color.parseColor("#FCA5A5"),
+            bgColor = Color.parseColor("#3BEF4444"),
+            strokeColor = Color.parseColor("#7AF87171"),
+            iconTint = Color.parseColor("#FECACA"),
         ) {
             dismissWithAnimation()
         }
@@ -206,6 +205,7 @@ class RoboFloatingOrb(
 
         val orb = OrbAvatarView(context).apply {
             contentDescription = "Muvo ROBO"
+            elevation = dp(6).toFloat()
             setSharing(sharing)
         }
         container.addView(
@@ -255,6 +255,13 @@ class RoboFloatingOrb(
     fun setSharing(active: Boolean) {
         sharing = active
         orbView?.setSharing(active)
+    }
+
+    /** Posição vertical central (px) e lado ancorado, para o chat abrir exatamente ao lado do orbe. */
+    fun anchorState(): Pair<Int, Boolean> {
+        val lp = params
+        val centerY = if (lp != null) lp.y + orbWindowSize / 2 else (screenMetrics().height * 0.42f).toInt()
+        return centerY to dockedRight
     }
 
     fun setPanelVisible(visible: Boolean) {
@@ -773,7 +780,7 @@ class RoboFloatingOrb(
         val lp = WindowManager.LayoutParams(
             width,
             height,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -908,6 +915,62 @@ class RoboFloatingOrb(
     }
 
     private fun dp(value: Int): Int = (value * density).toInt()
+
+    // -----------------------------------------------------------------------------------------
+    // Fundo de vidro escuro com borda gradiente luminosa (sem sombra de elevation sobre botões)
+    // -----------------------------------------------------------------------------------------
+
+    private class CapsuleGlassView(context: Context) : View(context) {
+        private val density = context.resources.displayMetrics.density
+        private val rect = RectF()
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.parseColor("#F511111B")
+            style = Paint.Style.FILL
+        }
+        private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+        }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.25f * density
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            val inset = strokePaint.strokeWidth / 2f
+            rect.set(inset, inset, w - inset, h - inset)
+            strokePaint.shader = LinearGradient(
+                0f,
+                0f,
+                w.toFloat(),
+                h.toFloat(),
+                intArrayOf(
+                    Color.parseColor("#88A78BFA"),
+                    Color.parseColor("#5538BDF8"),
+                    Color.parseColor("#664ADE80"),
+                    Color.parseColor("#88C084FC"),
+                ),
+                floatArrayOf(0f, 0.35f, 0.68f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            sheenPaint.shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                h.toFloat(),
+                Color.parseColor("#1CFFFFFF"),
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val r = height / 2f
+            canvas.drawRoundRect(rect, r, r, fillPaint)
+            canvas.drawRoundRect(rect, r, r, sheenPaint)
+            canvas.drawRoundRect(rect, r, r, strokePaint)
+        }
+    }
 
     // -----------------------------------------------------------------------------------------
     // View customizada do Orbe vivo (anel iridescente girando + halo pulsante + avatar)
