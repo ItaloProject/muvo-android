@@ -55,11 +55,11 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
                     if (id != null && id == lastChunkId) finish(baseId(id))
                 }
                 override fun onError(id: String?) {
-                    finish(baseId(id))
+                    if (id != null && id == lastChunkId) finish(baseId(id))
                 }
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?, errorCode: Int) {
-                    finish(baseId(id))
+                    if (id != null && id == lastChunkId) finish(baseId(id))
                 }
             })
             ready = true
