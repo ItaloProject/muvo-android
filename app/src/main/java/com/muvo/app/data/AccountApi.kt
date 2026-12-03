@@ -9,6 +9,9 @@ data class AccountInfo(
     val subscriptionActive: Boolean,
     val paidUntil: String?,
     val investmentProfile: String?,
+    val trialActive: Boolean = false,
+    val trialDaysLeft: Int = 0,
+    val loginGoogle: Boolean = false,
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -22,6 +25,9 @@ fun MuvoApi.accountInfo(): AccountInfo {
         subscriptionActive = user.optBoolean("subscriptionActive", false),
         paidUntil = if (user.isNull("paidUntil")) null else user.optString("paidUntil").ifBlank { null },
         investmentProfile = if (user.isNull("investmentProfile")) null else user.optString("investmentProfile").ifBlank { null },
+        trialActive = user.optBoolean("trialActive", false),
+        trialDaysLeft = user.optInt("trialDaysLeft", 0),
+        loginGoogle = user.optBoolean("loginGoogle", false),
     )
 }
 
@@ -37,6 +43,13 @@ fun MuvoApi.setRiskProfile(profile: String) {
 
 fun MuvoApi.changePassword(senhaAtual: String, novaSenha: String) {
     request("POST", "/api/auth/password", JSONObject().put("senhaAtual", senhaAtual).put("novaSenha", novaSenha))
+}
+
+/** Exclui a conta e todos os dados vinculados no servidor (LGPD art. 18, VI). */
+fun MuvoApi.deleteAccount(senha: String?) {
+    val body = JSONObject().put("confirmar", "EXCLUIR")
+    if (!senha.isNullOrBlank()) body.put("senha", senha)
+    request("DELETE", "/api/account", body)
 }
 
 /** Situação do WhatsApp: se a conta está conectada e o número mascarado. */

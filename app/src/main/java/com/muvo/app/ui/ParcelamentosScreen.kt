@@ -1,40 +1,29 @@
 package com.muvo.app.ui
 
 import com.muvo.app.ui.icons.Lucide
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,23 +33,34 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.muvo.app.data.Installment
-import com.muvo.app.data.PlanGroup
-import com.muvo.app.data.planGroups
-import com.muvo.app.data.vincularParcelamentoAoPlano
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.data.PlanGroup
 import com.muvo.app.data.addInstallment
 import com.muvo.app.data.deleteInstallment
 import com.muvo.app.data.installments
+import com.muvo.app.data.planGroups
 import com.muvo.app.data.setInstallmentPaid
+import com.muvo.app.data.vincularParcelamentoAoPlano
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.YearMonth
 
-/** Parcelamentos: pagar parcelas, criar e excluir. A edição completa fica no site. */
+private val EMERALD_500 = Color(0xFF10B981)
+private val EMERALD_400 = Color(0xFF34D399)
+private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
+
+/**
+ * Parcelamentos com registro claro por mês e vínculo opcional com grupos do Plano.
+ * Em vez de +/−, o usuário marca "Marcar [mês] como pago" e vê o histórico "Mês X pago".
+ */
 @Composable
 fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -69,10 +69,12 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     var erroSalvar by remember { mutableStateOf<String?>(null) }
     var lista by remember { mutableStateOf<List<Installment>>(emptyList()) }
     var grupos by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
-    var vincular by remember { mutableStateOf<Installment?>(null) }
     var reloadTick by remember { mutableIntStateOf(0) }
     var novo by remember { mutableStateOf(false) }
+    var vincular by remember { mutableStateOf<Installment?>(null) }
     var excluir by remember { mutableStateOf<Installment?>(null) }
+    var expandido by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var feedback by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(reloadTick) {
         try {
@@ -87,18 +89,27 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
         }
     }
 
-    fun submit(block: () -> Unit) {
+    fun atualizarLocal(id: String, pagas: Int) {
+        lista = lista.map { if (it.id == id) it.copy(paidInstallments = pagas.coerceIn(0, it.installments)) else it }
+    }
+
+    fun submit(optimistic: (() -> Unit)? = null, recarregarEmSucesso: Boolean = false, block: () -> Unit) {
+        optimistic?.invoke()
         scope.launch {
             try {
                 withContext(Dispatchers.IO) { block() }
                 erroSalvar = null
+                if (recarregarEmSucesso) reloadTick += 1
             } catch (e: Exception) {
-                // Guardado à parte: recarregar a lista limpa `error`, e a falha sumia antes de ser vista.
                 erroSalvar = e.message ?: "Erro ao salvar. Tente de novo."
+                feedback = null
+                reloadTick += 1
             }
-            reloadTick += 1
         }
     }
+
+    val ativos = lista.filter { !it.finished }
+    val emAberto = ativos.sumOf { it.installmentValue * it.remaining }
 
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -116,6 +127,39 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
             item { Text(message, color = SITE_DESTRUCTIVE, style = SiteSub) }
         }
 
+        feedback?.let { msg ->
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(EMERALD_500.copy(alpha = 0.12f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(Lucide.Check, contentDescription = null, tint = EMERALD_400, modifier = Modifier.size(18.dp))
+                    Text(msg, style = SiteBodyStrong, color = EMERALD_400, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        if (!loading && lista.isNotEmpty()) {
+            item {
+                SiteCard(modifier = Modifier.fillMaxWidth(), padding = 16.dp) {
+                    Text("EM ABERTO", style = SiteLabel, color = SITE_MUTED)
+                    Text(moeda(emAberto), style = SiteNumberXl, modifier = Modifier.padding(top = 6.dp))
+                    Text(
+                        if (ativos.isEmpty()) "Todos quitados"
+                        else "${ativos.size} ativo${if (ativos.size == 1) "" else "s"} · ${lista.size} no total",
+                        style = SiteMicro,
+                        color = SITE_MUTED,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
+        }
+
         item {
             Button(onClick = { novo = true }, modifier = Modifier.fillMaxWidth()) {
                 Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -123,86 +167,44 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
             }
         }
 
-        if (loading) {
-            item { CircularProgressIndicator(modifier = Modifier.padding(vertical = 12.dp)) }
-        } else if (lista.isEmpty()) {
-            item { Text("Nenhum parcelamento cadastrado.", color = SITE_MUTED, style = SiteSub) }
+        when {
+            loading -> item {
+                Text("Carregando…", style = SiteSub, color = SITE_MUTED, modifier = Modifier.padding(vertical = 12.dp))
+            }
+            lista.isEmpty() -> item {
+                Text("Nenhum parcelamento cadastrado.", color = SITE_MUTED, style = SiteSub)
+            }
         }
 
         items(lista, key = { it.id }) { p ->
-            SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, top = 14.dp, end = 4.dp, bottom = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    // Cabeçalho: descrição, valores e excluir, como o cartão do site.
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(p.description, style = SiteBodyStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                "${moeda(p.totalAmount)} em ${p.installments}x de ${moeda(p.installmentValue)}",
-                                style = SiteMicro,
-                                color = SITE_MUTED,
-                            )
-                        }
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable { excluir = p },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Lucide.Trash2, contentDescription = "Excluir parcelamento", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
-                        }
+            val historicoAberto = p.id in expandido
+            val grupo = grupos.firstOrNull { it.id == p.planGroupId }
+            ParcelamentoCard(
+                p = p,
+                grupoNome = grupo?.name,
+                historicoAberto = historicoAberto,
+                onToggleHistorico = {
+                    expandido = if (historicoAberto) expandido - p.id else expandido + p.id
+                },
+                onMarcarPago = {
+                    val mes = labelParcela(p, p.paidInstallments)
+                    val novoPago = (p.paidInstallments + 1).coerceAtMost(p.installments)
+                    feedback = "$mes pago"
+                    submit(optimistic = { atualizarLocal(p.id, novoPago) }) {
+                        api.setInstallmentPaid(p.id, novoPago)
                     }
-
-                    // Passos: − desfaz a última parcela, + paga a próxima, com a barra no meio.
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        PassoParcela(Lucide.Minus, "Desfazer última parcela de ${p.description}", enabled = p.paidInstallments > 0) {
-                            submit { api.setInstallmentPaid(p.id, p.paidInstallments - 1) }
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${p.paidInstallments} de ${p.installments} pagas", style = SiteMicro, color = SITE_MUTED)
-                                Text(
-                                    if (p.finished) "Quitado" else "faltam ${p.remaining}",
-                                    style = SiteMicro,
-                                    color = if (p.finished) EMERALD_400 else SITE_MUTED,
-                                )
-                            }
-                            BarraParcelas(
-                                fracao = if (p.installments > 0) p.paidInstallments.toFloat() / p.installments else 0f,
-                                concluida = p.finished,
-                            )
-                        }
-                        PassoParcela(Lucide.Plus, "Pagar parcela de ${p.description}", enabled = !p.finished) {
-                            submit { api.setInstallmentPaid(p.id, p.paidInstallments + 1) }
-                        }
+                },
+                onDesfazer = {
+                    val mes = labelParcela(p, p.paidInstallments - 1)
+                    val novoPago = (p.paidInstallments - 1).coerceAtLeast(0)
+                    feedback = "Pagamento de $mes desfeito"
+                    submit(optimistic = { atualizarLocal(p.id, novoPago) }) {
+                        api.setInstallmentPaid(p.id, novoPago)
                     }
-
-                    // Rodapé: valor de cada parcela e em qual grupo do Plano ela entra, como o site.
-                    Row(modifier = Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.Bottom) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Por parcela", style = SiteTiny, color = SITE_MUTED)
-                            Text(moeda(p.installmentValue), style = SiteBodyStrong)
-                        }
-                        val grupo = grupos.firstOrNull { it.id == p.planGroupId }
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { vincular = p }
-                                .heightIn(min = 44.dp)
-                                .padding(horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
-                            Text(
-                                if (grupo != null) "No Plano: ${grupo.name}" else "Lançar no Plano",
-                                style = SiteMicro,
-                                color = if (grupo != null) EMERALD_400 else SITE_FOREGROUND,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
+                },
+                onVincular = { vincular = p },
+                onExcluir = { excluir = p },
+            )
         }
     }
 
@@ -211,7 +213,10 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
             grupos = grupos,
             onSave = { desc, total, parcelas, pagas, inicio, grupoId ->
                 novo = false
-                submit { api.addInstallment(desc, total, parcelas, pagas, inicio, grupoId) }
+                feedback = null
+                submit(recarregarEmSucesso = true) {
+                    api.addInstallment(desc, total, parcelas, pagas, inicio, grupoId)
+                }
             },
             onDismiss = { novo = false },
         )
@@ -223,7 +228,10 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
             grupos = grupos,
             onSave = { grupoId, inicio ->
                 vincular = null
-                submit { api.vincularParcelamentoAoPlano(alvo, grupoId, inicio) }
+                feedback = if (grupoId != null) "Parcelamento vinculado ao Plano" else "Parcelamento removido do Plano"
+                submit(recarregarEmSucesso = true) {
+                    api.vincularParcelamentoAoPlano(alvo, grupoId, inicio)
+                }
             },
             onDismiss = { vincular = null },
         )
@@ -244,8 +252,11 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
                         .clip(RoundedCornerShape(12.dp))
                         .background(SITE_DESTRUCTIVE)
                         .clickable {
+                            val id = alvo.id
                             excluir = null
-                            submit { api.deleteInstallment(alvo.id) }
+                            feedback = null
+                            lista = lista.filter { it.id != id }
+                            submit { api.deleteInstallment(id) }
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -256,31 +267,186 @@ fun ParcelamentosScreen(api: MuvoApi, onClose: () -> Unit) {
     }
 }
 
-private val EMERALD_500 = Color(0xFF10B981)
-private val EMERALD_400 = Color(0xFF34D399)
-
-/** Botão quadrado de 44dp com borda fina, usado para pagar e desfazer parcelas. */
 @Composable
-private fun PassoParcela(icone: ImageVector, descricao: String, enabled: Boolean, onClick: () -> Unit) {
-    val forma = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(forma)
-            .border(1.dp, SITE_CARD_BORDER, forma)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icone,
-            contentDescription = descricao,
-            tint = if (enabled) SITE_FOREGROUND else SITE_MUTED.copy(alpha = 0.35f),
-            modifier = Modifier.size(16.dp),
-        )
+private fun ParcelamentoCard(
+    p: Installment,
+    grupoNome: String?,
+    historicoAberto: Boolean,
+    onToggleHistorico: () -> Unit,
+    onMarcarPago: () -> Unit,
+    onDesfazer: () -> Unit,
+    onVincular: () -> Unit,
+    onExcluir: () -> Unit,
+) {
+    val pagas = (0 until p.paidInstallments).map { labelParcela(p, it) }
+    val proxima = if (!p.finished) labelParcela(p, p.paidInstallments) else null
+    val ultimaPaga = pagas.lastOrNull()
+    val historicoVisivel = if (historicoAberto) pagas.asReversed() else pagas.takeLast(3).asReversed()
+    val ocultos = (pagas.size - historicoVisivel.size).coerceAtLeast(0)
+
+    SiteCard(modifier = Modifier.fillMaxWidth(), padding = 0.dp) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(p.description, style = SiteBodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${moeda(p.totalAmount)} · ${p.installments}x de ${moeda(p.installmentValue)}",
+                        style = SiteMicro,
+                        color = SITE_MUTED,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onExcluir),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Lucide.Trash2, contentDescription = "Excluir parcelamento", tint = SITE_MUTED, modifier = Modifier.size(16.dp))
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${p.paidInstallments} de ${p.installments} pagas", style = SiteMicro, color = SITE_MUTED)
+                    Text(
+                        if (p.finished) "Quitado" else "faltam ${p.remaining}",
+                        style = SiteMicro,
+                        color = if (p.finished) EMERALD_400 else SITE_MUTED,
+                    )
+                }
+                BarraParcelas(
+                    fracao = if (p.installments > 0) p.paidInstallments.toFloat() / p.installments else 0f,
+                    concluida = p.finished,
+                )
+            }
+
+            if (ultimaPaga != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(EMERALD_500.copy(alpha = 0.10f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Lucide.Check, contentDescription = null, tint = EMERALD_400, modifier = Modifier.size(16.dp))
+                    Text(
+                        "$ultimaPaga pago",
+                        style = SiteBodyStrong,
+                        color = EMERALD_400,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            if (proxima != null) {
+                val forma = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(forma)
+                        .background(SITE_FOREGROUND)
+                        .clickable(onClick = onMarcarPago)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Icon(Lucide.Check, contentDescription = null, tint = SITE_BACKGROUND, modifier = Modifier.size(16.dp))
+                    Text(
+                        "Marcar $proxima como pago",
+                        style = SiteBodyStrong,
+                        color = SITE_BACKGROUND,
+                        modifier = Modifier.padding(start = 8.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (pagas.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("REGISTRO DE PAGAMENTOS", style = SiteLabel, color = SITE_MUTED)
+                    historicoVisivel.forEach { mes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(EMERALD_500),
+                            )
+                            Text("$mes pago", style = SiteSub, color = SITE_FOREGROUND, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    if (ocultos > 0 || historicoAberto) {
+                        Text(
+                            if (historicoAberto) "Ocultar histórico" else "Ver mais $ocultos pago${if (ocultos == 1) "" else "s"}",
+                            style = SiteMicro,
+                            color = SITE_MUTED,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onToggleHistorico)
+                                .padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Por parcela", style = SiteTiny, color = SITE_MUTED)
+                    Text(moeda(p.installmentValue), style = SiteBodyStrong)
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onVincular)
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+                    Text(
+                        if (grupoNome != null) "No Plano: $grupoNome" else "Lançar no Plano",
+                        style = SiteMicro,
+                        color = if (grupoNome != null) EMERALD_400 else SITE_FOREGROUND,
+                        modifier = Modifier.padding(start = 6.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (p.paidInstallments > 0) {
+                    Text(
+                        "Desfazer ${ultimaPaga ?: "último"}",
+                        style = SiteMicro,
+                        color = SITE_MUTED,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onDesfazer)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
-/** Barra de progresso do parcelamento: trilha `bg-border/60` e preenchimento claro, verde quando quitado. */
+/** Barra de progresso do parcelamento. */
 @Composable
 private fun BarraParcelas(fracao: Float, concluida: Boolean) {
     Box(
@@ -300,7 +466,23 @@ private fun BarraParcelas(fracao: Float, concluida: Boolean) {
     }
 }
 
-private val DATA_ISO = Regex("""\d{4}-\d{2}-\d{2}""")
+/**
+ * Rótulo da parcela N (0-based): "Dezembro 2026" se houver data de início,
+ * senão "1ª parcela", "2ª parcela"…
+ */
+private fun labelParcela(p: Installment, index: Int): String {
+    val mes = mesDaParcela(p.startDate, index)
+    return if (mes != null) mesLabel(mes.toString()) else "${index + 1}ª parcela"
+}
+
+private fun mesDaParcela(startDate: String?, index: Int): YearMonth? {
+    if (startDate.isNullOrBlank()) return null
+    val raw = startDate.trim()
+    val inicio = runCatching { YearMonth.from(LocalDate.parse(raw.take(10))) }.getOrNull()
+        ?: runCatching { YearMonth.parse(raw.take(7)) }.getOrNull()
+        ?: return null
+    return inicio.plusMonths(index.toLong())
+}
 
 /** Escolha do grupo do Plano: "Fora do Plano" ou um dos grupos, em chips. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -377,6 +559,11 @@ private fun NovoParcelamentoDialog(
                 onValor = { inicio = it.take(10) },
                 placeholder = "AAAA-MM-DD",
             )
+            Text(
+                "A data de início define o mês de cada parcela no registro de pagamentos.",
+                style = SiteMicro,
+                color = SITE_MUTED,
+            )
             if (grupos.isNotEmpty()) {
                 EscolhaGrupoPlano(grupos, grupoId) { grupoId = it }
             }
@@ -384,7 +571,14 @@ private fun NovoParcelamentoDialog(
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancelar") }
                 Button(
                     onClick = {
-                        onSave(descricao.trim(), totalValor ?: 0.0, parcelasNum ?: 0, pagasNum ?: 0, inicio.takeIf { inicioValido }, grupoId)
+                        onSave(
+                            descricao.trim(),
+                            totalValor ?: 0.0,
+                            parcelasNum ?: 0,
+                            pagasNum ?: 0,
+                            inicio.takeIf { inicioValido },
+                            grupoId,
+                        )
                     },
                     enabled = valido,
                     modifier = Modifier.weight(1f),

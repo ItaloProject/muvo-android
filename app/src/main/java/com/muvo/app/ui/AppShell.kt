@@ -164,7 +164,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                         Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
                             when (t) {
                                 Tab.Inicio -> HomeScreen(api, name)
-                                Tab.Plano -> PlanoScreen(api)
+                                Tab.Plano -> PlanoScreen(api, ativa = t == tab)
                                 Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
                                 Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
                                 else -> Unit

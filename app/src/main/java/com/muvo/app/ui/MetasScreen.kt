@@ -72,6 +72,7 @@ import com.muvo.app.data.planInsights
 import com.muvo.app.data.planMoves
 import com.muvo.app.data.planScore
 import com.muvo.app.data.projectGoal
+import com.muvo.app.data.proventos
 import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.rendimentosPorMes
 import com.muvo.app.data.saveGoal
@@ -143,19 +144,21 @@ fun MetasScreen(api: MuvoApi, onIrInvestir: () -> Unit = {}) {
                             val contas = async { api.investmentAccounts() }
                             val invs = async { api.investments() }
                             val cdiJob = async { api.marketCdi() }
+                            val provJob = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
                             val trades = api.stockTrades()
                             val held = netQuantity(trades).filterValues { it > 0.0001 }.keys.toList()
                             val precos = api.marketPrices(held)
                             val listaContas = contas.await()
                             val listaInvs = invs.await()
                             val cdi = cdiJob.await()
+                            val proventos = provJob.await()
                             Totais(
                                 investido = patrimony(
                                     listaContas, listaInvs, trades,
-                                    precos, cdi, "0000-00-00", "9999-99-99",
+                                    precos, cdi, "0000-00-00", "9999-99-99", proventos,
                                 ).totalInvested,
-                                renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi),
-                                fontes = fontesDeRenda(listaContas, listaInvs, trades, precos, cdi),
+                                renda = rendaHoje(listaContas, listaInvs, trades, precos, cdi, proventos),
+                                fontes = fontesDeRenda(listaContas, listaInvs, trades, precos, cdi, proventos),
                                 rendimentos = rendimentosPorMes(listaInvs),
                             )
                         }
