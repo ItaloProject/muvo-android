@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -407,40 +409,44 @@ private fun ParcelamentoCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Por parcela", style = SiteTiny, color = SITE_MUTED)
-                    Text(moeda(p.installmentValue), style = SiteBodyStrong)
+                Column {
+                    Text("Por parcela", style = SiteTiny, color = SITE_MUTED, maxLines = 1, softWrap = false)
+                    Text(moeda(p.installmentValue), style = SiteBodyStrong, maxLines = 1, softWrap = false)
                 }
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onVincular)
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
-                    Text(
-                        if (grupoNome != null) "No Plano: $grupoNome" else "Lançar no Plano",
-                        style = SiteMicro,
-                        color = if (grupoNome != null) EMERALD_400 else SITE_FOREGROUND,
-                        modifier = Modifier.padding(start = 6.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                Spacer(Modifier.width(12.dp))
                 if (p.paidInstallments > 0) {
                     Text(
                         "Desfazer ${ultimaPaga ?: "último"}",
                         style = SiteMicro,
                         color = SITE_MUTED,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
+                            .weight(1f, fill = false)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onDesfazer)
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                     )
                 }
+            }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onVincular)
+                    .heightIn(min = 44.dp)
+                    .padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Lucide.Layers, contentDescription = null, tint = SITE_MUTED, modifier = Modifier.size(14.dp))
+                Text(
+                    if (grupoNome != null) "No Plano: $grupoNome" else "Lançar no Plano",
+                    style = SiteMicro,
+                    color = if (grupoNome != null) EMERALD_400 else SITE_FOREGROUND,
+                    modifier = Modifier.padding(start = 6.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

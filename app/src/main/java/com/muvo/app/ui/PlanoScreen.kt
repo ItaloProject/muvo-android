@@ -949,7 +949,7 @@ private fun ItemRow(
     }
 }
 
-/** Dialog instantâneo (sem ModalBottomSheet / animação Material). */
+/** Folha de baixo do Plano; usa o SiteSheet para respeitar barra de navegação e teclado. */
 @Composable
 private fun PlanoInstantDialog(
     titulo: String,
@@ -957,49 +957,7 @@ private fun PlanoInstantDialog(
     onDismiss: () -> Unit,
     conteudo: @Composable ColumnScope.() -> Unit,
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = true),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .planoClick(onDismiss)
-                .imePadding(),
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            val forma = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-            val consume = remember { MutableInteractionSource() }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SITE_CARD_BG, forma)
-                    .border(1.dp, SITE_CARD_BORDER, forma)
-                    .clickable(interactionSource = consume, indication = null, onClick = {})
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 28.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Column(modifier = Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(titulo, style = SiteCardTitle.copy(fontSize = 20.sp, lineHeight = 24.sp))
-                            if (descricao != null) {
-                                Text(descricao, style = SiteSub, color = SITE_MUTED)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier.size(44.dp).clip(CircleShape).planoClick(onDismiss),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Lucide.X, contentDescription = "Fechar", tint = SITE_MUTED, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    conteudo()
-                },
-            )
-        }
-    }
+    SiteSheet(titulo = titulo, descricao = descricao, onDismiss = onDismiss, conteudo = conteudo)
 }
 
 @Composable
