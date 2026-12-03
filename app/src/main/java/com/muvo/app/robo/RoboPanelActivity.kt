@@ -2,6 +2,7 @@ package com.muvo.app.robo
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -113,7 +114,10 @@ import com.muvo.app.ui.SiteBodyStrong
 import com.muvo.app.ui.SiteMicro
 import com.muvo.app.ui.icons.Lucide
 import com.muvo.app.ui.moeda
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -188,8 +192,28 @@ class RoboPanelActivity : ComponentActivity() {
                         false
                     }
                 },
+                onShareFile = { exp -> compartilhar(exp) },
                 onClose = { closeAndRestorePip() },
             )
+        }
+    }
+
+    private val shareDialog = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        keepOpen = false
+    }
+
+    private fun compartilhar(exp: ConhecimentoExportado) {
+        val envio = Intent(Intent.ACTION_SEND)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_STREAM, exp.uri)
+            .putExtra(Intent.EXTRA_SUBJECT, "Conhecimento do Muvo")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envio.clipData = ClipData.newRawUri("conhecimento", exp.uri)
+        keepOpen = true
+        try {
+            shareDialog.launch(Intent.createChooser(envio, "Enviar conhecimento do Muvo"))
+        } catch (_: ActivityNotFoundException) {
+            keepOpen = false
         }
     }
 
@@ -297,6 +321,10 @@ private enum class PanelMode { Idle, Listening, Thinking, Speaking }
 private sealed interface PanelItem
 private class UserItem(val text: String) : PanelItem
 private class MuvoItem(val text: String) : PanelItem
+private class FileItem(val export: ConhecimentoExportado) : PanelItem
+
+/** Respostas que chegam depois de o painel ser minimizado continuam sendo processadas e faladas. */
+private val processScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 /** Um valor lido na tela e a conta do Muvo que vai recebê-lo. */
 private class SyncRow(val value: ScreenValue, initial: SyncTarget?) {
@@ -319,9 +347,12 @@ private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|regis
 private val QUER_VER = Regex("""(o que|oque|que|quais|qual).*(ve|vendo|ver|enxerg|aparece|valor|saldo|banco|tela)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela|ta vendo|esta vendo|quais valores|ver tela|ler valores|que banco""")
 private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora)|pode|manda ver|isso)$""")
 private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar|sair).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar|sair)$""")
+private val QUER_CALAR = Regex("""^(muvo |robo )?((pode )?(parar|pare|para|calar|cala|calma)( de (falar|ler))?( a (voz|fala))?|chega|ja chega|ok chega|silencio|fica quiet[oa]|fique quiet[oa]|(cala|calar|fecha|fechar) a boca)( por favor)?$""")
+private val QUER_DEPURADOR = Regex("""depurador|depurar|\bdebug\b|o que (voce )?(nao )?(soube|sabe|respondeu|entendeu)|perguntas? sem resposta|nao respondeu|nao soube responder""")
+private val QUER_EXPORTAR = Regex("""(exportar|exporta|baixar|baixa|enviar|envia|manda|mande|gerar|gera|quero|me de).*(conhecimento|arquivo|licoes|aprendizado)""")
 private val FALA_DA_TELA = Regex("""\b(tela|valor|valores|enxerg|vendo|aparec|mostra|banco|nubank|inter|itau|bradesco|santander|picpay|caixa|mercado pago)\b""")
 
-private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira")
+private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira", "Depurador")
 
 // ---------------------------------------------------------------------------------------------
 // Tela flutuante ancorada ao lado do orbe
@@ -337,6 +368,7 @@ private fun RoboPanelScreen(
     dockedRight: Boolean,
     onRequestMic: (resume: () -> Unit) -> Unit,
     onSystemSpeech: (onText: (String) -> Unit) -> Boolean,
+    onShareFile: (ConhecimentoExportado) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -359,7 +391,8 @@ private fun RoboPanelScreen(
     var triedSystemSpeech by remember { mutableStateOf(false) }
     var liveActive by remember { mutableStateOf(false) }
     var liveErrors by remember { mutableIntStateOf(0) }
-    val speaker = remember { RoboSpeaker(context) }
+    val speaker = remember { RoboVoice.get(context) }
+    val alive = remember { AtomicBoolean(true) }
 
     fun stopVoice() {
         voice?.stop()
@@ -376,7 +409,7 @@ private fun RoboPanelScreen(
     }
 
     fun setLiveBridgeState(state: String) {
-        if (liveActive) RoboCaptureBridge.setLive(true, state)
+        if (liveActive && alive.get()) RoboCaptureBridge.setLive(true, state)
     }
 
     /** Definido junto de [startListen] (funções locais não têm referência forward em Kotlin). */
@@ -403,9 +436,9 @@ private fun RoboPanelScreen(
         mode = PanelMode.Speaking
         setLiveBridgeState("speaking")
         speaker.speak(text) {
-            if (!liveActive) return@speak
+            if (!alive.get()) return@speak
             mode = PanelMode.Idle
-            relistenFn()
+            if (liveActive) relistenFn()
         }
     }
 
@@ -511,10 +544,102 @@ private fun RoboPanelScreen(
         val fallback = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
         if (!fallback) return bruto
         if (FALA_DA_TELA.containsMatchIn(perguntaNorm)) return describe()
-        return "Ainda estou aprendendo essa pergunta. Posso ver os valores da sua tela, atualizar seu saldo, mostrar sua carteira, explicar termos como CDI e CDB ou calcular rendimentos."
+        return "Ainda não sei responder isso. Anotei a pergunta no depurador. Para me ensinar, diga: Aprenda, quando eu perguntar isso, responda tal coisa."
+    }
+
+    fun pendingFileItem(exp: ConhecimentoExportado) {
+        items += FileItem(exp)
+        expandedHeight = true
+    }
+
+    /** Gera o arquivo de conhecimento e o oferece no chat para baixar ou compartilhar. */
+    fun anexarArquivo() {
+        scope.launch {
+            val exp = withContext(Dispatchers.IO) { RoboKnowledge.exportar(context) }
+            if (exp != null) pendingFileItem(exp) else error = "Não consegui gerar o arquivo agora."
+        }
+    }
+
+    fun calar() {
+        speaker.stop()
+        mode = PanelMode.Idle
+        addMuvo("Ok, parei de falar.")
+        if (liveActive) {
+            setLiveBridgeState("idle")
+            scope.launch {
+                delay(350)
+                if (liveActive && alive.get() && mode == PanelMode.Idle) relistenFn()
+            }
+        }
+    }
+
+    fun ensinar(pergunta: String, resposta: String, origem: String) {
+        mode = PanelMode.Thinking
+        setLiveBridgeState("thinking")
+        scope.launch {
+            val total = withContext(Dispatchers.IO) {
+                RoboKnowledge.aprender(context, pergunta, resposta, origem)
+                RoboKnowledge.totalLicoes(context)
+            }
+            val exp = withContext(Dispatchers.IO) { RoboKnowledge.exportar(context) }
+            val texto = if (pergunta.isBlank()) {
+                "Anotei como contexto: **${resposta.take(160)}**. Já tenho $total lição(ões). Gerei o arquivo abaixo para você baixar e enviar ao desenvolvedor."
+            } else {
+                "Aprendi! Quando perguntarem **${pergunta.take(120)}**, vou responder: ${resposta.take(200)}. Já tenho $total lição(ões). Gerei o arquivo abaixo para você baixar e enviar ao desenvolvedor, que me atualiza com esse conhecimento."
+            }
+            addMuvo(texto)
+            if (exp != null) pendingFileItem(exp)
+            mode = PanelMode.Idle
+            if (liveActive) {
+                speakAndRelisten(
+                    if (pergunta.isBlank()) "Anotei como contexto. Gerei o arquivo para você baixar."
+                    else "Aprendi. Quando perguntarem ${pergunta.take(100)}, vou responder: ${resposta.take(160)}. Gerei o arquivo para você baixar.",
+                )
+            }
+        }
+    }
+
+    /** Comandos próprios do ROBO (parar de falar, Aprenda, depurador, arquivo). Devolve true quando tratou. */
+    fun tratarComando(text: String, n: String): Boolean {
+        when {
+            QUER_CALAR.containsMatchIn(n) -> calar()
+            RoboKnowledge.interpretarAprenda(text) != null -> {
+                when (val cmd = RoboKnowledge.interpretarAprenda(text)) {
+                    is Aprenda.Par -> ensinar(cmd.pergunta, cmd.resposta, "aprenda")
+                    is Aprenda.SoResposta -> {
+                        val pend = RoboKnowledge.ultimaPendente(context)
+                        val par = if (pend != null) Aprenda.Par(pend.pergunta, cmd.resposta) else RoboKnowledge.definicaoComoPar(cmd.resposta)
+                        if (par != null) ensinar(par.pergunta, par.resposta, "aprenda") else ensinar("", cmd.resposta, "contexto")
+                    }
+                    else -> {
+                        val pend = RoboKnowledge.ultimaPendente(context)
+                        replyAndMaybeSpeak(
+                            "Para me ensinar, diga: **Aprenda, quando eu perguntar ... responda ...**" +
+                                (pend?.let { "\n\nÚltima pergunta sem resposta: **${it.pergunta.take(120)}**. Diga só **Aprenda** e a resposta dela." } ?: ""),
+                        )
+                    }
+                }
+            }
+            QUER_EXPORTAR.containsMatchIn(n) -> {
+                replyAndMaybeSpeak("Gerei o arquivo de conhecimento. Baixe ou compartilhe abaixo.")
+                anexarArquivo()
+            }
+            QUER_DEPURADOR.containsMatchIn(n) -> {
+                replyAndMaybeSpeak(RoboKnowledge.resumoDepurador(context))
+                anexarArquivo()
+            }
+            else -> return false
+        }
+        return true
     }
 
     fun askBot(perguntaNorm: String) {
+        val pergunta = (items.lastOrNull { it is UserItem } as? UserItem)?.text.orEmpty()
+        val licao = RoboKnowledge.buscar(context, pergunta)
+        if (licao != null) {
+            replyAndMaybeSpeak(licao.resposta)
+            return
+        }
         mode = PanelMode.Thinking
         setLiveBridgeState("thinking")
         val history = items.mapNotNull {
@@ -524,16 +649,25 @@ private fun RoboPanelScreen(
                 else -> null
             }
         }
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { MuvoApi(context).botChat(history, "robo").reply } }
+        val modo = if (liveActive) "live" else "chat"
+        processScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { MuvoApi(context.applicationContext).botChat(history, "robo").reply } }
             result.onSuccess { bruto ->
+                val semResposta = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
                 val resposta = formatServerReply(bruto, perguntaNorm)
-                if (!RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")) {
-                    RoboPrefs.setLastInsight(context, resposta)
+                if (semResposta && !FALA_DA_TELA.containsMatchIn(perguntaNorm)) {
+                    val leitura = (vision as? Vision.Ready)?.reading
+                    withContext(Dispatchers.IO) {
+                        RoboKnowledge.registrarSemResposta(context, pergunta, bruto, "sem_resposta", modo, leitura)
+                    }
                 }
+                if (!semResposta) RoboPrefs.setLastInsight(context, resposta)
                 replyAndMaybeSpeak(resposta)
             }.onFailure { err ->
                 val msg = err.message?.takeIf { it.isNotBlank() } ?: "Não consegui responder agora. Tente de novo."
+                withContext(Dispatchers.IO) {
+                    RoboKnowledge.registrarSemResposta(context, pergunta, msg, "erro", modo, null)
+                }
                 error = msg
                 mode = PanelMode.Idle
                 if (liveActive) setLiveBridgeState("idle")
@@ -554,6 +688,8 @@ private fun RoboPanelScreen(
         error = null
         addUser(text)
         val n = RoboScreenReader.norm(text)
+
+        if (tratarComando(text, n)) return
 
         if (QUER_ENCERRAR_LIVE.containsMatchIn(n)) {
             mode = PanelMode.Speaking
@@ -577,10 +713,12 @@ private fun RoboPanelScreen(
         val text = raw.trim()
         if (text.isBlank() || mode == PanelMode.Thinking) return
         stopVoice()
+        speaker.stop()
         input = ""
         error = null
         addUser(text)
         val n = RoboScreenReader.norm(text)
+        if (tratarComando(text, n)) return
         val pendente = items.lastOrNull { it is SyncItem && it.result == null } as? SyncItem
         when {
             pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
@@ -660,9 +798,20 @@ private fun RoboPanelScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            stopVoice()
-            speaker.shutdown()
+            alive.set(false)
+            voice?.stop()
+            voice = null
             if (liveActive) RoboCaptureBridge.setLive(false)
+        }
+    }
+
+    // Painel reaberto enquanto o Muvo ainda fala: mostra o estado e permite parar a voz.
+    LaunchedEffect(Unit) {
+        if (speaker.isSpeaking()) {
+            mode = PanelMode.Speaking
+            speaker.rebind {
+                if (alive.get()) mode = PanelMode.Idle
+            }
         }
     }
     BackHandler { onClose() }
@@ -879,7 +1028,7 @@ private fun RoboPanelScreen(
                                 when (mode) {
                                     PanelMode.Listening -> if (liveActive) "Ao vivo · ouvindo… fale agora" else "Ouvindo… fale agora"
                                     PanelMode.Thinking -> if (liveActive) "Ao vivo · pensando…" else "Pensando…"
-                                    PanelMode.Speaking -> "Ao vivo · falando…"
+                                    PanelMode.Speaking -> if (liveActive) "Ao vivo · falando…" else "Falando… toque em Parar voz"
                                     PanelMode.Idle -> if (liveActive) "Ao vivo · diga \"encerrar\" para parar" else "Assistente ao vivo"
                                 },
                                 style = SiteMicro.copy(fontSize = 11.sp),
@@ -897,7 +1046,10 @@ private fun RoboPanelScreen(
                                 .clip(CircleShape)
                                 .background(Color(0x1FFFFFFF))
                                 .border(1.dp, ORB_SURFACE_BORDER, CircleShape)
-                                .clickable(onClick = onClose)
+                                .clickable {
+                                    speaker.stop()
+                                    onClose()
+                                }
                                 .semantics { contentDescription = "Fechar" },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -939,6 +1091,7 @@ private fun RoboPanelScreen(
                             when (item) {
                                 is UserItem -> UserGlassBubble(item.text)
                                 is MuvoItem -> MuvoGlassBubble { Resposta(item.text) }
+                                is FileItem -> FileCard(item.export, onShare = { onShareFile(item.export) })
                                 is SyncItem -> SyncCard(item, onApply = { applySync(item) })
                             }
                         }
@@ -958,6 +1111,12 @@ private fun RoboPanelScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (mode == PanelMode.Speaking) {
+                            GlassQuickChip("Parar voz", enabled = true) {
+                                speaker.stop()
+                                mode = PanelMode.Idle
+                            }
+                        }
                         SUGESTOES.forEach { rotulo ->
                             GlassQuickChip(rotulo, enabled = mode != PanelMode.Thinking) { send(rotulo) }
                         }
@@ -1584,6 +1743,40 @@ private fun MuvoGlassBubble(content: @Composable () -> Unit) {
             .padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         content()
+    }
+}
+
+/** Arquivo de conhecimento gerado pelo Muvo: já salvo em Downloads/Muvo e pronto para compartilhar. */
+@Composable
+private fun FileCard(export: ConhecimentoExportado, onShare: () -> Unit) {
+    val forma = RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(forma)
+            .background(ORB_SURFACE)
+            .border(1.dp, Color(0x4D4ADE80), forma)
+            .padding(11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(export.nome, style = SiteBodyStrong.copy(fontSize = 13.sp), color = SITE_FOREGROUND, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            "${export.licoes} lição(ões) · ${export.semResposta} pergunta(s) no depurador" +
+                if (export.salvoEmDownloads) "\nSalvo em Downloads/Muvo" else "",
+            style = SiteMicro.copy(fontSize = 11.sp),
+            color = SITE_MUTED,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(ORB_VIOLET_SOLID)
+                .clickable(onClick = onShare),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Compartilhar arquivo", style = SiteBodyStrong.copy(fontSize = 13.sp), color = Color.White)
+        }
     }
 }
 

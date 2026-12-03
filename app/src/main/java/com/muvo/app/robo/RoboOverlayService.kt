@@ -97,6 +97,7 @@ class RoboOverlayService : Service() {
                 stopSelf()
                 return START_NOT_STICKY
             }
+            ACTION_STOP_SPEECH -> RoboVoice.stop()
             ACTION_OPEN -> openApp(withInsight = false)
             ACTION_OPEN_INSIGHT -> openApp(withInsight = true)
             ACTION_LISTEN -> openPanel(autoListen = true, live = true)
@@ -142,6 +143,7 @@ class RoboOverlayService : Service() {
         floatingOrb = null
         RoboPipActivity.dismiss()
         releaseCapture()
+        RoboVoice.release()
         RoboCaptureBridge.clearChat()
         RoboCaptureBridge.clear()
         RoboProjectionHolder.clear()
@@ -341,6 +343,12 @@ class RoboOverlayService : Service() {
             Intent(this, RoboOverlayService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val calar = PendingIntent.getService(
+            this,
+            6,
+            Intent(this, RoboOverlayService::class.java).setAction(ACTION_STOP_SPEECH),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(R.string.robo_notif_title))
@@ -348,7 +356,7 @@ class RoboOverlayService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(content))
             .setOngoing(true)
             .setContentIntent(panel)
-            .addAction(0, "Chat", panel)
+            .addAction(0, "Calar", calar)
             .addAction(0, "Live", listen)
             .addAction(0, "Encerrar", stop)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -387,6 +395,7 @@ class RoboOverlayService : Service() {
         const val CHANNEL_ID = "muvo_robo"
         const val NOTIF_ID = 7701
         const val ACTION_STOP = "com.muvo.app.robo.STOP"
+        const val ACTION_STOP_SPEECH = "com.muvo.app.robo.STOP_SPEECH"
         const val ACTION_OPEN = "com.muvo.app.robo.OPEN"
         const val ACTION_OPEN_INSIGHT = "com.muvo.app.robo.OPEN_INSIGHT"
         const val ACTION_LISTEN = "com.muvo.app.robo.LISTEN"
