@@ -56,4 +56,7 @@ dependencies {
 
     // OCR local (modelo embutido): o Muvo lê a tela compartilhada sem enviar o print para fora do aparelho.
     implementation("com.google.mlkit:text-recognition:16.0.1")
+
+    testImplementation(kotlin("test"))
+    testImplementation("junit:junit:4.13.2")
 }

@@ -4,6 +4,7 @@ import org.json.JSONObject
 
 /** Dados da conta e da assinatura (GET /api/auth/me). */
 data class AccountInfo(
+    val userId: String = "",
     val name: String,
     val plan: String,
     val subscriptionActive: Boolean,
@@ -20,6 +21,7 @@ val RISK_PROFILES = listOf("conservador", "moderado", "arrojado")
 fun MuvoApi.accountInfo(): AccountInfo {
     val user = JSONObject(request("GET", "/api/auth/me")).getJSONObject("user")
     return AccountInfo(
+        userId = user.optString("id"),
         name = user.optString("name"),
         plan = user.optString("plan", "assinante"),
         subscriptionActive = user.optBoolean("subscriptionActive", false),

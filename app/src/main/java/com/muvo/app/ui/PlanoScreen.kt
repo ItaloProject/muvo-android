@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,7 +86,26 @@ import androidx.compose.ui.platform.LocalContext
 private val COLOR_FIXO = Color(0xFF3B82F6)
 private val COLOR_VARIAVEL = Color(0xFFFB923C)
 private val COLOR_SOBRA = Color(0xFF4ADE80)
-private val GROUP_COLORS = listOf("#8B5CF6", "#10B981", "#F97316", "#3B82F6", "#EC4899", "#EAB308", "#14B8A6", "#EF4444")
+val PLAN_GROUP_COLORS = listOf("#8B5CF6", "#10B981", "#F97316", "#3B82F6", "#EC4899", "#EAB308", "#14B8A6", "#EF4444")
+private val GROUP_COLORS = PLAN_GROUP_COLORS
+
+@Stable
+class PlanoBoardState(initialMonth: String) {
+    var month by mutableStateOf(initialMonth)
+    var groups by mutableStateOf<List<PlanGroup>>(emptyList())
+    var itens by mutableStateOf<List<PlanItem>>(emptyList())
+    var incomes by mutableStateOf<List<Income>>(emptyList())
+}
+
+@Composable
+fun rememberPlanoBoardState(): PlanoBoardState {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("plano", Context.MODE_PRIVATE) }
+    val initialMonth = remember {
+        prefs.getString("mes", null)?.takeIf { runCatching { YearMonth.parse(it) }.isSuccess } ?: YearMonth.now().toString()
+    }
+    return remember { PlanoBoardState(initialMonth) }
+}
 
 /** Diálogos da tela Plano. */
 private sealed class PlanDialog {
@@ -105,20 +125,16 @@ private sealed class PlanDialog {
 /** Aba Plano: mesma lógica da página do site (renda, grupos, itens, feito e pago). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
+fun PlanoScreen(api: MuvoApi, ativa: Boolean = true, board: PlanoBoardState = rememberPlanoBoardState()) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("plano", Context.MODE_PRIVATE) }
     // O mês escolhido fica salvo: ao reabrir o app a tela volta para ele (como o ?mes= da versão web).
-    var month by remember {
-        mutableStateOf(
-            prefs.getString("mes", null)?.takeIf { runCatching { YearMonth.parse(it) }.isSuccess } ?: YearMonth.now().toString(),
-        )
-    }
+    val month = board.month
     LaunchedEffect(month) { prefs.edit().putString("mes", month).apply() }
-    var groups by remember { mutableStateOf<List<PlanGroup>>(emptyList()) }
-    var itens by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
-    var incomes by remember { mutableStateOf<List<Income>>(emptyList()) }
+    val groups = board.groups
+    val itens = board.itens
+    val incomes = board.incomes
     // Sem splash GIF: o loading.gif + animação infinita pesava e travava a abertura do Plano.
     var loading by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -143,9 +159,9 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
                     val r = async { api.planIncomes(target) }
                     Triple(g.await(), i.await(), r.await())
                 }
-                groups = data.first
-                itens = data.second
-                incomes = data.third
+                board.groups = data.first
+                board.itens = data.second
+                board.incomes = data.third
                 if (limparErro) error = null
             } catch (e: Exception) {
                 error = e.message ?: "Não foi possível carregar o planejamento."
@@ -218,8 +234,8 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
             gasto = gasto,
             sobra = sobra,
             refreshing = refreshing || (loading && !temDados),
-            onPrevious = { month = YearMonth.parse(month).minusMonths(1).toString() },
-            onNext = { month = YearMonth.parse(month).plusMonths(1).toString() },
+            onPrevious = { board.month = YearMonth.parse(month).minusMonths(1).toString() },
+            onNext = { board.month = YearMonth.parse(month).plusMonths(1).toString() },
             onOpenIncomes = { dialog = PlanDialog.Incomes },
         )
 
@@ -347,12 +363,12 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
                         val feitoAgora = mes !in group.doneMonths
                         optimistic(
                             atualiza = {
-                                groups = groups.map { g ->
+                                board.groups = groups.map { g ->
                                     if (g.id != group.id) g
                                     else g.copy(doneMonths = if (feitoAgora) g.doneMonths + mes else g.doneMonths - mes)
                                 }
                                 // O site marca todos os itens do grupo como pagos (ou desmarca) junto com o grupo.
-                                itens = itens.map { if (it.groupId == group.id) it.copy(paid = feitoAgora) else it }
+                                board.itens = itens.map { if (it.groupId == group.id) it.copy(paid = feitoAgora) else it }
                             },
                             grava = { api.setPlanGroupDone(group.id, mes, feitoAgora) },
                         )
@@ -364,7 +380,7 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
                     onTogglePaid = { item ->
                         val novoPago = !item.paid
                         optimistic(
-                            atualiza = { itens = itens.map { if (it.id == item.id) it.copy(paid = novoPago) else it } },
+                            atualiza = { board.itens = itens.map { if (it.id == item.id) it.copy(paid = novoPago) else it } },
                             grava = { api.setPlanItemPaid(item.id, novoPago) },
                         )
                     },
@@ -407,8 +423,8 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
                 dialog = null
                 optimistic(
                     atualiza = {
-                        groups = groups.filter { it.id != d.group.id }
-                        itens = itens.filter { it.groupId != d.group.id }
+                        board.groups = groups.filter { it.id != d.group.id }
+                        board.itens = itens.filter { it.groupId != d.group.id }
                     },
                     grava = { api.deletePlanGroup(d.group.id) },
                 )
@@ -444,7 +460,7 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
             onConfirm = {
                 dialog = null
                 optimistic(
-                    atualiza = { itens = itens.filter { it.id != d.item.id } },
+                    atualiza = { board.itens = itens.filter { it.id != d.item.id } },
                     grava = { api.deletePlanItem(d.item.id) },
                 )
             },
@@ -455,7 +471,7 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
             onSave = { value ->
                 dialog = null
                 optimistic(
-                    atualiza = { itens = itens.map { if (it.id == d.item.id) it.copy(actual = value) else it } },
+                    atualiza = { board.itens = itens.map { if (it.id == d.item.id) it.copy(actual = value) else it } },
                     grava = {
                         api.updatePlanItem(d.item.id, d.item.groupId, d.item.name, d.item.type, d.item.planned, value)
                     },
@@ -488,7 +504,7 @@ fun PlanoScreen(api: MuvoApi, ativa: Boolean = true) {
             },
             onDelete = { income ->
                 optimistic(
-                    atualiza = { incomes = incomes.filter { it.id != income.id } },
+                    atualiza = { board.incomes = incomes.filter { it.id != income.id } },
                     grava = { api.deletePlanIncome(income.id) },
                 )
             },

@@ -44,8 +44,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import com.muvo.app.MainActivity
 import com.muvo.app.data.MuvoApi
+import com.muvo.app.data.accountInfo
+import com.muvo.app.data.planGroups
 import com.muvo.app.robo.RoboOverlayService
 import com.muvo.app.robo.RoboPrefs
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** As cinco abas da navegação inferior, na mesma ordem do site. */
 enum class Tab(val label: String) {
@@ -89,6 +96,9 @@ private class KeptTabs {
 fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Inicio) }
     var botOpen by remember { mutableStateOf(false) }
+    var genieOpen by remember { mutableStateOf(false) }
+    var userId by remember { mutableStateOf("") }
+    val planoBoard = rememberPlanoBoardState()
     // Pergunta que abre o assistente pronta (vem do simulador); nula quando o assistente é aberto normalmente.
     var perguntaBot by remember { mutableStateOf<String?>(null) }
     var parcelamentosOpen by remember { mutableStateOf(false) }
@@ -99,11 +109,16 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     val activity = context as? MainActivity
     val roboTick = activity?.roboIntentTick?.intValue ?: 0
 
+    LaunchedEffect(Unit) {
+        userId = withContext(Dispatchers.IO) { runCatching { api.accountInfo().userId }.getOrDefault("") }
+    }
+
     LaunchedEffect(roboTick) {
         val intent = activity?.intent ?: return@LaunchedEffect
         if (!intent.getBooleanExtra(RoboOverlayService.EXTRA_OPEN_ROBO, false)) return@LaunchedEffect
         val showInsight = intent.getBooleanExtra(RoboOverlayService.EXTRA_SHOW_INSIGHT, false)
         val insight = RoboPrefs.lastInsight(context)
+        genieOpen = false
         botOpen = true
         perguntaBot = if (showInsight && insight.isNotBlank()) {
             "Sobre o último insight do ROBO: $insight"
@@ -118,7 +133,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             bottomBar = {
-                if (!tecladoAberto && !botOpen) {
+                if (!tecladoAberto && !botOpen && !genieOpen) {
                     NavigationBar(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface) {
                         Tab.entries.filter { it != Tab.Videos }.forEach { item ->
                             NavigationBarItem(
@@ -132,23 +147,48 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                 }
             },
             floatingActionButton = {
-                if (!tecladoAberto && !botOpen) {
-                    // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .shadow(8.dp, CircleShape)
-                            .clip(CircleShape)
-                            .background(Color.White)
-                            .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                            .clickable { perguntaBot = null; botOpen = true },
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.muvo_bot),
-                            contentDescription = "Assistente",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                if (!tecladoAberto && !botOpen && !genieOpen) {
+                    if (tab == Tab.Plano) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .shadow(6.dp, CircleShape)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                    .clickable { perguntaBot = null; botOpen = true },
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.muvo_bot),
+                                    contentDescription = "Assistente",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                            PlanGenieFab(onClick = { genieOpen = true })
+                        }
+                    } else {
+                        // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .shadow(8.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                .clickable { perguntaBot = null; botOpen = true },
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.muvo_bot),
+                                contentDescription = "Assistente",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
             },
@@ -164,7 +204,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                         Box(if (t == tab) Modifier.fillMaxSize() else Modifier.size(0.dp).clipToBounds()) {
                             when (t) {
                                 Tab.Inicio -> HomeScreen(api, name)
-                                Tab.Plano -> PlanoScreen(api, ativa = t == tab)
+                                Tab.Plano -> PlanoScreen(api, ativa = t == tab, board = planoBoard)
                                 Tab.Investir -> InvestirScreen(api, onPerguntarBot = { pergunta -> perguntaBot = pergunta; botOpen = true })
                                 Tab.Metas -> MetasScreen(api, onIrInvestir = { tab = Tab.Investir })
                                 else -> Unit
@@ -185,6 +225,38 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                     )
                     else -> Unit
                 }
+            }
+        }
+
+        if (genieOpen) {
+            BackHandler {
+                genieOpen = false
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1f),
+                color = SITE_BACKGROUND,
+            ) {
+                PlanGenieOverlay(
+                    api = api,
+                    userId = userId,
+                    month = planoBoard.month,
+                    monthLabel = mesLabel(planoBoard.month),
+                    salary = planoBoard.incomes.sumOf { it.amount },
+                    groups = planoBoard.groups,
+                    items = planoBoard.itens,
+                    incomes = planoBoard.incomes,
+                    colors = PLAN_GROUP_COLORS,
+                    onReloadGroups = {
+                        planoBoard.groups = withContext(Dispatchers.IO) { api.planGroups() }
+                    },
+                    onReloadItems = {
+                        planoBoard.itens = withContext(Dispatchers.IO) { api.planItems(planoBoard.month) }
+                    },
+                    onIncomes = { planoBoard.incomes = it },
+                    onClose = { genieOpen = false },
+                )
             }
         }
 
