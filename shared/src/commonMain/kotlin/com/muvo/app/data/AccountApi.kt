@@ -22,6 +22,7 @@ data class AccountInfo(
     val billingDisponivel: Boolean = false,
     /** Assistente / Metas com análise (plano Completo, teste ou admin). */
     val botEnabled: Boolean = false,
+    val userId: String = "",
 )
 
 /** Perfis de investidor aceitos pelo site. */
@@ -50,6 +51,7 @@ private fun JSONObject.toAccountInfo(): AccountInfo {
         billingAccountId = if (isNull("billingAccountId")) null else optString("billingAccountId").ifBlank { null },
         billingDisponivel = optBoolean("billingDisponivel", false),
         botEnabled = bot,
+        userId = optString("id"),
     )
 }
 
