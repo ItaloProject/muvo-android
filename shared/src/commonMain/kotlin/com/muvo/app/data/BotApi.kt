@@ -7,7 +7,7 @@ import com.muvo.app.json.JSONObject
 data class BotMessage(val role: String, val content: String)
 
 /** Botão sugerido pela resposta: investir, vender ou mudar de perfil. */
-data class BotActionItem(val kind: String, val label: String)
+data class BotActionItem(val kind: String, val label: String, val target: String? = null)
 
 data class BotReply(val reply: String, val actions: List<BotActionItem>)
 
@@ -30,8 +30,14 @@ fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
             val a = array.getJSONObject(i)
             when (a.optString("kind")) {
                 "investir" -> BotActionItem("investir", "Abrir Investir")
-                "vender" -> BotActionItem("vender", "Vender ${a.optString("ticker")}")
-                "perfil" -> BotActionItem("perfil", "Perfil ${a.optString("to")}")
+                "vender" -> {
+                    val ticker = a.optString("ticker")
+                    BotActionItem("vender", "Vender $ticker", ticker.ifBlank { null })
+                }
+                "perfil" -> {
+                    val to = a.optString("to")
+                    BotActionItem("perfil", "Perfil $to", to.ifBlank { null })
+                }
                 else -> null
             }
         }

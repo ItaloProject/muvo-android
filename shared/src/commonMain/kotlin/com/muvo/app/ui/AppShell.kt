@@ -135,30 +135,7 @@ fun AppShell(
             floatingActionButton = {
                 if (!tecladoAberto && !botOpen && !genieOpen) {
                     if (tab == Tab.Plano) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            if (botEnabled) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .shadow(6.dp, CircleShape)
-                                        .clip(CircleShape)
-                                        .background(Color.White)
-                                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                                        .clickable { perguntaBot = null; botOpen = true },
-                                ) {
-                                    Image(
-                                        painter = painterResource(Res.drawable.muvo_bot),
-                                        contentDescription = "Assistente",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                            }
-                            PlanGenieFab(onClick = { genieOpen = true })
-                        }
+                        PlanGenieFab(onClick = { genieOpen = true })
                     } else if (botEnabled) {
                         // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
                         Box(
@@ -278,6 +255,10 @@ fun AppShell(
                         planoBoard.itens = refreshed
                     },
                     onIncomes = { planoBoard.incomes = it },
+                    onOpenInvestir = {
+                        genieOpen = false
+                        tab = Tab.Investir
+                    },
                     onClose = { genieOpen = false },
                 )
             }

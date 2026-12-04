@@ -79,12 +79,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.muvo.app.data.BotActionItem
+import com.muvo.app.data.BotMessage
 import com.muvo.app.data.GenieSource
 import com.muvo.app.data.Income
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PlanGroup
 import com.muvo.app.data.PlanItem
 import com.muvo.app.data.addPlanIncomeReturning
+import com.muvo.app.data.botChat
 import com.muvo.app.data.createPlanGroupReturning
 import com.muvo.app.data.createPlanItem
 import com.muvo.app.data.deleteGeniePhrase
@@ -96,6 +99,7 @@ import com.muvo.app.data.genieSearch
 import com.muvo.app.data.marketCdi
 import com.muvo.app.data.reportGenieMiss
 import com.muvo.app.data.saveGeniePhrase
+import com.muvo.app.data.setRiskProfile
 import com.muvo.app.data.updatePlanItem
 import com.muvo.app.data.voteGenieKnowledge
 import com.muvo.app.genie.Answer
@@ -166,6 +170,13 @@ private val EXAMPLES = listOf(
     "se eu cortar 20% dos variáveis?",
     "500 por mês a 1% ao mês por 2 anos",
     "parcela de 10.000 em 12x a 2% ao mês",
+)
+
+private val BOT_EXAMPLES = listOf(
+    "Me mostre a visão da minha carteira.",
+    "Onde devo aportar este mês?",
+    "Quais são meus avisos agora?",
+    "Como está a minha meta de renda?",
 )
 
 private val KEYS = listOf("C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "( )", "0", ",", "=")
@@ -258,6 +269,12 @@ private sealed class GenieMsg {
         val vote: String? = null,
     ) : GenieMsg()
 
+    data class BotReplyMsg(
+        override val id: String,
+        val text: String,
+        val actions: List<BotActionItem> = emptyList(),
+    ) : GenieMsg()
+
     data class Error(override val id: String, val text: String) : GenieMsg()
 }
 
@@ -335,6 +352,7 @@ fun PlanGenieOverlay(
     onReloadGroups: suspend () -> Unit,
     onReloadItems: suspend () -> Unit,
     onIncomes: (List<Income>) -> Unit,
+    onOpenInvestir: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -961,6 +979,39 @@ fun PlanGenieOverlay(
         )
     }
 
+    suspend fun askBotOrWeb(text: String) {
+        val history = msgs.takeLast(12).mapNotNull { m ->
+            when (m) {
+                is GenieMsg.User -> BotMessage("user", m.text)
+                is GenieMsg.BotReplyMsg -> BotMessage("assistant", m.text)
+                is GenieMsg.AnswerMsg -> {
+                    val txt = listOfNotNull(m.answer.title, m.answer.value, m.answer.text).joinToString(" — ")
+                    if (txt.isNotBlank()) BotMessage("assistant", txt) else null
+                }
+                is GenieMsg.Action -> BotMessage("assistant", m.title)
+                is GenieMsg.Web -> BotMessage("assistant", m.answer)
+                else -> null
+            }
+        }
+        val botReply = withContext(DispatcherIO) {
+            runCatching { api.botChat(history, "Plano") }.getOrNull()
+        }
+        if (botReply != null && botReply.reply.isNotBlank()) {
+            val isNoAiFallback = normalize(botReply.reply).contains("sem inteligencia artificial")
+            if (!isNoAiFallback) {
+                push(GenieMsg.BotReplyMsg(newUid(), botReply.reply, botReply.actions))
+                return
+            }
+        }
+        if (looksLikeWebQuestion(text)) {
+            searchWeb(text)
+        } else if (botReply != null && botReply.reply.isNotBlank()) {
+            notUnderstood(text)
+        } else {
+            notUnderstood(text)
+        }
+    }
+
     suspend fun voteWeb(msg: GenieMsg.Web, vote: String) {
         if (msg.vote != null || busy) return
         patchMsg(msg.id) { if (it is GenieMsg.Web) it.copy(vote = vote) else it }
@@ -1169,7 +1220,7 @@ fun PlanGenieOverlay(
                 mem = mem.copy(lastTerm = cmd.ids.lastOrNull())
             }
             GenieCmd.Unknown -> {
-                if (looksLikeWebQuestion(text)) searchWeb(text) else notUnderstood(text)
+                askBotOrWeb(text)
             }
             else -> {
                 val a = answer(cmd, snapshot, cdiAnual)
@@ -1502,11 +1553,11 @@ fun PlanGenieOverlay(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Eu faço contas, simulo juros e parcelas, e mexo no seu planejamento por texto. Tudo que eu mudar tem Desfazer.",
+                                "Contas, planejamento, carteira, simulações e dúvidas em uma única conversa. Tudo que eu mudar no plano tem Desfazer.",
                                 style = SiteTiny,
                                 color = SITE_MUTED,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.widthIn(max = 280.dp),
+                                modifier = Modifier.widthIn(max = 290.dp),
                             )
                             Spacer(Modifier.height(16.dp))
                             FlowRow(
@@ -1514,7 +1565,7 @@ fun PlanGenieOverlay(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                EXAMPLES.forEach { ex ->
+                                (EXAMPLES + BOT_EXAMPLES).forEach { ex ->
                                     Box(
                                         modifier = Modifier
                                             .clip(CircleShape)
@@ -1619,6 +1670,28 @@ fun PlanGenieOverlay(
                             onForget = { msg -> forget(msg) },
                             onChip = { c -> send(c) },
                             onVote = { msg, vote -> scope.launch { voteWeb(msg, vote) } },
+                            onBotAction = { action ->
+                                when (action.kind) {
+                                    "investir", "vender" -> onOpenInvestir()
+                                    "perfil" -> {
+                                        val alvo = action.target ?: action.label.removePrefix("Perfil ").trim().lowercase()
+                                        if (alvo.isNotBlank() && !busy) {
+                                            busy = true
+                                            scope.launch {
+                                                try {
+                                                    withContext(DispatcherIO) { api.setRiskProfile(alvo) }
+                                                    push(GenieMsg.Action(newUid(), "Perfil alterado para $alvo", emptyList()))
+                                                } catch (e: Exception) {
+                                                    push(GenieMsg.Error(newUid(), e.message ?: "Não consegui trocar o perfil."))
+                                                } finally {
+                                                    busy = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else -> Unit
+                                }
+                            },
                         )
                     }
                 }
@@ -1992,6 +2065,7 @@ private fun GenieMessageView(
     onForget: (GenieMsg.Learned) -> Unit,
     onChip: (String) -> Unit,
     onVote: (GenieMsg.Web, String) -> Unit,
+    onBotAction: (BotActionItem) -> Unit,
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     val bubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
@@ -2535,6 +2609,32 @@ private fun GenieMessageView(
             }
         }
 
+        is GenieMsg.BotReplyMsg -> {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GenieSmallAvatar()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(bubbleShape)
+                        .border(1.dp, SITE_CARD_BORDER, bubbleShape)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Resposta(msg.text)
+                    if (msg.actions.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            msg.actions.forEach { ac ->
+                                ChipBot(rotulo = ac.label, enabled = !busy) { onBotAction(ac) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         is GenieMsg.Error -> {
             Box(
                 modifier = Modifier
@@ -2710,6 +2810,21 @@ private fun msgToJson(m: GenieMsg): JSONObject = JSONObject().put("id", m.id).ap
             .put("learned", m.learned)
             .put("knowledgeId", m.knowledgeId ?: JSONObject.NULO)
             .put("vote", m.vote ?: JSONObject.NULO)
+        is GenieMsg.BotReplyMsg -> put("role", "botReply")
+            .put("text", m.text)
+            .put(
+                "actions",
+                JSONArray().apply {
+                    m.actions.forEach { a ->
+                        put(
+                            JSONObject()
+                                .put("kind", a.kind)
+                                .put("label", a.label)
+                                .put("target", a.target ?: JSONObject.NULO),
+                        )
+                    }
+                },
+            )
         is GenieMsg.Error -> put("role", "error").put("text", m.text)
     }
 }
@@ -2748,6 +2863,17 @@ private fun msgFromJson(o: JSONObject): GenieMsg? {
             } else emptyList()
             val kid = if (o.isNull("knowledgeId")) null else o.optInt("knowledgeId", 0).takeIf { it > 0 }
             GenieMsg.Web(id, o.optString("query"), o.optString("answer"), sources, o.optBoolean("learned", false), kid, o.optNullableString("vote"))
+        }
+        "botReply" -> {
+            val aArr = o.optJSONArray("actions")
+            val actions = if (aArr != null) (0 until aArr.length()).mapNotNull { i ->
+                val a = aArr.optJSONObject(i) ?: return@mapNotNull null
+                val kind = a.optString("kind")
+                val label = a.optString("label")
+                if (kind.isBlank() || label.isBlank()) null
+                else BotActionItem(kind, label, a.optNullableString("target"))
+            } else emptyList()
+            GenieMsg.BotReplyMsg(id, o.optString("text"), actions)
         }
         "error" -> GenieMsg.Error(id, o.optString("text"))
         else -> null
