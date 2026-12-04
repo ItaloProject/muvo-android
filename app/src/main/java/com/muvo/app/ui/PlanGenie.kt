@@ -1,7 +1,23 @@
 package com.muvo.app.ui
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,8 +64,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +78,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -73,6 +94,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -87,13 +110,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.muvo.app.R
+import com.muvo.app.data.BotActionItem
+import com.muvo.app.data.BotMessage
 import com.muvo.app.data.GenieSource
 import com.muvo.app.data.Income
 import com.muvo.app.data.MuvoApi
 import com.muvo.app.data.PlanGroup
 import com.muvo.app.data.PlanItem
 import com.muvo.app.data.addPlanIncomeReturning
+import com.muvo.app.data.botChat
 import com.muvo.app.data.createPlanGroupReturning
 import com.muvo.app.data.createPlanItem
 import com.muvo.app.data.deleteGeniePhrase
@@ -105,6 +132,7 @@ import com.muvo.app.data.genieSearch
 import com.muvo.app.data.marketCdi
 import com.muvo.app.data.reportGenieMiss
 import com.muvo.app.data.saveGeniePhrase
+import com.muvo.app.data.setRiskProfile
 import com.muvo.app.data.updatePlanItem
 import com.muvo.app.data.voteGenieKnowledge
 import com.muvo.app.genie.Answer
@@ -138,9 +166,29 @@ import com.muvo.app.genie.termAnswer
 import com.muvo.app.genie.termById
 import com.muvo.app.genie.termExample
 import com.muvo.app.genie.toTemplate
+import com.muvo.app.robo.Aprenda
+import com.muvo.app.robo.ConhecimentoExportado
+import com.muvo.app.robo.RoboCaptureBridge
+import com.muvo.app.robo.RoboKnowledge
+import com.muvo.app.robo.RoboOverlayService
+import com.muvo.app.robo.RoboPermissions
+import com.muvo.app.robo.RoboPrefs
+import com.muvo.app.robo.RoboScreenReader
+import com.muvo.app.robo.RoboSpeaker
+import com.muvo.app.robo.RoboVoice
+import com.muvo.app.robo.RoboVoiceListener
+import com.muvo.app.robo.ScreenReading
+import com.muvo.app.robo.ScreenValue
+import com.muvo.app.robo.SyncTarget
+import com.muvo.app.robo.ValueKind
+import com.muvo.app.robo.aplicarValorLido
+import com.muvo.app.robo.escolherDestino
+import com.muvo.app.robo.loadSyncTargets
 import com.muvo.app.ui.icons.Lucide
 import com.muvo.app.ui.theme.FunnelDisplay
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -149,8 +197,11 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.round
+import kotlin.math.sin
 
 private val EMERALD = Color(0xFF10B981)
 private val VISOR_BG = Color(0x0DFFFFFF)
@@ -171,7 +222,33 @@ private val EXAMPLES = listOf(
     "parcela de 10.000 em 12x a 2% ao mês",
 )
 
+private val BOT_EXAMPLES = listOf(
+    "Me mostre a visão da minha carteira.",
+    "Onde devo aportar este mês?",
+    "Quais são meus avisos agora?",
+    "Como está a minha meta de renda?",
+    "Ver tela",
+    "Atualizar saldo",
+    "Depurador",
+)
+
 private val KEYS = listOf("C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "( )", "0", ",", "=")
+
+private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc|gravar|salvar)\w*.*(rendiment|saldo|invest|banco|valor|conta|tudo)|\brendimentos?\b|quanto rendeu|^(atualizar|sincronizar)$""")
+private val QUER_VER = Regex("""(o que|oque|que|quais|qual).*(ve|vendo|ver|enxerg|aparece|valor|saldo|banco|tela)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela|ta vendo|esta vendo|quais valores|ver tela|ler valores|que banco""")
+private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora)|pode|manda ver|isso)$""")
+private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar|sair).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar|sair)$""")
+private val QUER_CALAR = Regex("""^(muvo |robo |genio )?((pode )?(parar|pare|para|calar|cala|calma)( de (falar|ler))?( a (voz|fala))?|chega|ja chega|ok chega|silencio|fica quiet[oa]|fique quiet[oa]|(cala|calar|fecha|fechar) a boca)( por favor)?$""")
+private val QUER_DEPURADOR = Regex("""depurador|depurar|\bdebug\b|o que (voce )?(nao )?(soube|sabe|respondeu|entendeu)|perguntas? sem resposta|nao respondeu|nao soube responder""")
+private val QUER_EXPORTAR = Regex("""(exportar|exporta|baixar|baixa|enviar|envia|manda|mande|gerar|gera|quero|me de).*(conhecimento|arquivo|licoes|aprendizado)""")
+private val FALA_DA_TELA = Regex("""\b(tela|valor|valores|enxerg|vendo|aparec|mostra|banco|nubank|inter|itau|bradesco|santander|picpay|caixa|mercado pago)\b""")
+
+private enum class GenieVoiceState { Idle, Listening, Thinking, Speaking }
+
+private class GenieSyncRow(val value: ScreenValue, initial: SyncTarget?) {
+    var target by mutableStateOf(initial)
+    var enabled by mutableStateOf(initial != null)
+}
 
 private data class GenieTarget(
     val id: String,
@@ -261,6 +338,28 @@ private sealed class GenieMsg {
         val vote: String? = null, // "up" | "down" | null
     ) : GenieMsg()
 
+    data class BotReplyMsg(
+        override val id: String,
+        val text: String,
+        val actions: List<BotActionItem> = emptyList(),
+        val sharePrompt: Boolean = false,
+    ) : GenieMsg()
+
+    data class FileMsg(
+        override val id: String,
+        val export: ConhecimentoExportado,
+    ) : GenieMsg()
+
+    class SyncMsg(
+        override val id: String,
+        val bank: String?,
+        val targets: List<SyncTarget>,
+        val rows: List<GenieSyncRow>,
+    ) : GenieMsg() {
+        var result by mutableStateOf<String?>(null)
+        var applying by mutableStateOf(false)
+    }
+
     data class Error(override val id: String, val text: String) : GenieMsg()
 }
 
@@ -331,6 +430,9 @@ fun PlanGenieOverlay(
     onReloadGroups: suspend () -> Unit,
     onReloadItems: suspend () -> Unit,
     onIncomes: (List<Income>) -> Unit,
+    onOpenInvestir: () -> Unit = {},
+    perguntaInicial: String? = null,
+    onConsumedPergunta: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -356,11 +458,63 @@ fun PlanGenieOverlay(
     var hydratedKey by remember { mutableStateOf<String?>(null) }
     var copiedBanner by remember { mutableStateOf(false) }
 
+    // Estado de Voz, Live, Segundo Plano (ROBO/PiP) e Ver Tela
+    val speaker = remember { RoboVoice.get(context) }
+    val alive = remember { AtomicBoolean(true) }
+    var voiceListener by remember { mutableStateOf<RoboVoiceListener?>(null) }
+    var voiceState by remember { mutableStateOf(if (speaker.isSpeaking()) GenieVoiceState.Speaking else GenieVoiceState.Idle) }
+    var liveActive by remember { mutableStateOf(false) }
+    var voiceRepliesOn by remember { mutableStateOf(false) }
+    var liveErrors by remember { mutableIntStateOf(0) }
+    var voiceError by remember { mutableStateOf<String?>(null) }
+    var triedSystemSpeech by remember { mutableStateOf(false) }
+    var showRoboBar by remember { mutableStateOf(false) }
+    var roboTick by remember { mutableIntStateOf(0) }
+    val roboAtivo = remember(roboTick) { RoboPrefs.isActive(context) }
+
+    var pendingVoiceResume by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingSystemSpeech by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    val permLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        roboTick += 1
+        val micOk = grants[Manifest.permission.RECORD_AUDIO] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (micOk) {
+            pendingVoiceResume?.invoke()
+        }
+        pendingVoiceResume = null
+    }
+    val speechDialogLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        val cb = pendingSystemSpeech
+        pendingSystemSpeech = null
+        if (!text.isNullOrBlank()) cb?.invoke(text)
+    }
+
     val storeKey = "muvo-genio:${userId.ifBlank { "local" }}:$month"
 
     LaunchedEffect(Unit) {
         cdiAnual = withContext(Dispatchers.IO) { api.marketCdi() }
         learned = withContext(Dispatchers.IO) { runCatching { api.geniePhrases() }.getOrDefault(emptyList()) }
+        if (speaker.isSpeaking()) {
+            voiceState = GenieVoiceState.Speaking
+            speaker.rebind {
+                if (alive.get()) voiceState = GenieVoiceState.Idle
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            alive.set(false)
+            voiceListener?.stop()
+            voiceListener = null
+            if (liveActive) RoboCaptureBridge.setLive(false)
+            // Não paramos speaker.stop() aqui: a fala continua persistente em segundo plano ao fechar/minimizar.
+        }
     }
 
     // Restaura conversa e combinados por usuário + mês.
@@ -463,6 +617,229 @@ fun PlanGenieOverlay(
         session = GenieSession()
         mem = GenieMemState()
         prefs.edit().remove(storeKey).apply()
+    }
+
+    var relistenFn: () -> Unit = {}
+
+    fun stopVoiceInput() {
+        voiceListener?.stop()
+        voiceListener = null
+        if (voiceState == GenieVoiceState.Listening) voiceState = GenieVoiceState.Idle
+    }
+
+    fun stopLive() {
+        liveActive = false
+        RoboCaptureBridge.setLive(false)
+        stopVoiceInput()
+        speaker.stop()
+        if (voiceState == GenieVoiceState.Speaking) voiceState = GenieVoiceState.Idle
+    }
+
+    fun speakText(rawText: String, relisten: Boolean = liveActive) {
+        val clean = RoboSpeaker.textoParaFalar(rawText)
+        if (clean.isBlank()) {
+            if (relisten && liveActive && alive.get()) relistenFn()
+            return
+        }
+        voiceState = GenieVoiceState.Speaking
+        if (liveActive && alive.get()) RoboCaptureBridge.setLive(true, "speaking")
+        speaker.speak(clean) {
+            if (!alive.get()) return@speak
+            voiceState = GenieVoiceState.Idle
+            if (relisten && liveActive) {
+                relistenFn()
+            } else if (liveActive) {
+                RoboCaptureBridge.setLive(true, "idle")
+            }
+        }
+    }
+
+    fun shareConhecimento(exp: ConhecimentoExportado) {
+        val envio = Intent(Intent.ACTION_SEND)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_STREAM, exp.uri)
+            .putExtra(Intent.EXTRA_SUBJECT, "Conhecimento do Muvo")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        envio.clipData = ClipData.newRawUri("conhecimento", exp.uri)
+        runCatching {
+            context.startActivity(Intent.createChooser(envio, "Enviar conhecimento do Muvo"))
+        }
+    }
+
+    fun toggleRoboOverlay() {
+        if (roboAtivo) {
+            RoboOverlayService.stop(context)
+            roboTick += 1
+            showAnswer(Answer(title = "Modo em segundo plano encerrado."))
+            return
+        }
+        when (RoboPermissions.nextAction(context)) {
+            "overlay" -> context.startActivity(RoboPermissions.overlaySettingsIntent(context))
+            "notifications" -> {
+                val perms = buildList {
+                    add(Manifest.permission.RECORD_AUDIO)
+                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                }.toTypedArray()
+                permLauncher.launch(perms)
+            }
+            else -> {
+                if (!RoboPermissions.hasMic(context) || !RoboPermissions.hasNotifications(context)) {
+                    val perms = buildList {
+                        add(Manifest.permission.RECORD_AUDIO)
+                        if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                    }.toTypedArray()
+                    permLauncher.launch(perms)
+                }
+                RoboOverlayService.startModernFlow(context)
+                roboTick += 1
+                onClose()
+            }
+        }
+    }
+
+    suspend fun currentScreenReading(): ScreenReading? {
+        val recent = RoboCaptureBridge.latestReading
+        if (!RoboCaptureBridge.sharing) return recent
+        val frame = withContext(Dispatchers.IO) { RoboCaptureBridge.frame() }
+        if (frame != null) {
+            val fresh = withContext(Dispatchers.IO) { runCatching { RoboScreenReader.read(frame) }.getOrNull() }
+            frame.recycle()
+            if (fresh != null) {
+                RoboCaptureBridge.setLatestReading(fresh)
+                return fresh
+            }
+        }
+        return recent
+    }
+
+    fun describeScreenMessage(reading: ScreenReading?): Pair<String, Boolean> {
+        if (!RoboCaptureBridge.sharing && reading == null) {
+            return "Não estou vendo sua tela agora. Toque em **Compartilhar tela com o Muvo** abaixo para ativar a visão em segundo plano e o PiP sobre bancos." to true
+        }
+        val r = reading ?: return "Ainda estou lendo a tela. Tente de novo em um segundo." to false
+        if (r.isBlank) {
+            return "Recebi a imagem da tela, mas não achei texto nela. Alguns apps de banco bloqueiam captura de tela por segurança." to false
+        }
+        val desc = buildString {
+            append(if (r.bank != null) "Estou vendo o app **${r.bank}**." else "Estou vendo a sua tela.")
+            if (r.values.isEmpty()) {
+                append("\n\nLi ${r.lines.size} texto(s), mas nenhum valor em R$. Abra a tela de saldo ou investimentos e me chame de novo.")
+                r.lines.take(4).forEach { append("\n- ${it.take(60)}") }
+            } else {
+                append("\n")
+                r.conta.forEach { append("\n- No banco · ${it.label.ifBlank { "saldo" }}: **${money(it.amount)}**") }
+                r.invest.forEach { append("\n- Investido · ${it.label.ifBlank { "valor" }}: **${money(it.amount)}**") }
+                val outros = r.values.filter { it.kind == ValueKind.OUTRO }
+                outros.take(4).forEach {
+                    append("\n- Na tela · ${it.label.ifBlank { "valor" }}: **${money(it.amount)}**")
+                }
+                if (outros.size > 4) append("\n- Mais ${outros.size - 4} outro(s) valor(es) na tela.")
+                append("\n\nDiga **atualizar saldo** para eu levar esses valores para o Muvo.")
+            }
+        }
+        return desc to false
+    }
+
+    suspend fun runScreenSync() {
+        val reading = currentScreenReading()
+        if (!RoboCaptureBridge.sharing && reading == null) {
+            push(
+                GenieMsg.BotReplyMsg(
+                    id = newUid(),
+                    text = "Não estou vendo sua tela agora. Compartilhe a tela para eu ler seu saldo ou investimentos e atualizar o Muvo.",
+                    sharePrompt = true,
+                ),
+            )
+            return
+        }
+        if (reading == null) {
+            push(GenieMsg.BotReplyMsg(newUid(), "Ainda estou lendo a tela. Tente de novo em um segundo."))
+            return
+        }
+        val achados = reading.syncable.take(8)
+        if (achados.isEmpty()) {
+            val txt = if (reading.isBlank) {
+                "Não consegui ler texto nesta tela. Alguns apps bloqueiam captura por segurança."
+            } else {
+                "Vejo ${reading.bank?.let { "o app **$it**" } ?: "a tela"}, mas não achei valores de saldo nem investimentos em R$. Abra a tela de saldo ou investimentos e me chame."
+            }
+            push(GenieMsg.BotReplyMsg(newUid(), txt))
+            return
+        }
+        val targets = withContext(Dispatchers.IO) { runCatching { api.loadSyncTargets() } }.getOrNull()
+        if (targets == null) {
+            push(GenieMsg.BotReplyMsg(newUid(), "Li a tela, mas não consegui abrir suas contas no Muvo agora."))
+            return
+        }
+        val rows = achados.map { GenieSyncRow(it, escolherDestino(it, reading.bank, targets)) }
+        val prompt = "Li ${achados.size} valor(es)${reading.bank?.let { " no **$it**" } ?: ""}. Confira abaixo e toque em **Aplicar** ou diga **confirmar**."
+        push(GenieMsg.BotReplyMsg(newUid(), prompt))
+        push(GenieMsg.SyncMsg(newUid(), reading.bank, targets, rows))
+    }
+
+    suspend fun applyScreenSync(item: GenieMsg.SyncMsg) {
+        if (item.applying || item.result != null) return
+        val jobs = item.rows.filter { it.enabled && it.target != null }.map { it.target!! to it.value.amount }
+        if (jobs.isEmpty()) {
+            push(GenieMsg.BotReplyMsg(newUid(), "Marque pelo menos um valor e escolha a conta onde ele entra."))
+            return
+        }
+        item.applying = true
+        val linhas = withContext(Dispatchers.IO) {
+            jobs.map { (alvo, valor) ->
+                runCatching { api.aplicarValorLido(alvo, valor) }
+                    .getOrElse { "${alvo.name}: não consegui gravar (${it.message ?: "erro"})." }
+            }
+        }
+        item.result = linhas.joinToString("\n") { "- $it" }
+        item.applying = false
+        val resumo = linhas.joinToString(" ")
+        RoboPrefs.setLastInsight(context, resumo)
+        if (liveActive || voiceRepliesOn) {
+            speakText("Pronto. $resumo")
+        }
+    }
+
+    suspend fun anexarArquivoConhecimento() {
+        val exp = withContext(Dispatchers.IO) { RoboKnowledge.exportar(context) }
+        if (exp != null) {
+            push(GenieMsg.FileMsg(newUid(), exp))
+        } else {
+            push(GenieMsg.Error(newUid(), "Não consegui gerar o arquivo de conhecimento agora."))
+        }
+    }
+
+    suspend fun ensinarConhecimento(pergunta: String, resposta: String, origem: String) {
+        val total = withContext(Dispatchers.IO) {
+            RoboKnowledge.aprender(context, pergunta, resposta, origem)
+            RoboKnowledge.totalLicoes(context)
+        }
+        val exp = withContext(Dispatchers.IO) { RoboKnowledge.exportar(context) }
+        val texto = if (pergunta.isBlank()) {
+            "Anotei como contexto: **${resposta.take(160)}**. Já tenho $total lição(ões). Gerei o arquivo abaixo para você baixar e enviar ao desenvolvedor."
+        } else {
+            "Aprendi! Quando perguntarem **${pergunta.take(120)}**, vou responder: ${resposta.take(200)}. Já tenho $total lição(ões). Gerei o arquivo abaixo para você baixar e enviar ao desenvolvedor."
+        }
+        push(GenieMsg.BotReplyMsg(newUid(), texto))
+        if (exp != null) push(GenieMsg.FileMsg(newUid(), exp))
+    }
+
+    fun buildBotHistory(): List<BotMessage> {
+        val out = ArrayList<BotMessage>()
+        msgs.takeLast(14).forEach { m ->
+            when (m) {
+                is GenieMsg.User -> out.add(BotMessage("user", m.text))
+                is GenieMsg.BotReplyMsg -> out.add(BotMessage("assistant", m.text))
+                is GenieMsg.AnswerMsg -> {
+                    val txt = listOfNotNull(m.answer.title, m.answer.value, m.answer.text).joinToString(" ")
+                    if (txt.isNotBlank()) out.add(BotMessage("assistant", txt))
+                }
+                is GenieMsg.Action -> out.add(BotMessage("assistant", m.title))
+                is GenieMsg.Web -> out.add(BotMessage("assistant", m.answer))
+                else -> Unit
+            }
+        }
+        return out
     }
 
     fun learn(miss: String, means: String) {
@@ -918,12 +1295,12 @@ fun PlanGenieOverlay(
         showAnswer(
             helpAns.copy(
                 title = title,
-                note = "Escreva de outro jeito: se eu entender, aprendo que as duas frases querem dizer a mesma coisa.",
+                note = "Escreva de outro jeito (eu aprendo sinônimos) ou diga: \"Aprenda, quando eu perguntar ... responda ...\".",
             ),
         )
     }
 
-    suspend fun searchWeb(text: String, fresh: Boolean = false) {
+    suspend fun searchWeb(text: String, fresh: Boolean = false, fromBotFallback: Boolean = false, modo: String = "chat", leitura: ScreenReading? = null) {
         val prev = if (fresh) null else msgs.lastOrNull { it is GenieMsg.Web } as? GenieMsg.Web
         val res = withContext(Dispatchers.IO) {
             runCatching { api.genieSearch(text, prev?.query, fresh) }
@@ -940,6 +1317,11 @@ fun PlanGenieOverlay(
                     ),
                 )
             } else {
+                if (fromBotFallback) {
+                    withContext(Dispatchers.IO) {
+                        RoboKnowledge.registrarSemResposta(context, text, errMsg.ifBlank { "sem_resposta" }, "sem_resposta", modo, leitura)
+                    }
+                }
                 notUnderstood(
                     text,
                     if (isRateLimit) "A pesquisa na web chegou ao limite de hoje. Enquanto isso, tente assim:" else "Ainda não sei fazer isso. Tente assim:",
@@ -958,6 +1340,57 @@ fun PlanGenieOverlay(
                 knowledgeId = data.knowledgeId,
             ),
         )
+    }
+
+    suspend fun askBotOrWeb(text: String, fromVoice: Boolean) {
+        val normText = RoboScreenReader.norm(text)
+        val localLicao = withContext(Dispatchers.IO) { RoboKnowledge.buscar(context, text) }
+        if (localLicao != null) {
+            push(GenieMsg.BotReplyMsg(newUid(), localLicao.resposta))
+            return
+        }
+        val modo = when {
+            liveActive -> "live"
+            fromVoice -> "voz"
+            else -> "chat"
+        }
+        val history = buildBotHistory()
+        val result = withContext(Dispatchers.IO) {
+            runCatching { api.botChat(history, "Plano") }
+        }
+        val reading = RoboCaptureBridge.latestReading
+        result.onSuccess { reply ->
+            val bruto = reply.reply
+            val semResposta = bruto.isBlank() || RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+            if (!semResposta) {
+                RoboPrefs.setLastInsight(context, bruto)
+                push(GenieMsg.BotReplyMsg(newUid(), bruto, reply.actions))
+                return@onSuccess
+            }
+            if (FALA_DA_TELA.containsMatchIn(normText) && (RoboCaptureBridge.sharing || reading != null)) {
+                val (desc, promptShare) = describeScreenMessage(currentScreenReading())
+                push(GenieMsg.BotReplyMsg(newUid(), desc, sharePrompt = promptShare))
+                return@onSuccess
+            }
+            if (looksLikeWebQuestion(text)) {
+                searchWeb(text, fresh = false, fromBotFallback = true, modo = modo, leitura = reading)
+            } else {
+                withContext(Dispatchers.IO) {
+                    RoboKnowledge.registrarSemResposta(context, text, bruto, "sem_resposta", modo, reading)
+                }
+                notUnderstood(text)
+            }
+        }.onFailure { err ->
+            val errMsg = err.message?.takeIf { it.isNotBlank() } ?: "Não consegui consultar o assistente agora."
+            if (looksLikeWebQuestion(text)) {
+                searchWeb(text, fresh = false, fromBotFallback = true, modo = modo, leitura = reading)
+            } else {
+                withContext(Dispatchers.IO) {
+                    RoboKnowledge.registrarSemResposta(context, text, errMsg, "erro", modo, reading)
+                }
+                push(GenieMsg.Error(newUid(), errMsg))
+            }
+        }
     }
 
     suspend fun voteWeb(msg: GenieMsg.Web, vote: String) {
@@ -1168,12 +1601,20 @@ fun PlanGenieOverlay(
                 mem = mem.copy(lastTerm = cmd.ids.lastOrNull())
             }
             GenieCmd.Unknown -> {
-                if (looksLikeWebQuestion(text)) searchWeb(text) else notUnderstood(text)
+                askBotOrWeb(text, fromVoice = false)
             }
             else -> {
                 val a = answer(cmd, snapshot, cdiAnual)
                 if (a != null) showAnswer(a)
             }
+        }
+    }
+
+    suspend fun runCmdWithSource(cmd: GenieCmd, text: String, fromVoice: Boolean) {
+        if (cmd is GenieCmd.Unknown) {
+            askBotOrWeb(text, fromVoice = fromVoice)
+        } else {
+            runCmd(cmd, text)
         }
     }
 
@@ -1200,36 +1641,229 @@ fun PlanGenieOverlay(
         }
     }
 
-    fun send(raw: String? = null) {
+    fun genieSpokenText(newMsgs: List<GenieMsg>): String = newMsgs.mapNotNull { m ->
+        when (m) {
+            is GenieMsg.BotReplyMsg -> m.text
+            is GenieMsg.AnswerMsg -> listOfNotNull(m.answer.title, m.answer.value, m.answer.text, m.answer.note).joinToString(". ")
+            is GenieMsg.Action -> (listOf(m.title) + m.lines.take(2)).joinToString(". ")
+            is GenieMsg.Ask -> listOfNotNull(m.prompt, m.hint).joinToString(". ")
+            is GenieMsg.RealAsk -> "${m.group}: esses itens já são gastos reais?"
+            is GenieMsg.Confirm -> "${m.title}. ${m.detail}"
+            is GenieMsg.Learned -> "Aprendi: ${m.said} significa ${m.means}."
+            is GenieMsg.Web -> m.answer
+            is GenieMsg.FileMsg -> "Arquivo ${m.export.nome} gerado com ${m.export.licoes} lições."
+            is GenieMsg.SyncMsg -> null
+            is GenieMsg.Error -> m.text
+            is GenieMsg.Pick -> m.prompt
+            is GenieMsg.User -> null
+        }
+    }.joinToString(" ").trim()
+
+    suspend fun tratarComandoRobo(text: String, n: String): Boolean {
+        val aprenda = RoboKnowledge.interpretarAprenda(text)
+        if (aprenda != null) {
+            when (aprenda) {
+                is Aprenda.Par -> ensinarConhecimento(aprenda.pergunta, aprenda.resposta, "aprenda")
+                is Aprenda.SoResposta -> {
+                    val pend = withContext(Dispatchers.IO) { RoboKnowledge.ultimaPendente(context) }
+                    val par = if (pend != null) Aprenda.Par(pend.pergunta, aprenda.resposta) else RoboKnowledge.definicaoComoPar(aprenda.resposta)
+                    if (par != null) ensinarConhecimento(par.pergunta, par.resposta, "aprenda")
+                    else ensinarConhecimento("", aprenda.resposta, "contexto")
+                }
+                Aprenda.SemConteudo -> {
+                    val pend = withContext(Dispatchers.IO) { RoboKnowledge.ultimaPendente(context) }
+                    push(
+                        GenieMsg.BotReplyMsg(
+                            newUid(),
+                            "Para me ensinar, diga: **Aprenda, quando eu perguntar ... responda ...**" +
+                                (pend?.let { "\n\nÚltima pergunta sem resposta: **${it.pergunta.take(120)}**. Diga só **Aprenda** e a resposta dela." } ?: ""),
+                        ),
+                    )
+                }
+            }
+            return true
+        }
+        if (QUER_EXPORTAR.containsMatchIn(n)) {
+            push(GenieMsg.BotReplyMsg(newUid(), "Gerei o arquivo de conhecimento. Baixe ou compartilhe abaixo."))
+            anexarArquivoConhecimento()
+            return true
+        }
+        if (QUER_DEPURADOR.containsMatchIn(n)) {
+            val resumo = withContext(Dispatchers.IO) { RoboKnowledge.resumoDepurador(context) }
+            push(GenieMsg.BotReplyMsg(newUid(), resumo))
+            anexarArquivoConhecimento()
+            return true
+        }
+        val syncPendente = msgs.lastOrNull { it is GenieMsg.SyncMsg && it.result == null } as? GenieMsg.SyncMsg
+        if (syncPendente != null && QUER_CONFIRMAR.containsMatchIn(n)) {
+            applyScreenSync(syncPendente)
+            return true
+        }
+        if (QUER_ATUALIZAR.containsMatchIn(n)) {
+            runScreenSync()
+            return true
+        }
+        if (QUER_VER.containsMatchIn(n)) {
+            val (desc, promptShare) = describeScreenMessage(currentScreenReading())
+            push(GenieMsg.BotReplyMsg(newUid(), desc, sharePrompt = promptShare))
+            return true
+        }
+        return false
+    }
+
+    lateinit var sendFn: (raw: String?, fromVoice: Boolean) -> Unit
+
+    fun startListen(continuousLive: Boolean = liveActive) {
+        if (busy || voiceState == GenieVoiceState.Listening) return
+        if (voiceState == GenieVoiceState.Speaking) {
+            speaker.stop()
+            voiceState = GenieVoiceState.Idle
+        }
+        val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!hasMic) {
+            pendingVoiceResume = {
+                if (continuousLive) startListen(true) else startListen(false)
+            }
+            val perms = buildList {
+                add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= 33 && !RoboPermissions.hasNotifications(context)) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }.toTypedArray()
+            permLauncher.launch(perms)
+            return
+        }
+        voiceError = null
+        voiceState = GenieVoiceState.Listening
+        if (liveActive) RoboCaptureBridge.setLive(true, "listening")
+        val listener = RoboVoiceListener(
+            context = context,
+            onPartial = { partial ->
+                inputField = TextFieldValue(partial, TextRange(partial.length))
+            },
+            onResult = { recognized ->
+                liveErrors = 0
+                voiceState = GenieVoiceState.Idle
+                sendFn(recognized, true)
+            },
+            onError = { msg, code ->
+                voiceState = GenieVoiceState.Idle
+                if (liveActive) {
+                    val silencio = code == SpeechRecognizer.ERROR_NO_MATCH ||
+                        code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                    if (silencio && liveErrors < 1) {
+                        liveErrors += 1
+                        scope.launch {
+                            delay(650)
+                            if (liveActive && alive.get() && voiceState == GenieVoiceState.Idle && !busy) {
+                                startListen(true)
+                            }
+                        }
+                    } else {
+                        liveErrors = 0
+                        RoboCaptureBridge.setLive(true, "idle")
+                        voiceError = if (silencio) null else msg
+                    }
+                } else if (RoboVoiceListener.usarFallback(code) && !triedSystemSpeech) {
+                    triedSystemSpeech = true
+                    pendingSystemSpeech = { texto -> sendFn(texto, true) }
+                    val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale com o Muvo Gênio")
+                    try {
+                        speechDialogLauncher.launch(speechIntent)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingSystemSpeech = null
+                        voiceError = msg
+                    }
+                } else {
+                    voiceError = msg
+                }
+            },
+        )
+        voiceListener = listener
+        listener.start()
+    }
+
+    relistenFn = { startListen(true) }
+
+    fun startLive() {
+        if (liveActive) return
+        liveActive = true
+        liveErrors = 0
+        voiceError = null
+        RoboCaptureBridge.setLive(true, "listening")
+        startListen(true)
+    }
+
+    fun send(raw: String? = null, fromVoice: Boolean = false) {
         val text = withLastInput(raw ?: input)
         if (text.isBlank() || busy) return
+        stopVoiceInput()
+        speaker.stop()
+        voiceError = null
         inputField = TextFieldValue("")
+        val n = RoboScreenReader.norm(text)
+
+        if (QUER_CALAR.containsMatchIn(n)) {
+            push(GenieMsg.User(newUid(), text))
+            voiceState = GenieVoiceState.Idle
+            push(GenieMsg.BotReplyMsg(newUid(), "Ok, parei de falar."))
+            if (liveActive) {
+                RoboCaptureBridge.setLive(true, "idle")
+                scope.launch {
+                    delay(350)
+                    if (liveActive && alive.get() && voiceState == GenieVoiceState.Idle && !busy) relistenFn()
+                }
+            }
+            return
+        }
+
+        if (liveActive && QUER_ENCERRAR_LIVE.containsMatchIn(n)) {
+            push(GenieMsg.User(newUid(), text))
+            val farewell = "Até logo! O modo Live foi encerrado."
+            push(GenieMsg.BotReplyMsg(newUid(), farewell))
+            voiceState = GenieVoiceState.Speaking
+            RoboCaptureBridge.setLive(true, "speaking")
+            speaker.speak(farewell) { stopLive() }
+            return
+        }
+
+        val beforeCount = msgs.size
         push(GenieMsg.User(newUid(), text))
         busy = true
+        if (liveActive) {
+            voiceState = GenieVoiceState.Thinking
+            RoboCaptureBridge.setLive(true, "thinking")
+        }
         scope.launch {
             try {
+                if (tratarComandoRobo(text, n)) return@launch
+
                 val openPick = if (pending != null) null else msgs.lastOrNull { it is GenieMsg.Pick && !it.done && !it.cancelled } as? GenieMsg.Pick
                 if (openPick != null) {
-                    val n = normalize(text).replace(Regex("""[?!.]+$"""), "")
-                    val named = if (n.length >= 3 && n.split(" ").size <= 3) {
-                        findGroup(n.replace(Regex("""^(?:em|no|na|no grupo|grupo)\s+"""), ""), groupNames)
+                    val cleanPick = normalize(text).replace(Regex("""[?!.]+$"""), "")
+                    val named = if (cleanPick.length >= 3 && cleanPick.split(" ").size <= 3) {
+                        findGroup(cleanPick.replace(Regex("""^(?:em|no|na|no grupo|grupo)\s+"""), ""), groupNames)
                     } else null
-                    if (Regex("""^(?:sim|s|ss|pode|pode ser|isso|ok|okay|beleza|blz|manda|confirma|confirmo|claro|aham|esse|nesse|nele|la|ali|isso mesmo)$""").matches(n) && openPick.suggested != null) {
+                    if (Regex("""^(?:sim|s|ss|pode|pode ser|isso|ok|okay|beleza|blz|manda|confirma|confirmo|claro|aham|esse|nesse|nele|la|ali|isso mesmo)$""").matches(cleanPick) && openPick.suggested != null) {
                         patchMsg(openPick.id) { if (it is GenieMsg.Pick) it.copy(done = true) else it }
                         val nextCmd = when (val c = openPick.cmd) {
                             is GenieCmd.AddItems -> c.copy(group = openPick.suggested)
                             is GenieCmd.Spend -> c.copy(group = openPick.suggested)
                             else -> c
                         }
-                        runCmd(nextCmd, "")
+                        runCmdWithSource(nextCmd, "", fromVoice)
                         return@launch
                     }
-                    if (Regex("""^(?:nao|n|outro|outro grupo|em outro|noutro)$""").matches(n) && openPick.suggested != null) {
+                    if (Regex("""^(?:nao|n|outro|outro grupo|em outro|noutro)$""").matches(cleanPick) && openPick.suggested != null) {
                         patchMsg(openPick.id) { if (it is GenieMsg.Pick) it.copy(cancelled = true) else it }
                         push(GenieMsg.Pick(newUid(), "Em qual grupo, então?", openPick.cmd, exclude = openPick.suggested))
                         return@launch
                     }
-                    if (Regex("""^(?:cancela|cancelar|esquece|deixa|deixa pra la)$""").matches(n)) {
+                    if (Regex("""^(?:cancela|cancelar|esquece|deixa|deixa pra la)$""").matches(cleanPick)) {
                         patchMsg(openPick.id) { if (it is GenieMsg.Pick) it.copy(cancelled = true) else it }
                         showAnswer(Answer(title = "Cancelado. Nada foi adicionado."))
                         return@launch
@@ -1241,25 +1875,25 @@ fun PlanGenieOverlay(
                             is GenieCmd.Spend -> c.copy(group = named)
                             else -> c
                         }
-                        runCmd(nextCmd, "")
+                        runCmdWithSource(nextCmd, "", fromVoice)
                         return@launch
                     }
                 }
 
                 val openReal = if (pending != null || openPick != null) null else msgs.lastOrNull { it is GenieMsg.RealAsk && it.done == null } as? GenieMsg.RealAsk
                 if (openReal != null) {
-                    val n = normalize(text).replace(Regex("""[?!.]+$"""), "")
-                    if (Regex("""^(?:sim|s|pode|isso|ok|claro|sempre|todos|todas|e os proximos|os proximos)\b""").containsMatchIn(n) &&
-                        Regex("""\b(?:sempre|proxim\w*|todos|todas|daqui|a partir|tambem os proximos)\b""").containsMatchIn(n)
+                    val cleanReal = normalize(text).replace(Regex("""[?!.]+$"""), "")
+                    if (Regex("""^(?:sim|s|pode|isso|ok|claro|sempre|todos|todas|e os proximos|os proximos)\b""").containsMatchIn(cleanReal) &&
+                        Regex("""\b(?:sempre|proxim\w*|todos|todas|daqui|a partir|tambem os proximos)\b""").containsMatchIn(cleanReal)
                     ) {
                         answerReal(openReal, "always")
                         return@launch
                     }
-                    if (Regex("""^(?:sim|s|ss|pode|pode ser|isso|ok|claro|aham|sao|sao sim|ja|ja sao|ja paguei|foi pago|foram pagos|gasto real|real|reais|so estes|so esses|sim so estes|sim so esses)$""").matches(n)) {
+                    if (Regex("""^(?:sim|s|ss|pode|pode ser|isso|ok|claro|aham|sao|sao sim|ja|ja sao|ja paguei|foi pago|foram pagos|gasto real|real|reais|so estes|so esses|sim so estes|sim so esses)$""").matches(cleanReal)) {
                         answerReal(openReal, "these")
                         return@launch
                     }
-                    if (Regex("""^(?:nao|n|so planejado|ainda nao|nao sao|planejado|nao so planejado)$""").matches(n)) {
+                    if (Regex("""^(?:nao|n|so planejado|ainda nao|nao sao|planejado|nao so planejado)$""").matches(cleanReal)) {
                         answerReal(openReal, "no")
                         return@launch
                     }
@@ -1321,7 +1955,7 @@ fun PlanGenieOverlay(
                     pending = null
                     if (joined != null) cmd = parseGenie(joined, groupNames, cdiAnual)
                 }
-                runCmd(cmd, text)
+                runCmdWithSource(cmd, text, fromVoice)
                 val understood = cmd !is GenieCmd.Unknown && cmd !is GenieCmd.Help && cmd !is GenieCmd.Chat
                 if (miss != null && understood && pending == null && fromLearned == null &&
                     System.currentTimeMillis() - miss.second < 3 * 60_000L && looksLikeRephrase(miss.first, said)
@@ -1332,7 +1966,31 @@ fun PlanGenieOverlay(
                 push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
             } finally {
                 busy = false
+                val added = msgs.drop(beforeCount + 1)
+                if (liveActive || voiceRepliesOn || fromVoice) {
+                    val spoken = genieSpokenText(added)
+                    if (spoken.isNotBlank()) {
+                        speakText(spoken, relisten = liveActive)
+                    } else if (liveActive) {
+                        voiceState = GenieVoiceState.Idle
+                        relistenFn()
+                    } else {
+                        voiceState = GenieVoiceState.Idle
+                    }
+                } else if (voiceState == GenieVoiceState.Thinking) {
+                    voiceState = GenieVoiceState.Idle
+                }
             }
+        }
+    }
+
+    sendFn = { r, v -> send(r, v) }
+
+    LaunchedEffect(perguntaInicial) {
+        val p = perguntaInicial?.trim()
+        if (!p.isNullOrEmpty()) {
+            send(p, fromVoice = false)
+            onConsumedPergunta()
         }
     }
 
@@ -1407,19 +2065,29 @@ fun PlanGenieOverlay(
             .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
         // Cabeçalho
+        val headerSubtitle = when {
+            liveActive && voiceState == GenieVoiceState.Listening -> "Live · ouvindo… fale agora"
+            liveActive && voiceState == GenieVoiceState.Thinking -> "Live · pensando…"
+            liveActive && voiceState == GenieVoiceState.Speaking -> "Live · falando…"
+            liveActive -> "Modo Live ativo · diga \"encerrar\" para sair"
+            voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
+            voiceState == GenieVoiceState.Speaking -> "Falando em voz alta…"
+            roboAtivo -> "Tela compartilhada (PiP) · $monthLabel"
+            else -> "Calcula e organiza $monthLabel"
+        }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(Color.White)
-                    .border(2.dp, SITE_FOREGROUND, CircleShape),
+                    .border(2.dp, if (liveActive) EMERALD else SITE_FOREGROUND, CircleShape),
             ) {
                 Image(
                     painter = painterResource(R.drawable.genio_avatar),
@@ -1437,17 +2105,49 @@ fun PlanGenieOverlay(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "Calcula e organiza $monthLabel",
+                    headerSubtitle,
                     style = SiteMicro,
-                    color = SITE_MUTED,
+                    color = if (liveActive || roboAtivo) EMERALD else SITE_MUTED,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (voiceState == GenieVoiceState.Speaking) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(SITE_DESTRUCTIVE.copy(alpha = 0.16f))
+                        .border(1.dp, SITE_DESTRUCTIVE.copy(alpha = 0.5f), CircleShape)
+                        .clickable {
+                            speaker.stop()
+                            voiceState = GenieVoiceState.Idle
+                        }
+                        .heightIn(min = 34.dp)
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("Parar voz", style = SiteMicro.copy(fontWeight = FontWeight.SemiBold), color = SITE_DESTRUCTIVE)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(if (showRoboBar || roboAtivo || liveActive) EMERALD.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { showRoboBar = !showRoboBar },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.Eye,
+                    contentDescription = "Recursos de voz, Live, tela e segundo plano",
+                    tint = if (showRoboBar || roboAtivo || liveActive) EMERALD else SITE_MUTED,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             if (msgs.isNotEmpty()) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .clickable(enabled = !busy) { clearChat() },
                     contentAlignment = Alignment.Center,
@@ -1457,7 +2157,7 @@ fun PlanGenieOverlay(
             }
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
@@ -1466,6 +2166,67 @@ fun PlanGenieOverlay(
             }
         }
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
+
+        AnimatedVisibility(
+            visible = showRoboBar,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(VISOR_BG)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    GenieToolbarPill(
+                        label = if (liveActive) "Live ativo · Parar" else "Modo Live",
+                        active = liveActive,
+                        onClick = { if (liveActive) stopLive() else startLive() },
+                    )
+                    GenieToolbarPill(
+                        label = if (roboAtivo) "Encerrar segundo plano (PiP)" else "Segundo plano (Orbe / PiP)",
+                        active = roboAtivo,
+                        onClick = { toggleRoboOverlay() },
+                    )
+                    GenieToolbarPill(
+                        label = if (voiceRepliesOn || liveActive) "Voz: ligada" else "Voz: desligada",
+                        active = voiceRepliesOn || liveActive,
+                        onClick = {
+                            voiceRepliesOn = !voiceRepliesOn
+                            if (!voiceRepliesOn && !liveActive) {
+                                speaker.stop()
+                                if (voiceState == GenieVoiceState.Speaking) voiceState = GenieVoiceState.Idle
+                            }
+                        },
+                    )
+                    GenieToolbarPill(
+                        label = "Ver tela",
+                        active = false,
+                        enabled = !busy,
+                        onClick = { send("Ver tela") },
+                    )
+                    GenieToolbarPill(
+                        label = "Atualizar saldo",
+                        active = false,
+                        enabled = !busy,
+                        onClick = { send("Atualizar saldo") },
+                    )
+                    GenieToolbarPill(
+                        label = "Depurador",
+                        active = false,
+                        enabled = !busy,
+                        onClick = { send("Depurador") },
+                    )
+                }
+            }
+        }
 
         // Fita de cálculos e conversas
         LazyColumn(
@@ -1499,19 +2260,59 @@ fun PlanGenieOverlay(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Eu faço contas, simulo juros e parcelas, e mexo no seu planejamento por texto. Tudo que eu mudar tem Desfazer.",
+                            "Contas, planejamento, carteira, simulações, visão de tela (PiP) e voz ao vivo em uma única conversa.",
                             style = SiteTiny,
                             color = SITE_MUTED,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.widthIn(max = 280.dp),
+                            modifier = Modifier.widthIn(max = 300.dp),
                         )
-                        Spacer(Modifier.height(16.dp))
+                        Spacer(Modifier.height(14.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             EXAMPLES.forEach { ex ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                        .clickable { send(ex) }
+                                        .heightIn(min = 36.dp)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        ex,
+                                        style = SiteMicro.copy(fontWeight = FontWeight.Medium),
+                                        color = SITE_FOREGROUND.copy(alpha = 0.85f),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "CARTEIRA, VOZ E TELA",
+                            style = SiteMicro.copy(fontWeight = FontWeight.SemiBold),
+                            color = SITE_MUTED,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            GenieToolbarPill(
+                                label = if (liveActive) "Live ativo" else "Modo Live",
+                                active = liveActive,
+                                onClick = { if (liveActive) stopLive() else startLive() },
+                            )
+                            GenieToolbarPill(
+                                label = if (roboAtivo) "Segundo plano ativo" else "Compartilhar tela (PiP)",
+                                active = roboAtivo,
+                                onClick = { toggleRoboOverlay() },
+                            )
+                            BOT_EXAMPLES.forEach { ex ->
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
@@ -1616,6 +2417,31 @@ fun PlanGenieOverlay(
                         onForget = { msg -> forget(msg) },
                         onChip = { c -> send(c) },
                         onVote = { msg, vote -> scope.launch { voteWeb(msg, vote) } },
+                        onBotAction = { action ->
+                            when (action.kind) {
+                                "investir", "vender" -> onOpenInvestir()
+                                "perfil" -> {
+                                    val alvo = action.target ?: action.label.removePrefix("Perfil ").trim().lowercase()
+                                    if (alvo.isNotBlank() && !busy) {
+                                        busy = true
+                                        scope.launch {
+                                            try {
+                                                withContext(Dispatchers.IO) { api.setRiskProfile(alvo) }
+                                                push(GenieMsg.Action(newUid(), "Perfil alterado para $alvo", emptyList()))
+                                            } catch (e: Exception) {
+                                                push(GenieMsg.Error(newUid(), e.message ?: "Não consegui trocar o perfil."))
+                                            } finally {
+                                                busy = false
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> Unit
+                            }
+                        },
+                        onShareScreen = { toggleRoboOverlay() },
+                        onShareFile = { exp -> shareConhecimento(exp) },
+                        onApplySync = { syncMsg -> scope.launch { applyScreenSync(syncMsg) } },
                     )
                 }
             }
@@ -1634,6 +2460,41 @@ fun PlanGenieOverlay(
                         Text("Calculando…", style = SiteTiny, color = SITE_MUTED)
                     }
                 }
+            }
+        }
+
+        if (liveActive) {
+            GenieLiveStrip(
+                voiceState = voiceState,
+                partial = if (voiceState == GenieVoiceState.Listening) input else "",
+                onMic = {
+                    when (voiceState) {
+                        GenieVoiceState.Listening -> stopVoiceInput()
+                        GenieVoiceState.Thinking -> Unit
+                        else -> startListen(true)
+                    }
+                },
+                onStopLive = { stopLive() },
+            )
+        }
+
+        voiceError?.let { vErr ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(vErr, style = SiteMicro, color = SITE_DESTRUCTIVE, modifier = Modifier.weight(1f))
+                Text(
+                    "Fechar",
+                    style = SiteMicro.copy(fontWeight = FontWeight.SemiBold),
+                    color = SITE_MUTED,
+                    modifier = Modifier
+                        .clickable { voiceError = null }
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
         }
 
@@ -1857,9 +2718,10 @@ fun PlanGenieOverlay(
             }
 
             val placeholder = when {
+                voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
                 pending != null -> "Responda aqui…"
                 lastCalc != null -> "Continue a conta: + 10%, × 12…"
-                else -> "Conta ou pedido…"
+                else -> "Conta, carteira ou pedido…"
             }
             Box(
                 modifier = Modifier
@@ -1867,7 +2729,11 @@ fun PlanGenieOverlay(
                     .heightIn(min = 44.dp)
                     .clip(CircleShape)
                     .background(INPUT_BG)
-                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                    .border(
+                        1.dp,
+                        if (voiceState == GenieVoiceState.Listening) EMERALD else SITE_CARD_BORDER,
+                        CircleShape,
+                    )
                     .padding(horizontal = 16.dp, vertical = 11.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -1891,6 +2757,36 @@ fun PlanGenieOverlay(
                     ),
                     keyboardActions = KeyboardActions(onSend = { send() }),
                     modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            val listening = voiceState == GenieVoiceState.Listening
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            listening -> EMERALD
+                            liveActive -> EMERALD.copy(alpha = 0.22f)
+                            else -> Color.Transparent
+                        },
+                    )
+                    .border(
+                        1.dp,
+                        if (listening || liveActive) EMERALD else SITE_CARD_BORDER,
+                        CircleShape,
+                    )
+                    .clickable(enabled = !busy) {
+                        if (listening) stopVoiceInput() else startListen(liveActive)
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Lucide.Mic,
+                    contentDescription = if (listening) "Parar microfone" else "Falar com o Muvo Gênio",
+                    tint = if (listening) SITE_BACKGROUND else if (liveActive) EMERALD else SITE_FOREGROUND,
+                    modifier = Modifier.size(19.dp),
                 )
             }
 
@@ -1988,6 +2884,10 @@ private fun GenieMessageView(
     onForget: (GenieMsg.Learned) -> Unit,
     onChip: (String) -> Unit,
     onVote: (GenieMsg.Web, String) -> Unit,
+    onBotAction: (BotActionItem) -> Unit,
+    onShareScreen: () -> Unit,
+    onShareFile: (ConhecimentoExportado) -> Unit,
+    onApplySync: (GenieMsg.SyncMsg) -> Unit,
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     val bubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
@@ -2543,6 +3443,298 @@ private fun GenieMessageView(
                 Text(msg.text, style = SiteTiny, color = SITE_DESTRUCTIVE)
             }
         }
+
+        is GenieMsg.BotReplyMsg -> {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GenieSmallAvatar()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(bubbleShape)
+                        .border(1.dp, SITE_CARD_BORDER, bubbleShape)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Resposta(msg.text)
+                    if (msg.actions.isNotEmpty() || msg.sharePrompt) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            msg.actions.forEach { ac ->
+                                ChipBot(rotulo = ac.label, enabled = !busy) { onBotAction(ac) }
+                            }
+                            if (msg.sharePrompt) {
+                                ChipBot(rotulo = "Compartilhar tela com o Muvo", enabled = !busy) { onShareScreen() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        is GenieMsg.FileMsg -> {
+            val exp = msg.export
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(cardShape)
+                    .background(VISOR_BG)
+                    .border(1.dp, EMERALD.copy(alpha = 0.45f), cardShape)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(exp.nome, style = SiteBodyStrong, color = SITE_FOREGROUND)
+                Text(
+                    "${exp.licoes} lição(ões) · ${exp.semResposta} sem resposta" +
+                        if (exp.salvoEmDownloads) " · salvo em Downloads/Muvo" else "",
+                    style = SiteMicro,
+                    color = SITE_MUTED,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(EMERALD)
+                        .clickable { onShareFile(exp) }
+                        .heightIn(min = 36.dp)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "Baixar / compartilhar arquivo",
+                        style = SiteTiny.copy(fontWeight = FontWeight.SemiBold),
+                        color = SITE_BACKGROUND,
+                    )
+                }
+            }
+        }
+
+        is GenieMsg.SyncMsg -> {
+            GenieSyncCard(
+                msg = msg,
+                busy = busy,
+                onApply = { onApplySync(msg) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GenieToolbarPill(
+    label: String,
+    active: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (active) EMERALD else Color.Transparent)
+            .border(1.dp, if (active) EMERALD else SITE_CARD_BORDER, CircleShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.5f)
+            .heightIn(min = 32.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = SiteMicro.copy(fontWeight = FontWeight.SemiBold),
+            color = if (active) SITE_BACKGROUND else SITE_FOREGROUND,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun GenieLiveStrip(
+    voiceState: GenieVoiceState,
+    partial: String,
+    onMic: () -> Unit,
+    onStopLive: () -> Unit,
+) {
+    val label = when (voiceState) {
+        GenieVoiceState.Listening -> if (partial.isNotBlank()) "Ouvindo: $partial" else "Modo Live · ouvindo…"
+        GenieVoiceState.Thinking -> "Modo Live · pensando…"
+        GenieVoiceState.Speaking -> "Modo Live · falando…"
+        GenieVoiceState.Idle -> "Modo Live ativo · toque no microfone"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(EMERALD.copy(alpha = 0.12f))
+            .border(1.dp, EMERALD.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GenieLivePulse(active = voiceState == GenieVoiceState.Listening || voiceState == GenieVoiceState.Speaking)
+        Text(
+            label,
+            style = SiteTiny.copy(fontWeight = FontWeight.SemiBold),
+            color = SITE_FOREGROUND,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onMic),
+        )
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .border(1.dp, SITE_DESTRUCTIVE.copy(alpha = 0.55f), CircleShape)
+                .clickable(onClick = onStopLive)
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text("Parar", style = SiteMicro.copy(fontWeight = FontWeight.SemiBold), color = SITE_DESTRUCTIVE)
+        }
+    }
+}
+
+@Composable
+private fun GenieLivePulse(active: Boolean) {
+    val transition = rememberInfiniteTransition(label = "genie-live-pulse")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "phase",
+    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        for (i in 0 until 4) {
+            val h = if (active) (6f + 8f * ((sin(phase + i * 0.9f) + 1f) * 0.5f)) else 4f
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(h.dp)
+                    .clip(CircleShape)
+                    .background(EMERALD),
+            )
+        }
+    }
+}
+
+@Composable
+private fun GenieSyncCard(
+    msg: GenieMsg.SyncMsg,
+    busy: Boolean,
+    onApply: () -> Unit,
+) {
+    val cardShape = RoundedCornerShape(16.dp)
+    val selecionados = msg.rows.count { it.enabled && it.target != null }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(VISOR_BG)
+            .border(1.dp, SITE_CARD_BORDER, cardShape)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            if (msg.bank != null) "Valores lidos em ${msg.bank}" else "Valores lidos na tela",
+            style = SiteBodyStrong,
+            color = SITE_FOREGROUND,
+        )
+        if (msg.targets.isEmpty()) {
+            Text(
+                "Nenhuma conta ou meta cadastrada no Muvo para receber esses valores.",
+                style = SiteMicro,
+                color = SITE_MUTED,
+            )
+        } else {
+            msg.rows.forEach { row ->
+                val v = row.value
+                val alvo = row.target
+                val kindLabel = when (v.kind) {
+                    ValueKind.CONTA -> "Conta"
+                    ValueKind.INVEST -> "Investimento"
+                    ValueKind.OUTRO -> "Valor"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, if (row.enabled) EMERALD.copy(alpha = 0.55f) else SITE_CARD_BORDER, RoundedCornerShape(10.dp))
+                        .clickable(enabled = msg.result == null && !msg.applying) { row.enabled = !row.enabled }
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(if (row.enabled) EMERALD else Color.Transparent)
+                            .border(1.dp, if (row.enabled) EMERALD else SITE_MUTED, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (row.enabled) {
+                            Icon(Lucide.Check, contentDescription = null, tint = SITE_BACKGROUND, modifier = Modifier.size(11.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "$kindLabel · ${money(v.amount)}",
+                            style = SiteTiny.copy(fontWeight = FontWeight.SemiBold),
+                            color = SITE_FOREGROUND,
+                        )
+                        if (v.label.isNotBlank()) {
+                            Text(v.label, style = SiteMicro, color = SITE_MUTED, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (msg.targets.isNotEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .border(1.dp, SITE_CARD_BORDER, CircleShape)
+                                .clickable(enabled = msg.result == null && !msg.applying) {
+                                    val idx = msg.targets.indexOfFirst { it.id == alvo?.id }
+                                    row.target = msg.targets[(idx + 1) % msg.targets.size]
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                alvo?.name ?: "Escolher",
+                                style = SiteMicro.copy(fontWeight = FontWeight.SemiBold),
+                                color = SITE_FOREGROUND,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        val res = msg.result
+        if (res != null) {
+            Text(res, style = SiteTiny, color = EMERALD)
+        } else if (msg.targets.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(CircleShape)
+                    .background(if (selecionados > 0 && !msg.applying && !busy) EMERALD else VISOR_BORDER)
+                    .clickable(enabled = selecionados > 0 && !msg.applying && !busy, onClick = onApply)
+                    .heightIn(min = 38.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    if (msg.applying) "Atualizando Muvo…" else "Aplicar $selecionados valor(es) no Muvo",
+                    style = SiteTiny.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (selecionados > 0 && !msg.applying && !busy) SITE_BACKGROUND else SITE_MUTED,
+                )
+            }
+        }
     }
 }
 
@@ -2607,7 +3799,8 @@ private fun saveGenieState(
     root.put(
         "msgs",
         JSONArray().apply {
-            msgs.forEach { put(msgToJson(it)) }
+            msgs.filter { it !is GenieMsg.FileMsg && it !is GenieMsg.SyncMsg }
+                .forEach { put(msgToJson(it)) }
         },
     )
     root.put(
@@ -2713,6 +3906,23 @@ private fun msgToJson(m: GenieMsg): JSONObject = JSONObject().put("id", m.id).ap
             .put("knowledgeId", m.knowledgeId ?: JSONObject.NULL)
             .put("vote", m.vote ?: JSONObject.NULL)
         is GenieMsg.Error -> put("role", "error").put("text", m.text)
+        is GenieMsg.BotReplyMsg -> put("role", "botReply")
+            .put("text", m.text)
+            .put("sharePrompt", m.sharePrompt)
+            .put(
+                "actions",
+                JSONArray().apply {
+                    m.actions.forEach { a ->
+                        put(
+                            JSONObject()
+                                .put("kind", a.kind)
+                                .put("label", a.label)
+                                .put("target", a.target ?: JSONObject.NULL),
+                        )
+                    }
+                },
+            )
+        is GenieMsg.FileMsg, is GenieMsg.SyncMsg -> put("role", "skip")
     }
 }
 
@@ -2752,6 +3962,22 @@ private fun msgFromJson(o: JSONObject): GenieMsg? {
             GenieMsg.Web(id, o.optString("query"), o.optString("answer"), sources, o.optBoolean("learned", false), kid, o.optNullableString("vote"))
         }
         "error" -> GenieMsg.Error(id, o.optString("text"))
+        "botReply" -> {
+            val aArr = o.optJSONArray("actions")
+            val actions = if (aArr != null) (0 until aArr.length()).mapNotNull { i ->
+                val a = aArr.optJSONObject(i) ?: return@mapNotNull null
+                val kind = a.optString("kind")
+                val label = a.optString("label")
+                if (kind.isBlank() || label.isBlank()) null
+                else BotActionItem(kind, label, a.optNullableString("target"))
+            } else emptyList()
+            GenieMsg.BotReplyMsg(
+                id = id,
+                text = o.optString("text"),
+                actions = actions,
+                sharePrompt = o.optBoolean("sharePrompt", false),
+            )
+        }
         else -> null
     }
 }

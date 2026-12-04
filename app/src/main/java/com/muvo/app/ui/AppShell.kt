@@ -48,9 +48,6 @@ import com.muvo.app.data.accountInfo
 import com.muvo.app.data.planGroups
 import com.muvo.app.robo.RoboOverlayService
 import com.muvo.app.robo.RoboPrefs
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.Alignment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -101,6 +98,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
     val planoBoard = rememberPlanoBoardState()
     // Pergunta que abre o assistente pronta (vem do simulador); nula quando o assistente é aberto normalmente.
     var perguntaBot by remember { mutableStateOf<String?>(null) }
+    var perguntaGenie by remember { mutableStateOf<String?>(null) }
     var parcelamentosOpen by remember { mutableStateOf(false) }
     var avisosOpen by remember { mutableStateOf(false) }
     // Com o teclado aberto, a barra e o FAB somem para o campo editado não ficar coberto.
@@ -118,12 +116,19 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         if (!intent.getBooleanExtra(RoboOverlayService.EXTRA_OPEN_ROBO, false)) return@LaunchedEffect
         val showInsight = intent.getBooleanExtra(RoboOverlayService.EXTRA_SHOW_INSIGHT, false)
         val insight = RoboPrefs.lastInsight(context)
-        genieOpen = false
-        botOpen = true
-        perguntaBot = if (showInsight && insight.isNotBlank()) {
+        val pergunta = if (showInsight && insight.isNotBlank()) {
             "Sobre o último insight do ROBO: $insight"
         } else {
             null
+        }
+        if (tab == Tab.Plano) {
+            botOpen = false
+            genieOpen = true
+            perguntaGenie = pergunta
+        } else {
+            genieOpen = false
+            botOpen = true
+            perguntaBot = pergunta
         }
         intent.removeExtra(RoboOverlayService.EXTRA_OPEN_ROBO)
         intent.removeExtra(RoboOverlayService.EXTRA_SHOW_INSIGHT)
@@ -149,28 +154,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
             floatingActionButton = {
                 if (!tecladoAberto && !botOpen && !genieOpen) {
                     if (tab == Tab.Plano) {
-                        Column(
-                            horizontalAlignment = Alignment.End,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .shadow(6.dp, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(Color.White)
-                                    .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                                    .clickable { perguntaBot = null; botOpen = true },
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.muvo_bot),
-                                    contentDescription = "Assistente",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            PlanGenieFab(onClick = { genieOpen = true })
-                        }
+                        PlanGenieFab(onClick = { perguntaGenie = null; genieOpen = true })
                     } else {
                         // Botão flutuante do assistente: círculo de 56dp com o avatar do Muvo preenchendo tudo, como o site.
                         Box(
@@ -231,6 +215,7 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
         if (genieOpen) {
             BackHandler {
                 genieOpen = false
+                perguntaGenie = null
             }
             Surface(
                 modifier = Modifier
@@ -255,7 +240,17 @@ fun AppShell(api: MuvoApi, name: String, onLogout: () -> Unit) {
                         planoBoard.itens = withContext(Dispatchers.IO) { api.planItems(planoBoard.month) }
                     },
                     onIncomes = { planoBoard.incomes = it },
-                    onClose = { genieOpen = false },
+                    onOpenInvestir = {
+                        genieOpen = false
+                        perguntaGenie = null
+                        tab = Tab.Investir
+                    },
+                    perguntaInicial = perguntaGenie,
+                    onConsumedPergunta = { perguntaGenie = null },
+                    onClose = {
+                        genieOpen = false
+                        perguntaGenie = null
+                    },
                 )
             }
         }
