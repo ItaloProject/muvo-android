@@ -117,6 +117,7 @@ fun parseFinance(t: String): FinanceCmd? {
 
     if (Regex("""\b(?:independencia financeira|liberdade financeira|viver de renda|viver (?:dos|de) (?:meus )?(?:investimentos|juros|rendimentos)|(?:me |para )aposentar|parar de trabalhar)\b""").containsMatchIn(t)) {
         val m = Regex("""($N)\s*(?:reais\s*)?(?:por mes|ao mes|mensais|todo mes|de renda)""").find(t)
+            ?: Regex("""\b(?:com|de|ganhando|gastando|precisando de|preciso de|necessito de)\s+($N)(?![\d.,])(?!\s*(?:%|anos?\b|mes(?:es)?\b|dias?\b))""").find(t)
         return FinanceCmd.Freedom(m?.let { parseNumber(it.groupValues[1]) })
     }
 
