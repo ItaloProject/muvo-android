@@ -169,6 +169,7 @@ import com.muvo.app.genie.toTemplate
 import com.muvo.app.robo.Aprenda
 import com.muvo.app.robo.ConhecimentoExportado
 import com.muvo.app.robo.RoboCaptureBridge
+import com.muvo.app.robo.RoboIntents
 import com.muvo.app.robo.RoboKnowledge
 import com.muvo.app.robo.RoboOverlayService
 import com.muvo.app.robo.RoboPermissions
@@ -234,14 +235,7 @@ private val BOT_EXAMPLES = listOf(
 
 private val KEYS = listOf("C", "⌫", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "−", "1", "2", "3", "+", "( )", "0", ",", "=")
 
-private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc|gravar|salvar)\w*.*(rendiment|saldo|invest|banco|valor|conta|tudo)|\brendimentos?\b|quanto rendeu|^(atualizar|sincronizar)$""")
-private val QUER_VER = Regex("""(o que|oque|que|quais|qual).*(ve|vendo|ver|enxerg|aparece|valor|saldo|banco|tela)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela|ta vendo|esta vendo|quais valores|ver tela|ler valores|que banco""")
-private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora)|pode|manda ver|isso)$""")
-private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar|sair).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar|sair)$""")
 private val QUER_CALAR = Regex("""^(muvo |robo |genio )?((pode )?(parar|pare|para|calar|cala|calma)( de (falar|ler))?( a (voz|fala))?|chega|ja chega|ok chega|silencio|fica quiet[oa]|fique quiet[oa]|(cala|calar|fecha|fechar) a boca)( por favor)?$""")
-private val QUER_DEPURADOR = Regex("""depurador|depurar|\bdebug\b|o que (voce )?(nao )?(soube|sabe|respondeu|entendeu)|perguntas? sem resposta|nao respondeu|nao soube responder""")
-private val QUER_EXPORTAR = Regex("""(exportar|exporta|baixar|baixa|enviar|envia|manda|mande|gerar|gera|quero|me de).*(conhecimento|arquivo|licoes|aprendizado)""")
-private val FALA_DA_TELA = Regex("""\b(tela|valor|valores|enxerg|vendo|aparec|mostra|banco|nubank|inter|itau|bradesco|santander|picpay|caixa|mercado pago)\b""")
 
 private enum class GenieVoiceState { Idle, Listening, Thinking, Speaking }
 
@@ -1361,13 +1355,13 @@ fun PlanGenieOverlay(
         val reading = RoboCaptureBridge.latestReading
         result.onSuccess { reply ->
             val bruto = reply.reply
-            val semResposta = bruto.isBlank() || RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+            val semResposta = RoboIntents.ehFallbackSemIa(bruto)
             if (!semResposta) {
                 RoboPrefs.setLastInsight(context, bruto)
                 push(GenieMsg.BotReplyMsg(newUid(), bruto, reply.actions))
                 return@onSuccess
             }
-            if (FALA_DA_TELA.containsMatchIn(normText) && (RoboCaptureBridge.sharing || reading != null)) {
+            if (RoboIntents.FALA_DA_TELA.containsMatchIn(normText) && (RoboCaptureBridge.sharing || reading != null)) {
                 val (desc, promptShare) = describeScreenMessage(currentScreenReading())
                 push(GenieMsg.BotReplyMsg(newUid(), desc, sharePrompt = promptShare))
                 return@onSuccess
@@ -1683,27 +1677,27 @@ fun PlanGenieOverlay(
             }
             return true
         }
-        if (QUER_EXPORTAR.containsMatchIn(n)) {
+        if (RoboIntents.EXPORTAR.containsMatchIn(n)) {
             push(GenieMsg.BotReplyMsg(newUid(), "Gerei o arquivo de conhecimento. Baixe ou compartilhe abaixo."))
             anexarArquivoConhecimento()
             return true
         }
-        if (QUER_DEPURADOR.containsMatchIn(n)) {
+        if (RoboIntents.DEPURADOR.containsMatchIn(n)) {
             val resumo = withContext(Dispatchers.IO) { RoboKnowledge.resumoDepurador(context) }
             push(GenieMsg.BotReplyMsg(newUid(), resumo))
             anexarArquivoConhecimento()
             return true
         }
         val syncPendente = msgs.lastOrNull { it is GenieMsg.SyncMsg && it.result == null } as? GenieMsg.SyncMsg
-        if (syncPendente != null && QUER_CONFIRMAR.containsMatchIn(n)) {
+        if (syncPendente != null && RoboIntents.CONFIRMAR.containsMatchIn(n)) {
             applyScreenSync(syncPendente)
             return true
         }
-        if (QUER_ATUALIZAR.containsMatchIn(n)) {
+        if (RoboIntents.ATUALIZAR.containsMatchIn(n)) {
             runScreenSync()
             return true
         }
-        if (QUER_VER.containsMatchIn(n)) {
+        if (RoboIntents.VER.containsMatchIn(n)) {
             val (desc, promptShare) = describeScreenMessage(currentScreenReading())
             push(GenieMsg.BotReplyMsg(newUid(), desc, sharePrompt = promptShare))
             return true
@@ -1821,7 +1815,7 @@ fun PlanGenieOverlay(
             return
         }
 
-        if (liveActive && QUER_ENCERRAR_LIVE.containsMatchIn(n)) {
+        if (liveActive && RoboIntents.ENCERRAR_LIVE.containsMatchIn(n)) {
             push(GenieMsg.User(newUid(), text))
             val farewell = "Até logo! O modo Live foi encerrado."
             push(GenieMsg.BotReplyMsg(newUid(), farewell))

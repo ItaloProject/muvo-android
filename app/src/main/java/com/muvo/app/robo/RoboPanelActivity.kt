@@ -343,14 +343,7 @@ private sealed interface Vision {
     class Ready(val thumb: ImageBitmap, val reading: ScreenReading?, val done: Boolean) : Vision
 }
 
-private val QUER_ATUALIZAR = Regex("""(atualiz|sincroniz|import|puxar|puxe|registr|lanc|gravar|salvar)\w*.*(rendiment|saldo|invest|banco|valor|conta|tudo)|\brendimentos?\b|quanto rendeu|^(atualizar|sincronizar)$""")
-private val QUER_VER = Regex("""(o que|oque|que|quais|qual).*(ve|vendo|ver|enxerg|aparece|valor|saldo|banco|tela)|veja a tela|ver a tela|ler a tela|le a tela|leia a tela|o que tem na tela|ta vendo|esta vendo|quais valores|ver tela|ler valores|que banco""")
-private val QUER_CONFIRMAR = Regex("""^(sim|confirm\w*|aplic\w*|pode (atualizar|aplicar|gravar)|grav\w*|atualiz\w+ (tudo|isso|agora)|pode|manda ver|isso)$""")
-private val QUER_ENCERRAR_LIVE = Regex("""(encerrar|encerra|parar|para de falar|tchau|ate logo|ate mais|desligar|finalizar|sair).*(live|conversa|vo(z)?|robo|muvo)?$|^(encerrar|parar|tchau|ate logo|ate mais|desligar|sair)$""")
 private val QUER_CALAR = Regex("""^(muvo |robo )?((pode )?(parar|pare|para|calar|cala|calma)( de (falar|ler))?( a (voz|fala))?|chega|ja chega|ok chega|silencio|fica quiet[oa]|fique quiet[oa]|(cala|calar|fecha|fechar) a boca)( por favor)?$""")
-private val QUER_DEPURADOR = Regex("""depurador|depurar|\bdebug\b|o que (voce )?(nao )?(soube|sabe|respondeu|entendeu)|perguntas? sem resposta|nao respondeu|nao soube responder""")
-private val QUER_EXPORTAR = Regex("""(exportar|exporta|baixar|baixa|enviar|envia|manda|mande|gerar|gera|quero|me de).*(conhecimento|arquivo|licoes|aprendizado)""")
-private val FALA_DA_TELA = Regex("""\b(tela|valor|valores|enxerg|vendo|aparec|mostra|banco|nubank|inter|itau|bradesco|santander|picpay|caixa|mercado pago)\b""")
 
 private val SUGESTOES = listOf("Ver tela", "Atualizar saldo", "Minha carteira", "Depurador")
 
@@ -541,9 +534,9 @@ private fun RoboPanelScreen(
 
     /** Trata respostas do cérebro próprio do Muvo sem mencionar "sem IA" no modo Live. */
     fun formatServerReply(bruto: String, perguntaNorm: String): String {
-        val fallback = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+        val fallback = RoboIntents.ehFallbackSemIa(bruto)
         if (!fallback) return bruto
-        if (FALA_DA_TELA.containsMatchIn(perguntaNorm)) return describe()
+        if (RoboIntents.FALA_DA_TELA.containsMatchIn(perguntaNorm)) return describe()
         return "Ainda não sei responder isso. Anotei a pergunta no depurador. Para me ensinar, diga: Aprenda, quando eu perguntar isso, responda tal coisa."
     }
 
@@ -620,11 +613,11 @@ private fun RoboPanelScreen(
                     }
                 }
             }
-            QUER_EXPORTAR.containsMatchIn(n) -> {
+            RoboIntents.EXPORTAR.containsMatchIn(n) -> {
                 replyAndMaybeSpeak("Gerei o arquivo de conhecimento. Baixe ou compartilhe abaixo.")
                 anexarArquivo()
             }
-            QUER_DEPURADOR.containsMatchIn(n) -> {
+            RoboIntents.DEPURADOR.containsMatchIn(n) -> {
                 replyAndMaybeSpeak(RoboKnowledge.resumoDepurador(context))
                 anexarArquivo()
             }
@@ -653,9 +646,9 @@ private fun RoboPanelScreen(
         processScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { MuvoApi(context.applicationContext).botChat(history, "robo").reply } }
             result.onSuccess { bruto ->
-                val semResposta = RoboScreenReader.norm(bruto).contains("sem inteligencia artificial")
+                val semResposta = RoboIntents.ehFallbackSemIa(bruto)
                 val resposta = formatServerReply(bruto, perguntaNorm)
-                if (semResposta && !FALA_DA_TELA.containsMatchIn(perguntaNorm)) {
+                if (semResposta && !RoboIntents.FALA_DA_TELA.containsMatchIn(perguntaNorm)) {
                     val leitura = (vision as? Vision.Ready)?.reading
                     withContext(Dispatchers.IO) {
                         RoboKnowledge.registrarSemResposta(context, pergunta, bruto, "sem_resposta", modo, leitura)
@@ -691,7 +684,7 @@ private fun RoboPanelScreen(
 
         if (tratarComando(text, n)) return
 
-        if (QUER_ENCERRAR_LIVE.containsMatchIn(n)) {
+        if (RoboIntents.ENCERRAR_LIVE.containsMatchIn(n)) {
             mode = PanelMode.Speaking
             setLiveBridgeState("speaking")
             val farewell = "Até logo! O modo Live foi encerrado."
@@ -702,9 +695,9 @@ private fun RoboPanelScreen(
 
         val pendente = items.lastOrNull { it is SyncItem && it.result == null } as? SyncItem
         when {
-            pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
-            QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
-            QUER_VER.containsMatchIn(n) -> replyAndMaybeSpeak(describe())
+            pendente != null && RoboIntents.CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
+            RoboIntents.ATUALIZAR.containsMatchIn(n) -> runUpdate()
+            RoboIntents.VER.containsMatchIn(n) -> replyAndMaybeSpeak(describe())
             else -> askBot(n)
         }
     }
@@ -721,9 +714,9 @@ private fun RoboPanelScreen(
         if (tratarComando(text, n)) return
         val pendente = items.lastOrNull { it is SyncItem && it.result == null } as? SyncItem
         when {
-            pendente != null && QUER_CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
-            QUER_ATUALIZAR.containsMatchIn(n) -> runUpdate()
-            QUER_VER.containsMatchIn(n) -> reply(describe())
+            pendente != null && RoboIntents.CONFIRMAR.containsMatchIn(n) -> applySync(pendente)
+            RoboIntents.ATUALIZAR.containsMatchIn(n) -> runUpdate()
+            RoboIntents.VER.containsMatchIn(n) -> reply(describe())
             else -> askBot(n)
         }
     }
