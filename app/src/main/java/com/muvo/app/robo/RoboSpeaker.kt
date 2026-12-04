@@ -29,6 +29,7 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
     private var onDone: (() -> Unit)? = null
     private var watchdog: Runnable? = null
     private var voiceKnownMale = false
+    private var chosenVoice: Voice? = null
 
     init {
         tts = TextToSpeech(appContext, this)
@@ -81,15 +82,34 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
             avail == TextToSpeech.LANG_COUNTRY_VAR_AVAILABLE
         if (ptDisponivel) engine.language = locale else engine.language = Locale.getDefault()
 
-        val escolhida = if (ptDisponivel) runCatching { pickMaleVoice(engine) }.getOrNull() else null
-        if (escolhida != null) {
-            val ok = runCatching { engine.setVoice(escolhida) }.getOrDefault(TextToSpeech.ERROR)
-            voiceKnownMale = ok == TextToSpeech.SUCCESS && escolhida.isKnownMale()
-            Log.i(TAG, "TTS voice=${escolhida.name} male=$voiceKnownMale ok=$ok")
+        voiceKnownMale = false
+        if (ptDisponivel) {
+            val escolhida = runCatching { pickMaleVoice(engine) }.getOrNull()
+            if (escolhida != null) {
+                val ok = runCatching { engine.setVoice(escolhida) }.getOrDefault(TextToSpeech.ERROR)
+                voiceKnownMale = ok == TextToSpeech.SUCCESS && ehVozMasculina(escolhida.name)
+                Log.i(TAG, "TTS voice=${escolhida.name} male=$voiceKnownMale ok=$ok")
+            }
         }
-        // Voz masculina conhecida fala natural em tom normal; sem ela, um tom mais grave aproxima a voz masculina.
-        engine.setSpeechRate(if (voiceKnownMale) 1.0f else 0.98f)
-        engine.setPitch(if (voiceKnownMale) 1.0f else 0.82f)
+        chosenVoice = runCatching { engine.voice }.getOrNull()
+        Log.i(TAG, "TTS effective voice=${chosenVoice?.name} locale=${chosenVoice?.locale} male=$voiceKnownMale")
+        applyProsody(engine)
+    }
+
+    /** Voz masculina conhecida fala natural sem mexer em tom/velocidade; sem ela, só um leve abaixamento de tom. */
+    private fun applyProsody(engine: TextToSpeech) {
+        engine.setSpeechRate(1.0f)
+        engine.setPitch(if (voiceKnownMale) 1.0f else PITCH_FALLBACK)
+    }
+
+    /** Reaplica a voz escolhida: alguns motores voltam à voz padrão ao trocar de idioma/engine em segundo plano. */
+    private fun ensureVoice(engine: TextToSpeech) {
+        val alvo = chosenVoice ?: return
+        val atual = runCatching { engine.voice }.getOrNull()
+        if (atual?.name != alvo.name) {
+            runCatching { engine.setVoice(alvo) }
+            applyProsody(engine)
+        }
     }
 
     private fun pickMaleVoice(engine: TextToSpeech): Voice? {
@@ -101,21 +121,7 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
         }
         pt.forEach { Log.i(TAG, "pt voice: ${it.name} q=${it.quality} net=${it.isNetworkConnectionRequired}") }
         if (pt.isEmpty()) return null
-        return pt.maxByOrNull { v ->
-            var score = 0
-            if (v.isKnownMale()) score += 1_000
-            if (v.name.contains("female", ignoreCase = true) || v.name.contains("-afs-", ignoreCase = true)) score -= 1_000
-            score += v.quality
-            // Voz instalada no aparelho não depende de internet nem engasga no meio da frase.
-            if (!v.isNetworkConnectionRequired) score += 50
-            score
-        }
-    }
-
-    private fun Voice.isKnownMale(): Boolean {
-        val n = name.lowercase(Locale.ROOT)
-        if (n.contains("female")) return false
-        return n.contains("male") || MALE_VOICE_CODES.any { n.contains("-$it-") }
+        return pt.maxByOrNull { v -> pontuarVoz(v.name, v.quality, v.isNetworkConnectionRequired) }
     }
 
     /** Fala [raw] (markdown removido) e chama [done] na main thread ao terminar ou falhar. */
@@ -170,6 +176,7 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
         main.postDelayed(guard, timeoutMs)
 
         runCatching { engine.stop() }
+        ensureVoice(engine)
         var rc = TextToSpeech.SUCCESS
         chunks.forEachIndexed { i, chunk ->
             if (rc != TextToSpeech.SUCCESS) return@forEachIndexed
@@ -239,8 +246,33 @@ class RoboSpeaker(context: Context) : TextToSpeech.OnInitListener {
         private const val MAX_CHUNK_CHARS = 170
         private const val PAUSA_ENTRE_FRASES_MS = 140L
 
-        /** Códigos das vozes masculinas pt-BR do Google (ex.: pt-br-x-ptd-local). */
-        private val MALE_VOICE_CODES = listOf("ptd", "pte")
+        private const val PITCH_FALLBACK = 0.92f
+
+        /** Voz masculina pt-BR preferida (Google TTS ptd, ~151 Hz no Redmi; pte é feminina ~253 Hz). */
+        const val VOZ_PREFERIDA = "pt-br-x-ptd-local"
+
+        /** Vozes pt-BR sabidamente femininas: Google "pte" e "afs", ou marcadas como female. */
+        private val FEMALE_HINTS = listOf("female", "-afs-", "-pte-", "smtf")
+
+        /** Voz masculina conhecida: ptd (Google pt-BR) ou nome que indique male (ex.: Samsung "SMTm"). */
+        fun ehVozMasculina(name: String): Boolean {
+            val n = name.lowercase(Locale.ROOT)
+            if (FEMALE_HINTS.any { n.contains(it) }) return false
+            return n.contains("-ptd-") || n.contains("male") || n.contains("smtm")
+        }
+
+        /** Ranking das vozes pt-BR: ptd-local primeiro, depois masculinas conhecidas, nunca as femininas. */
+        fun pontuarVoz(name: String, quality: Int, network: Boolean): Int {
+            val n = name.lowercase(Locale.ROOT)
+            var score = 0
+            if (n == VOZ_PREFERIDA) score += 10_000
+            if (ehVozMasculina(n)) score += 1_000
+            if (FEMALE_HINTS.any { n.contains(it) }) score -= 5_000
+            score += quality
+            // Voz instalada no aparelho não depende de internet nem engasga no meio da frase.
+            if (!network) score += 50
+            return score
+        }
 
         private val EMOJI_E_SIMBOLOS = Regex("""[\p{So}\p{Cs}\u200d\ufe0f\u20e3]""")
         private val DINHEIRO = Regex("""R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?""")
