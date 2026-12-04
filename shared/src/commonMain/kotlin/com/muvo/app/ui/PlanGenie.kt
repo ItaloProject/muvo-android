@@ -105,6 +105,7 @@ import com.muvo.app.data.voteGenieKnowledge
 import com.muvo.app.genie.Answer
 import com.muvo.app.genie.AnswerLine
 import com.muvo.app.genie.FALLBACK_CDI
+import com.muvo.app.genie.ehFallbackSemIa
 import com.muvo.app.genie.FollowUp
 import com.muvo.app.genie.GenieCmd
 import com.muvo.app.genie.GenieMemory
@@ -997,7 +998,7 @@ fun PlanGenieOverlay(
             runCatching { api.botChat(history, "Plano") }.getOrNull()
         }
         if (botReply != null && botReply.reply.isNotBlank()) {
-            val isNoAiFallback = normalize(botReply.reply).contains("sem inteligencia artificial")
+            val isNoAiFallback = ehFallbackSemIa(botReply.reply)
             if (!isNoAiFallback) {
                 push(GenieMsg.BotReplyMsg(newUid(), botReply.reply, botReply.actions))
                 return

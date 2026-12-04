@@ -16,8 +16,17 @@ data class BotReply(val reply: String, val actions: List<BotActionItem>)
  * A resposta pode demorar: o servidor usa até 60 segundos.
  */
 fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
-    val history = JSONArray()
+    val turns = ArrayList<BotMessage>()
     messages.takeLast(12).forEach { m ->
+        val clean = m.content.trim()
+        if (clean.isEmpty()) return@forEach
+        if (turns.isNotEmpty() && turns.last().role == m.role) turns.removeAt(turns.lastIndex)
+        turns.add(BotMessage(m.role, clean))
+    }
+    while (turns.isNotEmpty() && turns.first().role != "user") turns.removeAt(0)
+
+    val history = JSONArray()
+    turns.forEach { m ->
         history.put(JSONObject().put("role", m.role).put("content", m.content))
     }
     val body = JSONObject()
