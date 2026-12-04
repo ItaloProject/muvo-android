@@ -50,6 +50,7 @@ import com.muvo.app.data.RISK_PROFILES
 import com.muvo.app.data.WhatsappStatus
 import com.muvo.app.data.accountInfo
 import com.muvo.app.data.changePassword
+import com.muvo.app.data.deleteAccount
 import com.muvo.app.data.riskProfile
 import com.muvo.app.data.setRiskProfile
 import com.muvo.app.data.whatsappStatus
@@ -180,6 +181,9 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
     var loading by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     var changingPassword by remember { mutableStateOf(false) }
+    var deletingAccount by remember { mutableStateOf(false) }
+    var deletingInFlight by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         try {
@@ -228,6 +232,7 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
                         val assinatura = when {
                             info?.subscriptionActive == true && formatData(info?.paidUntil).isNotEmpty() -> "Assinatura ativa até ${formatData(info?.paidUntil)}"
                             info?.subscriptionActive == true -> "Assinatura ativa"
+                            info?.trialActive == true -> "Teste grátis · ${info?.trialDaysLeft ?: 0} ${if (info?.trialDaysLeft == 1) "dia restante" else "dias restantes"}"
                             else -> "Assinatura inativa"
                         }
                         Text(assinatura, style = SiteSub, color = SITE_MUTED)
@@ -293,6 +298,12 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
         item {
             SiteRow("Sair", Lucide.LogOut, color = SITE_DESTRUCTIVE, onClick = onLogout)
         }
+        item {
+            SiteRow("Excluir minha conta", Lucide.Trash2, color = SITE_DESTRUCTIVE) {
+                deleteError = null
+                deletingAccount = true
+            }
+        }
     }
 
     if (changingPassword) {
@@ -311,6 +322,89 @@ private fun ConfiguracoesScreen(api: MuvoApi, name: String, onLogout: () -> Unit
             onDismiss = { changingPassword = false },
         )
     }
+
+    if (deletingAccount) {
+        ExcluirContaSheet(
+            precisaSenha = !(info?.loginGoogle ?: false),
+            enviando = deletingInFlight,
+            erro = deleteError,
+            onConfirmar = { senha ->
+                deletingInFlight = true
+                deleteError = null
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { api.deleteAccount(senha) }
+                        deletingAccount = false
+                        onLogout()
+                    } catch (e: Exception) {
+                        deleteError = e.message ?: "Não foi possível excluir a conta."
+                    } finally {
+                        deletingInFlight = false
+                    }
+                }
+            },
+            onDismiss = { if (!deletingInFlight) deletingAccount = false },
+        )
+    }
+}
+
+@Composable
+private fun ExcluirContaSheet(
+    precisaSenha: Boolean,
+    enviando: Boolean,
+    erro: String?,
+    onConfirmar: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var confirmacao by remember { mutableStateOf("") }
+    var senha by remember { mutableStateOf("") }
+    var mostrarSenha by remember { mutableStateOf(false) }
+    val pronto = !enviando && confirmacao.trim().uppercase() == "EXCLUIR" && (!precisaSenha || senha.isNotEmpty())
+    val forma = RoundedCornerShape(12.dp)
+
+    SiteSheet(titulo = "Excluir minha conta", onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Isso apaga permanentemente seu planejamento, metas, investimentos, histórico do robô e sua assinatura. Não tem como desfazer.",
+                style = SiteSub,
+                color = SITE_MUTED,
+            )
+            BasicTextField(
+                value = confirmacao,
+                onValueChange = { confirmacao = it },
+                singleLine = true,
+                textStyle = SiteBodyStrong.copy(color = SITE_FOREGROUND),
+                cursorBrush = SolidColor(SITE_FOREGROUND),
+                keyboardOptions = KeyboardOptions(imeAction = if (precisaSenha) ImeAction.Next else ImeAction.Done),
+                decorationBox = { inner ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .background(Color(0x991F1F1F), forma)
+                            .border(1.dp, SITE_CARD_BORDER, forma)
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (confirmacao.isEmpty()) Text("Digite EXCLUIR para confirmar", style = SiteBody, color = SITE_MUTED)
+                        inner()
+                    }
+                },
+            )
+            if (precisaSenha) {
+                CampoSenha(senha, { senha = it }, "Sua senha", mostrarSenha) { mostrarSenha = !mostrarSenha }
+            }
+            erro?.let {
+                Text(it, style = SiteMicro, color = SITE_DESTRUCTIVE)
+            }
+            RodapeFolha(
+                textoSalvar = if (enviando) "Excluindo..." else "Excluir conta definitivamente",
+                habilitado = pronto,
+                onSalvar = { onConfirmar(if (precisaSenha) senha else null) },
+                onCancelar = onDismiss,
+            )
+        }
+    }
 }
 
 @Composable
@@ -320,12 +414,12 @@ private fun PasswordDialog(onSave: (String, String) -> Unit, onDismiss: () -> Un
     var confirmacao by remember { mutableStateOf("") }
     var mostrarAtual by remember { mutableStateOf(false) }
     var mostrarNova by remember { mutableStateOf(false) }
-    val valido = atual.isNotBlank() && nova.length >= 6 && nova == confirmacao
+    val valido = atual.isNotBlank() && nova.length >= 8 && nova == confirmacao
 
     SiteSheet(titulo = "Alterar Senha", onDismiss = onDismiss) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             CampoSenha(atual, { atual = it }, "Senha atual", mostrarAtual) { mostrarAtual = !mostrarAtual }
-            CampoSenha(nova, { nova = it }, "Nova senha (mín. 6 caracteres)", mostrarNova) { mostrarNova = !mostrarNova }
+            CampoSenha(nova, { nova = it }, "Nova senha (mín. 8 caracteres)", mostrarNova) { mostrarNova = !mostrarNova }
             CampoSenha(confirmacao, { confirmacao = it }, "Confirmar nova senha", mostrar = false, onAlternar = null)
             Button(
                 onClick = { onSave(atual, nova) },

@@ -83,6 +83,8 @@ import com.muvo.app.data.netQuantity
 import com.muvo.app.data.ResultadoConta
 import com.muvo.app.data.resultadoConta
 import com.muvo.app.data.goalAnalysis
+import com.muvo.app.data.Provento
+import com.muvo.app.data.proventos
 import com.muvo.app.data.rendaHoje
 import com.muvo.app.data.updateAccountBalance
 import com.muvo.app.data.patrimony
@@ -108,6 +110,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     var trades by remember { mutableStateOf<List<com.muvo.app.data.StockTrade>>(emptyList()) }
     var cdi by remember { mutableDoubleStateOf(13.65) }
     var prices by remember { mutableStateOf<Map<String, MarketPrice>>(emptyMap()) }
+    var proventosLista by remember { mutableStateOf<List<Provento>>(emptyList()) }
     var tab by remember { mutableIntStateOf(0) }
     // Visão Live (como no site): menu com as seções; null mostra o menu.
     var secao by remember { mutableStateOf<String?>(null) }
@@ -145,16 +148,18 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 val acc = async { api.investmentAccounts() }
                 val inv = async { api.investments() }
                 val rate = async { api.marketCdi() }
+                val prov = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
                 val tr = api.stockTrades()
                 val held = netQuantity(tr).filterValues { it > 0.0001 }.keys.toList()
                 val prices = api.marketPrices(held)
-                Loaded(acc.await(), inv.await(), tr, rate.await(), prices)
+                Loaded(acc.await(), inv.await(), tr, rate.await(), prices, prov.await())
             }
             accounts = data.accounts
             investments = data.investments
             trades = data.trades
             cdi = data.cdi
             prices = data.prices
+            proventosLista = data.proventos
             error = null
         } catch (e: Exception) {
             error = e.message ?: "Não foi possível carregar os investimentos."
@@ -166,7 +171,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
     val month = remember { YearMonth.now().toString() }
     val monthStart = "$month-01"
     val monthEnd = YearMonth.parse(month).atEndOfMonth().toString()
-    val view: PatrimonyView? = if (loading) null else patrimony(accounts, investments, trades, prices, cdi, monthStart, monthEnd)
+    val view: PatrimonyView? = if (loading) null else patrimony(accounts, investments, trades, prices, cdi, monthStart, monthEnd, proventosLista)
 
     // Ajustes pendentes do rebalanceamento: o mesmo plano que a página Metas usa.
     var ajustes by remember { mutableStateOf<Int?>(null) }
@@ -262,7 +267,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                         patrimonio = view?.totalInvested,
                         ajustes = ajustes,
                         rendaMensal = if (view != null) {
-                            rendaHoje(accounts, investments, trades, prices, cdi).total
+                            rendaHoje(accounts, investments, trades, prices, cdi, proventosLista).total
                         } else {
                             null
                         },
@@ -454,7 +459,7 @@ fun InvestirScreen(api: MuvoApi, onPerguntarBot: ((String) -> Unit)? = null) {
                 item {
                     LiveCarteiraTopo(
                         caixinhas = cxRaiz,
-                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi).total,
+                        rendaMensal = rendaHoje(accounts, investments, trades, prices, cdi, proventosLista).total,
                         onAjustar = { dialog = "caixa" },
                     )
                 }
@@ -938,6 +943,7 @@ private data class Loaded(
     val trades: List<com.muvo.app.data.StockTrade>,
     val cdi: Double,
     val prices: Map<String, MarketPrice>,
+    val proventos: List<Provento>,
 )
 
 @Composable

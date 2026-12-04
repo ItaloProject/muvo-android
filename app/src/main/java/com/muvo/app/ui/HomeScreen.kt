@@ -73,6 +73,7 @@ import com.muvo.app.data.marketPrices
 import com.muvo.app.data.netQuantity
 import com.muvo.app.data.patrimony
 import com.muvo.app.data.planGroups
+import com.muvo.app.data.proventos
 import com.muvo.app.data.stockTrades
 import com.muvo.app.ui.icons.Lucide
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,7 @@ private val COR_EMERALD = Color(0xFF10B981)
 private val COR_CYAN = Color(0xFF06B6D4)
 private val COR_ORANGE = Color(0xFFF97316)
 private val COR_SLATE = Color(0xFF94A3B8)
+private val COR_PROVENTO = Color(0xFF34D399)
 private val SITE_EMERALD_500 = Color(0xFF10B981)
 
 /** Plano do mês: salário, itens e as contas do site (gasto real, uso da renda e sobra). */
@@ -131,6 +133,7 @@ fun HomeScreen(api: MuvoApi, name: String) {
             val investimentosJob = async { runCatching { api.investments() } }
             val cdiJob = async { runCatching { api.marketCdi() } }
             val tradesJob = async { runCatching { api.stockTrades() } }
+            val proventosJob = async { runCatching { api.proventos() }.getOrDefault(emptyList()) }
             val precosJob = async {
                 runCatching {
                     val held = netQuantity(tradesJob.await().getOrThrow()).filterValues { it > 0.0001 }.keys.toList()
@@ -140,13 +143,14 @@ fun HomeScreen(api: MuvoApi, name: String) {
             val plano = planoJob.await()
             val grupos = gruposJob.await()
             val parcelas = parcelasJob.await()
+            val proventos = proventosJob.await()
             runCatching {
                 val contas = contasJob.await().getOrThrow()
                 val investimentos = investimentosJob.await().getOrThrow()
                 val trades = tradesJob.await().getOrThrow()
                 val cdi = cdiJob.await().getOrThrow()
                 val precos = precosJob.await().getOrThrow()
-                val patrimonio = patrimony(contas, investimentos, trades, precos, cdi, monthStart, monthEnd)
+                val patrimonio = patrimony(contas, investimentos, trades, precos, cdi, monthStart, monthEnd, proventos)
                 val rendaFixa = contas.sumOf { if (it.isTurbo) it.currentBalance else accountBalance(investimentos, it.id) }
                 val fiis = netQuantity(trades).filterValues { it > 0.0001 }.entries
                     .filter { detectAssetType(it.key) == "FII" }
@@ -364,6 +368,7 @@ private fun corDaFonte(label: String, detalhe: String): Color = when (label) {
     "ETF" -> COR_ORANGE
     "BDR" -> COR_SLATE
     else -> when {
+        detalhe.startsWith("Cadastrado") -> COR_PROVENTO
         detalhe.contains("TURBO") || detalhe.contains("CDI") -> COR_TURBO
         detalhe.contains("0,85%") -> COR_CYAN
         detalhe.contains("0,4%") -> COR_EMERALD
