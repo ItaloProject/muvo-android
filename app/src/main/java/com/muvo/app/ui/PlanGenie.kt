@@ -5,11 +5,14 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -436,124 +439,129 @@ fun PlanGenieOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
-    val clipboard = LocalClipboardManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val prefs = remember { context.getSharedPreferences("muvo_genio", Context.MODE_PRIVATE) }
-
-    var cdiAnual by remember { mutableStateOf(FALLBACK_CDI) }
-    var inputField by remember { mutableStateOf(TextFieldValue("")) }
-    val input = inputField.text
-    var keypad by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var msgs by remember { mutableStateOf<List<GenieMsg>>(emptyList()) }
-    var lastCalc by remember { mutableStateOf<LastCalc?>(null) }
-    var pending by remember { mutableStateOf<GeniePending?>(null) }
-    var session by remember { mutableStateOf(GenieSession()) }
-    var mem by remember { mutableStateOf(GenieMemState()) }
-    var learned by remember { mutableStateOf<List<LearnedPhrase>>(emptyList()) }
-    var missRef by remember { mutableStateOf<Pair<String, Long>?>(null) }
-    var serverTriedFor by remember { mutableStateOf<String?>(null) }
-    var hydratedKey by remember { mutableStateOf<String?>(null) }
-    var copiedBanner by remember { mutableStateOf(false) }
-
-    // Estado de Voz, Live, Segundo Plano (ROBO/PiP) e Ver Tela
-    val speaker = remember { RoboVoice.get(context) }
-    val alive = remember { AtomicBoolean(true) }
-    var voiceListener by remember { mutableStateOf<RoboVoiceListener?>(null) }
-    var voiceState by remember { mutableStateOf(if (speaker.isSpeaking()) GenieVoiceState.Speaking else GenieVoiceState.Idle) }
-    var liveActive by remember { mutableStateOf(false) }
-    var voiceRepliesOn by remember { mutableStateOf(false) }
-    var liveErrors by remember { mutableIntStateOf(0) }
-    var voiceError by remember { mutableStateOf<String?>(null) }
-    var triedSystemSpeech by remember { mutableStateOf(false) }
-    var showRoboBar by remember { mutableStateOf(false) }
-    var roboTick by remember { mutableIntStateOf(0) }
-    val roboAtivo = remember(roboTick) { RoboPrefs.isActive(context) }
-
-    var pendingVoiceResume by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pendingSystemSpeech by remember { mutableStateOf<((String) -> Unit)?>(null) }
-    val permLauncher = rememberLauncherForActivityResult(
+    val g = remember { GenieController(context, scope, api, context.getSharedPreferences("muvo_genio", Context.MODE_PRIVATE)) }
+    g.sync(userId, month, monthLabel, salary, groups, items, incomes, colors, onReloadGroups, onReloadItems, onIncomes, onOpenInvestir, onClose)
+    g.permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { grants ->
-        roboTick += 1
+        g.roboTick += 1
         val micOk = grants[Manifest.permission.RECORD_AUDIO] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         if (micOk) {
-            pendingVoiceResume?.invoke()
+            g.pendingVoiceResume?.invoke()
         }
-        pendingVoiceResume = null
+        g.pendingVoiceResume = null
     }
-    val speechDialogLauncher = rememberLauncherForActivityResult(
+    g.speechDialogLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        val cb = pendingSystemSpeech
-        pendingSystemSpeech = null
+        val cb = g.pendingSystemSpeech
+        g.pendingSystemSpeech = null
         if (!text.isNullOrBlank()) cb?.invoke(text)
     }
+    GenieOverlayContent(
+        g, userId, month, monthLabel, salary, groups, items, incomes, colors, api,
+        onReloadGroups, onReloadItems, onIncomes, onOpenInvestir, perguntaInicial, onConsumedPergunta, onClose,
+    )
+}
 
-    val storeKey = "muvo-genio:${userId.ifBlank { "local" }}:$month"
 
-    LaunchedEffect(Unit) {
-        cdiAnual = withContext(Dispatchers.IO) { api.marketCdi() }
-        learned = withContext(Dispatchers.IO) { runCatching { api.geniePhrases() }.getOrDefault(emptyList()) }
-        if (speaker.isSpeaking()) {
-            voiceState = GenieVoiceState.Speaking
-            speaker.rebind {
-                if (alive.get()) voiceState = GenieVoiceState.Idle
-            }
-        }
+private class GenieController(
+    val context: Context,
+    val scope: CoroutineScope,
+    val api: MuvoApi,
+    val prefs: SharedPreferences,
+) {
+    var userId: String = ""
+    var month: String = ""
+    var monthLabel: String = ""
+    var salary: Double = 0.0
+    var groups: List<PlanGroup> = emptyList()
+    var items: List<PlanItem> = emptyList()
+    var incomes: List<Income> = emptyList()
+    var colors: List<String> = emptyList()
+    var onReloadGroups: suspend () -> Unit = {}
+    var onReloadItems: suspend () -> Unit = {}
+    var onIncomes: (List<Income>) -> Unit = {}
+    var onOpenInvestir: () -> Unit = {}
+    var onClose: () -> Unit = {}
+
+    lateinit var permLauncher: ManagedActivityResultLauncher<Array<String>, Map<String, Boolean>>
+    lateinit var speechDialogLauncher: ManagedActivityResultLauncher<Intent, ActivityResult>
+
+    fun sync(
+        userId: String,
+        month: String,
+        monthLabel: String,
+        salary: Double,
+        groups: List<PlanGroup>,
+        items: List<PlanItem>,
+        incomes: List<Income>,
+        colors: List<String>,
+        onReloadGroups: suspend () -> Unit,
+        onReloadItems: suspend () -> Unit,
+        onIncomes: (List<Income>) -> Unit,
+        onOpenInvestir: () -> Unit,
+        onClose: () -> Unit,
+    ) {
+        this.userId = userId
+        this.month = month
+        this.monthLabel = monthLabel
+        this.salary = salary
+        this.groups = groups
+        this.items = items
+        this.incomes = incomes
+        this.colors = colors
+        this.onReloadGroups = onReloadGroups
+        this.onReloadItems = onReloadItems
+        this.onIncomes = onIncomes
+        this.onOpenInvestir = onOpenInvestir
+        this.onClose = onClose
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            alive.set(false)
-            voiceListener?.stop()
-            voiceListener = null
-            if (liveActive) RoboCaptureBridge.setLive(false)
-            // Não paramos speaker.stop() aqui: a fala continua persistente em segundo plano ao fechar/minimizar.
-        }
-    }
+    var cdiAnual by mutableStateOf(FALLBACK_CDI)
+    var inputField by mutableStateOf(TextFieldValue(""))
+    val input: String get() = inputField.text
+    var keypad by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+    var msgs by mutableStateOf<List<GenieMsg>>(emptyList())
+    var lastCalc by mutableStateOf<LastCalc?>(null)
+    var pending by mutableStateOf<GeniePending?>(null)
+    var session by mutableStateOf(GenieSession())
+    var mem by mutableStateOf(GenieMemState())
+    var learned by mutableStateOf<List<LearnedPhrase>>(emptyList())
+    var missRef by mutableStateOf<Pair<String, Long>?>(null)
+    var serverTriedFor by mutableStateOf<String?>(null)
+    var hydratedKey by mutableStateOf<String?>(null)
+    var copiedBanner by mutableStateOf(false)
 
-    // Restaura conversa e combinados por usuário + mês.
-    LaunchedEffect(storeKey) {
-        val raw = prefs.getString(storeKey, null)
-        if (raw != null) {
-            val loaded = restoreGenieState(raw)
-            msgs = loaded.msgs
-            session = loaded.session
-            mem = loaded.mem
-            pending = loaded.pending
-        } else {
-            msgs = emptyList()
-            session = GenieSession()
-            mem = GenieMemState()
-            pending = null
+    // Estado de Voz, Live, Segundo Plano (ROBO/PiP) e Ver Tela
+    val speaker = RoboVoice.get(context)
+    val alive = AtomicBoolean(true)
+    var voiceListener by mutableStateOf<RoboVoiceListener?>(null)
+    var voiceState by mutableStateOf(if (speaker.isSpeaking()) GenieVoiceState.Speaking else GenieVoiceState.Idle)
+    var liveActive by mutableStateOf(false)
+    var voiceRepliesOn by mutableStateOf(false)
+    var liveErrors by mutableIntStateOf(0)
+    var voiceError by mutableStateOf<String?>(null)
+    var triedSystemSpeech by mutableStateOf(false)
+    var showRoboBar by mutableStateOf(false)
+    var roboTick by mutableIntStateOf(0)
+    val roboAtivo: Boolean
+        get() {
+            roboTick
+            return RoboPrefs.isActive(context)
         }
-        lastCalc = null
-        hydratedKey = storeKey
-    }
 
-    LaunchedEffect(msgs, session, pending, mem, hydratedKey, storeKey) {
-        if (hydratedKey != storeKey) return@LaunchedEffect
-        runCatching {
-            prefs.edit().putString(storeKey, saveGenieState(msgs.takeLast(60), session, mem, pending)).apply()
-        }
-    }
+    var pendingVoiceResume by mutableStateOf<(() -> Unit)?>(null)
+    var pendingSystemSpeech by mutableStateOf<((String) -> Unit)?>(null)
 
-    LaunchedEffect(copiedBanner) {
-        if (copiedBanner) {
-            delay(1600)
-            copiedBanner = false
-        }
-    }
-
-    val today = remember { LocalDate.now() }
-    val daysInMonth = remember(month) { runCatching { YearMonth.parse(month).lengthOfMonth() }.getOrDefault(30) }
-    val snapshot = remember(month, monthLabel, salary, groups, items, today, daysInMonth) {
-        PlanSnapshot(
+    val storeKey: String get() = "muvo-genio:${userId.ifBlank { "local" }}:$month"
+    val today: LocalDate = LocalDate.now()
+    val daysInMonth: Int get() = runCatching { YearMonth.parse(month).lengthOfMonth() }.getOrDefault(30)
+    val snapshot: PlanSnapshot
+        get() = PlanSnapshot(
             month = month,
             monthLabel = monthLabel,
             salary = salary,
@@ -564,10 +572,8 @@ fun PlanGenieOverlay(
             todayDay = today.dayOfMonth,
             daysInMonth = daysInMonth,
         )
-    }
-    val groupNames = remember(groups) { groups.map { it.name } }
-    val knownNames = remember(items, groupNames) { items.map { it.name } + groupNames }
-    val suggestions = remember(input, knownNames) { suggest(input, knownNames) }
+    val groupNames: List<String> get() = groups.map { it.name }
+    val knownNames: List<String> get() = items.map { it.name } + groupNames
 
     fun withLastInput(text: String): String {
         val t = text.trim()
@@ -575,15 +581,6 @@ fun PlanGenieOverlay(
         return if (last != null && Regex("""^([+\-−*/×÷^]|x\s)""").containsMatchIn(t)) {
             "${asInput(last.raw)} $t"
         } else t
-    }
-
-    val preview = remember(input, groupNames, lastCalc, cdiAnual) {
-        val text = withLastInput(input)
-        if (!Regex("""\d""").containsMatchIn(text)) null
-        else {
-            val cmd = parseGenie(text, groupNames, cdiAnual)
-            if (cmd is GenieCmd.Calc) cmd.value else null
-        }
     }
 
     fun paidIn(groupName: String?, explicit: Boolean = false): Boolean =
@@ -619,7 +616,8 @@ fun PlanGenieOverlay(
         prefs.edit().remove(storeKey).apply()
     }
 
-    var relistenFn: () -> Unit = {}
+    var relistenFn: () -> Unit = { startListen(true) }
+    var sendFn: (raw: String?, fromVoice: Boolean) -> Unit = { r, v -> send(r, v) }
 
     fun stopVoiceInput() {
         voiceListener?.stop()
@@ -1734,7 +1732,6 @@ fun PlanGenieOverlay(
         return false
     }
 
-    lateinit var sendFn: (raw: String?, fromVoice: Boolean) -> Unit
 
     fun startListen(continuousLive: Boolean = liveActive) {
         if (busy || voiceState == GenieVoiceState.Listening) return
@@ -1810,7 +1807,6 @@ fun PlanGenieOverlay(
         listener.start()
     }
 
-    relistenFn = { startListen(true) }
 
     fun startLive() {
         if (liveActive) return
@@ -2014,16 +2010,6 @@ fun PlanGenieOverlay(
         }
     }
 
-    sendFn = { r, v -> send(r, v) }
-
-    LaunchedEffect(perguntaInicial) {
-        val p = perguntaInicial?.trim()
-        if (!p.isNullOrEmpty()) {
-            send(p, fromVoice = false)
-            onConsumedPergunta()
-        }
-    }
-
     fun pressKey(key: String) {
         when (key) {
             "=" -> send()
@@ -2054,7 +2040,109 @@ fun PlanGenieOverlay(
         }
     }
 
-    LaunchedEffect(msgs.size, busy) {
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GenieOverlayContent(
+    g: GenieController,
+    userId: String,
+    month: String,
+    monthLabel: String,
+    salary: Double,
+    groups: List<PlanGroup>,
+    items: List<PlanItem>,
+    incomes: List<Income>,
+    colors: List<String>,
+    api: MuvoApi,
+    onReloadGroups: suspend () -> Unit,
+    onReloadItems: suspend () -> Unit,
+    onIncomes: (List<Income>) -> Unit,
+    onOpenInvestir: () -> Unit,
+    perguntaInicial: String?,
+    onConsumedPergunta: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = g.context
+    val scope = g.scope
+    val listState = rememberLazyListState()
+    val clipboard = LocalClipboardManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val input = g.input
+    val suggestions = remember(input, g.knownNames) { suggest(input, g.knownNames) }
+    LaunchedEffect(Unit) {
+        g.cdiAnual = withContext(Dispatchers.IO) { api.marketCdi() }
+        g.learned = withContext(Dispatchers.IO) { runCatching { api.geniePhrases() }.getOrDefault(emptyList()) }
+        if (g.speaker.isSpeaking()) {
+            g.voiceState = GenieVoiceState.Speaking
+            g.speaker.rebind {
+                if (g.alive.get()) g.voiceState = GenieVoiceState.Idle
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            g.alive.set(false)
+            g.voiceListener?.stop()
+            g.voiceListener = null
+            if (g.liveActive) RoboCaptureBridge.setLive(false)
+            // Não paramos g.speaker.stop() aqui: a fala continua persistente em segundo plano ao fechar/minimizar.
+        }
+    }
+
+    // Restaura conversa e combinados por usuário + mês.
+    LaunchedEffect(g.storeKey) {
+        val raw = g.prefs.getString(g.storeKey, null)
+        if (raw != null) {
+            val loaded = restoreGenieState(raw)
+            g.msgs = loaded.msgs
+            g.session = loaded.session
+            g.mem = loaded.mem
+            g.pending = loaded.pending
+        } else {
+            g.msgs = emptyList()
+            g.session = GenieSession()
+            g.mem = GenieMemState()
+            g.pending = null
+        }
+        g.lastCalc = null
+        g.hydratedKey = g.storeKey
+    }
+
+    LaunchedEffect(g.msgs, g.session, g.pending, g.mem, g.hydratedKey, g.storeKey) {
+        if (g.hydratedKey != g.storeKey) return@LaunchedEffect
+        runCatching {
+            g.prefs.edit().putString(g.storeKey, saveGenieState(g.msgs.takeLast(60), g.session, g.mem, g.pending)).apply()
+        }
+    }
+
+    LaunchedEffect(g.copiedBanner) {
+        if (g.copiedBanner) {
+            delay(1600)
+            g.copiedBanner = false
+        }
+    }
+
+    val preview = remember(g.input, g.groupNames, g.lastCalc, g.cdiAnual) {
+        val text = g.withLastInput(g.input)
+        if (!Regex("""\d""").containsMatchIn(text)) null
+        else {
+            val cmd = parseGenie(text, g.groupNames, g.cdiAnual)
+            if (cmd is GenieCmd.Calc) cmd.value else null
+        }
+    }
+
+    LaunchedEffect(perguntaInicial) {
+        val p = perguntaInicial?.trim()
+        if (!p.isNullOrEmpty()) {
+            g.send(p, fromVoice = false)
+            onConsumedPergunta()
+        }
+    }
+
+    LaunchedEffect(g.msgs.size, g.busy) {
         val lastIdx = listState.layoutInfo.totalItemsCount - 1
         if (lastIdx >= 0) listState.animateScrollToItem(lastIdx)
     }
@@ -2063,21 +2151,21 @@ fun PlanGenieOverlay(
     val tecladoAberto = imeBottom > 0
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val compactVisor = tecladoAberto || screenHeightDp < 700
-    val lastAskId = remember(msgs) { msgs.lastOrNull { it is GenieMsg.Ask }?.id }
-    val lastMsgId = msgs.lastOrNull()?.id
+    val lastAskId = remember(g.msgs) { g.msgs.lastOrNull { it is GenieMsg.Ask }?.id }
+    val lastMsgId = g.msgs.lastOrNull()?.id
 
     val displayLabel: String
     val displayValue: String
     val displayLive: Boolean
     val canCopy: Boolean
     if (preview != null) {
-        displayLabel = withLastInput(input)
+        displayLabel = g.withLastInput(g.input)
         displayValue = "= ${plain(preview)}"
         displayLive = true
         canCopy = false
-    } else if (lastCalc != null) {
-        displayLabel = lastCalc!!.label
-        displayValue = lastCalc!!.value
+    } else if (g.lastCalc != null) {
+        displayLabel = g.lastCalc!!.label
+        displayValue = g.lastCalc!!.value
         displayLive = false
         canCopy = true
     } else {
@@ -2096,13 +2184,13 @@ fun PlanGenieOverlay(
     ) {
         // Cabeçalho
         val headerSubtitle = when {
-            liveActive && voiceState == GenieVoiceState.Listening -> "Live · ouvindo… fale agora"
-            liveActive && voiceState == GenieVoiceState.Thinking -> "Live · pensando…"
-            liveActive && voiceState == GenieVoiceState.Speaking -> "Live · falando…"
-            liveActive -> "Modo Live ativo · diga \"encerrar\" para sair"
-            voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
-            voiceState == GenieVoiceState.Speaking -> "Falando em voz alta…"
-            roboAtivo -> "Tela compartilhada (PiP) · $monthLabel"
+            g.liveActive && g.voiceState == GenieVoiceState.Listening -> "Live · ouvindo… fale agora"
+            g.liveActive && g.voiceState == GenieVoiceState.Thinking -> "Live · pensando…"
+            g.liveActive && g.voiceState == GenieVoiceState.Speaking -> "Live · falando…"
+            g.liveActive -> "Modo Live ativo · diga \"encerrar\" para sair"
+            g.voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
+            g.voiceState == GenieVoiceState.Speaking -> "Falando em voz alta…"
+            g.roboAtivo -> "Tela compartilhada (PiP) · $monthLabel"
             else -> "Calcula e organiza $monthLabel"
         }
         Row(
@@ -2117,7 +2205,7 @@ fun PlanGenieOverlay(
                     .size(40.dp)
                     .clip(CircleShape)
                     .background(Color.White)
-                    .border(2.dp, if (liveActive) EMERALD else SITE_FOREGROUND, CircleShape),
+                    .border(2.dp, if (g.liveActive) EMERALD else SITE_FOREGROUND, CircleShape),
             ) {
                 Image(
                     painter = painterResource(R.drawable.genio_avatar),
@@ -2137,20 +2225,20 @@ fun PlanGenieOverlay(
                 Text(
                     headerSubtitle,
                     style = SiteMicro,
-                    color = if (liveActive || roboAtivo) EMERALD else SITE_MUTED,
+                    color = if (g.liveActive || g.roboAtivo) EMERALD else SITE_MUTED,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (voiceState == GenieVoiceState.Speaking) {
+            if (g.voiceState == GenieVoiceState.Speaking) {
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(SITE_DESTRUCTIVE.copy(alpha = 0.16f))
                         .border(1.dp, SITE_DESTRUCTIVE.copy(alpha = 0.5f), CircleShape)
                         .clickable {
-                            speaker.stop()
-                            voiceState = GenieVoiceState.Idle
+                            g.speaker.stop()
+                            g.voiceState = GenieVoiceState.Idle
                         }
                         .heightIn(min = 34.dp)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -2163,23 +2251,23 @@ fun PlanGenieOverlay(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(if (showRoboBar || roboAtivo || liveActive) EMERALD.copy(alpha = 0.14f) else Color.Transparent)
-                    .clickable { showRoboBar = !showRoboBar },
+                    .background(if (g.showRoboBar || g.roboAtivo || g.liveActive) EMERALD.copy(alpha = 0.14f) else Color.Transparent)
+                    .clickable { g.showRoboBar = !g.showRoboBar },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Lucide.Eye,
                     contentDescription = "Recursos de voz, Live, tela e segundo plano",
-                    tint = if (showRoboBar || roboAtivo || liveActive) EMERALD else SITE_MUTED,
+                    tint = if (g.showRoboBar || g.roboAtivo || g.liveActive) EMERALD else SITE_MUTED,
                     modifier = Modifier.size(18.dp),
                 )
             }
-            if (msgs.isNotEmpty()) {
+            if (g.msgs.isNotEmpty()) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = !busy) { clearChat() },
+                        .clickable(enabled = !g.busy) { g.clearChat() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Lucide.Trash2, contentDescription = "Limpar conversa", tint = SITE_MUTED, modifier = Modifier.size(18.dp))
@@ -2198,7 +2286,7 @@ fun PlanGenieOverlay(
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(SITE_CARD_BORDER))
 
         AnimatedVisibility(
-            visible = showRoboBar,
+            visible = g.showRoboBar,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
@@ -2216,43 +2304,43 @@ fun PlanGenieOverlay(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     GenieToolbarPill(
-                        label = if (liveActive) "Live ativo · Parar" else "Modo Live",
-                        active = liveActive,
-                        onClick = { if (liveActive) stopLive() else startLive() },
+                        label = if (g.liveActive) "Live ativo · Parar" else "Modo Live",
+                        active = g.liveActive,
+                        onClick = { if (g.liveActive) g.stopLive() else g.startLive() },
                     )
                     GenieToolbarPill(
-                        label = if (roboAtivo) "Encerrar segundo plano (PiP)" else "Segundo plano (Orbe / PiP)",
-                        active = roboAtivo,
-                        onClick = { toggleRoboOverlay() },
+                        label = if (g.roboAtivo) "Encerrar segundo plano (PiP)" else "Segundo plano (Orbe / PiP)",
+                        active = g.roboAtivo,
+                        onClick = { g.toggleRoboOverlay() },
                     )
                     GenieToolbarPill(
-                        label = if (voiceRepliesOn || liveActive) "Voz: ligada" else "Voz: desligada",
-                        active = voiceRepliesOn || liveActive,
+                        label = if (g.voiceRepliesOn || g.liveActive) "Voz: ligada" else "Voz: desligada",
+                        active = g.voiceRepliesOn || g.liveActive,
                         onClick = {
-                            voiceRepliesOn = !voiceRepliesOn
-                            if (!voiceRepliesOn && !liveActive) {
-                                speaker.stop()
-                                if (voiceState == GenieVoiceState.Speaking) voiceState = GenieVoiceState.Idle
+                            g.voiceRepliesOn = !g.voiceRepliesOn
+                            if (!g.voiceRepliesOn && !g.liveActive) {
+                                g.speaker.stop()
+                                if (g.voiceState == GenieVoiceState.Speaking) g.voiceState = GenieVoiceState.Idle
                             }
                         },
                     )
                     GenieToolbarPill(
                         label = "Ver tela",
                         active = false,
-                        enabled = !busy,
-                        onClick = { send("Ver tela") },
+                        enabled = !g.busy,
+                        onClick = { g.send("Ver tela") },
                     )
                     GenieToolbarPill(
                         label = "Atualizar saldo",
                         active = false,
-                        enabled = !busy,
-                        onClick = { send("Atualizar saldo") },
+                        enabled = !g.busy,
+                        onClick = { g.send("Atualizar saldo") },
                     )
                     GenieToolbarPill(
                         label = "Depurador",
                         active = false,
-                        enabled = !busy,
-                        onClick = { send("Depurador") },
+                        enabled = !g.busy,
+                        onClick = { g.send("Depurador") },
                     )
                 }
             }
@@ -2267,7 +2355,7 @@ fun PlanGenieOverlay(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (msgs.isEmpty()) {
+            if (g.msgs.isEmpty()) {
                 item(key = "empty") {
                     Column(
                         modifier = Modifier
@@ -2307,7 +2395,7 @@ fun PlanGenieOverlay(
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                                        .clickable { send(ex) }
+                                        .clickable { g.send(ex) }
                                         .heightIn(min = 36.dp)
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.Center,
@@ -2333,21 +2421,21 @@ fun PlanGenieOverlay(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             GenieToolbarPill(
-                                label = if (liveActive) "Live ativo" else "Modo Live",
-                                active = liveActive,
-                                onClick = { if (liveActive) stopLive() else startLive() },
+                                label = if (g.liveActive) "Live ativo" else "Modo Live",
+                                active = g.liveActive,
+                                onClick = { if (g.liveActive) g.stopLive() else g.startLive() },
                             )
                             GenieToolbarPill(
-                                label = if (roboAtivo) "Segundo plano ativo" else "Compartilhar tela (PiP)",
-                                active = roboAtivo,
-                                onClick = { toggleRoboOverlay() },
+                                label = if (g.roboAtivo) "Segundo plano ativo" else "Compartilhar tela (PiP)",
+                                active = g.roboAtivo,
+                                onClick = { g.toggleRoboOverlay() },
                             )
                             BOT_EXAMPLES.forEach { ex ->
                                 Box(
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .border(1.dp, SITE_CARD_BORDER, CircleShape)
-                                        .clickable { send(ex) }
+                                        .clickable { g.send(ex) }
                                         .heightIn(min = 36.dp)
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.Center,
@@ -2363,18 +2451,18 @@ fun PlanGenieOverlay(
                     }
                 }
             } else {
-                val visible = msgs.filterNot { it is GenieMsg.RealAsk && it.done == "moved" }
+                val visible = g.msgs.filterNot { it is GenieMsg.RealAsk && it.done == "moved" }
                 itemsIndexed(visible, key = { _, m -> m.id }) { _, m ->
-                    val isActive = if (m is GenieMsg.Ask) pending != null && m.id == lastAskId else m.id == lastMsgId
+                    val isActive = if (m is GenieMsg.Ask) g.pending != null && m.id == lastAskId else m.id == lastMsgId
                     GenieMessageView(
                         msg = m,
                         groups = groups,
-                        busy = busy,
+                        busy = g.busy,
                         active = isActive,
                         onPick = { msg, groupName ->
-                            if (!busy && !msg.done) {
-                                patchMsg(msg.id) { if (it is GenieMsg.Pick) it.copy(done = true) else it }
-                                busy = true
+                            if (!g.busy && !msg.done) {
+                                g.patchMsg(msg.id) { if (it is GenieMsg.Pick) it.copy(done = true) else it }
+                                g.busy = true
                                 scope.launch {
                                     try {
                                         val nextCmd = when (val c = msg.cmd) {
@@ -2382,86 +2470,86 @@ fun PlanGenieOverlay(
                                             is GenieCmd.Spend -> c.copy(group = groupName)
                                             else -> c
                                         }
-                                        runCmd(nextCmd, "")
+                                        g.runCmd(nextCmd, "")
                                     } catch (e: Exception) {
-                                        push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
+                                        g.push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
                                     } finally {
-                                        busy = false
+                                        g.busy = false
                                     }
                                 }
                             }
                         },
                         onCancelPick = { msg ->
-                            patchMsg(msg.id) { if (it is GenieMsg.Pick) it.copy(done = true, cancelled = true) else it }
+                            g.patchMsg(msg.id) { if (it is GenieMsg.Pick) it.copy(done = true, cancelled = true) else it }
                         },
                         onReal = { msg, choice ->
-                            if (!busy && msg.done == null) {
-                                busy = true
+                            if (!g.busy && msg.done == null) {
+                                g.busy = true
                                 scope.launch {
                                     try {
-                                        answerReal(msg, choice)
+                                        g.answerReal(msg, choice)
                                     } catch (e: Exception) {
-                                        push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
+                                        g.push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
                                     } finally {
-                                        busy = false
+                                        g.busy = false
                                     }
                                 }
                             }
                         },
                         onUndo = { msg ->
                             val undoFn = msg.undo
-                            if (undoFn != null && !msg.undone && !busy) {
-                                busy = true
+                            if (undoFn != null && !msg.undone && !g.busy) {
+                                g.busy = true
                                 scope.launch {
                                     try {
                                         undoFn()
-                                        patchMsg(msg.id) { if (it is GenieMsg.Action) it.copy(undone = true) else it }
+                                        g.patchMsg(msg.id) { if (it is GenieMsg.Action) it.copy(undone = true) else it }
                                         val retry = msg.retry
                                         if (retry != null && groups.any { it.name != retry.fromGroup }) {
-                                            push(GenieMsg.Pick(newUid(), "Desfeito. Quer colocar em outro grupo?", retry.cmd, exclude = retry.fromGroup))
+                                            g.push(GenieMsg.Pick(newUid(), "Desfeito. Quer colocar em outro grupo?", retry.cmd, exclude = retry.fromGroup))
                                         }
                                     } catch (e: Exception) {
-                                        push(GenieMsg.Error(newUid(), e.message ?: "Não consegui desfazer."))
+                                        g.push(GenieMsg.Error(newUid(), e.message ?: "Não consegui desfazer."))
                                     } finally {
-                                        busy = false
+                                        g.busy = false
                                     }
                                 }
                             }
                         },
                         onConfirm = { msg ->
                             val runFn = msg.run
-                            if (runFn != null && !msg.done && !busy) {
-                                patchMsg(msg.id) { if (it is GenieMsg.Confirm) it.copy(done = true) else it }
-                                busy = true
+                            if (runFn != null && !msg.done && !g.busy) {
+                                g.patchMsg(msg.id) { if (it is GenieMsg.Confirm) it.copy(done = true) else it }
+                                g.busy = true
                                 scope.launch {
                                     try {
                                         runFn()
                                     } catch (e: Exception) {
-                                        push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
+                                        g.push(GenieMsg.Error(newUid(), e.message ?: "Algo deu errado. Tente de novo."))
                                     } finally {
-                                        busy = false
+                                        g.busy = false
                                     }
                                 }
                             }
                         },
-                        onForget = { msg -> forget(msg) },
-                        onChip = { c -> send(c) },
-                        onVote = { msg, vote -> scope.launch { voteWeb(msg, vote) } },
+                        onForget = { msg -> g.forget(msg) },
+                        onChip = { c -> g.send(c) },
+                        onVote = { msg, vote -> scope.launch { g.voteWeb(msg, vote) } },
                         onBotAction = { action ->
                             when (action.kind) {
                                 "investir", "vender" -> onOpenInvestir()
                                 "perfil" -> {
                                     val alvo = action.target ?: action.label.removePrefix("Perfil ").trim().lowercase()
-                                    if (alvo.isNotBlank() && !busy) {
-                                        busy = true
+                                    if (alvo.isNotBlank() && !g.busy) {
+                                        g.busy = true
                                         scope.launch {
                                             try {
                                                 withContext(Dispatchers.IO) { api.setRiskProfile(alvo) }
-                                                push(GenieMsg.Action(newUid(), "Perfil alterado para $alvo", emptyList()))
+                                                g.push(GenieMsg.Action(newUid(), "Perfil alterado para $alvo", emptyList()))
                                             } catch (e: Exception) {
-                                                push(GenieMsg.Error(newUid(), e.message ?: "Não consegui trocar o perfil."))
+                                                g.push(GenieMsg.Error(newUid(), e.message ?: "Não consegui trocar o perfil."))
                                             } finally {
-                                                busy = false
+                                                g.busy = false
                                             }
                                         }
                                     }
@@ -2469,13 +2557,13 @@ fun PlanGenieOverlay(
                                 else -> Unit
                             }
                         },
-                        onShareScreen = { toggleRoboOverlay() },
-                        onShareFile = { exp -> shareConhecimento(exp) },
-                        onApplySync = { syncMsg -> scope.launch { applyScreenSync(syncMsg) } },
+                        onShareScreen = { g.toggleRoboOverlay() },
+                        onShareFile = { exp -> g.shareConhecimento(exp) },
+                        onApplySync = { syncMsg -> scope.launch { g.applyScreenSync(syncMsg) } },
                     )
                 }
             }
-            if (busy) {
+            if (g.busy) {
                 item(key = "busy") {
                     Row(
                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
@@ -2493,22 +2581,22 @@ fun PlanGenieOverlay(
             }
         }
 
-        if (liveActive) {
+        if (g.liveActive) {
             GenieLiveStrip(
-                voiceState = voiceState,
-                partial = if (voiceState == GenieVoiceState.Listening) input else "",
+                voiceState = g.voiceState,
+                partial = if (g.voiceState == GenieVoiceState.Listening) g.input else "",
                 onMic = {
-                    when (voiceState) {
-                        GenieVoiceState.Listening -> stopVoiceInput()
+                    when (g.voiceState) {
+                        GenieVoiceState.Listening -> g.stopVoiceInput()
                         GenieVoiceState.Thinking -> Unit
-                        else -> startListen(true)
+                        else -> g.startListen(true)
                     }
                 },
-                onStopLive = { stopLive() },
+                onStopLive = { g.stopLive() },
             )
         }
 
-        voiceError?.let { vErr ->
+        g.voiceError?.let { vErr ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2522,7 +2610,7 @@ fun PlanGenieOverlay(
                     style = SiteMicro.copy(fontWeight = FontWeight.SemiBold),
                     color = SITE_MUTED,
                     modifier = Modifier
-                        .clickable { voiceError = null }
+                        .clickable { g.voiceError = null }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
@@ -2562,14 +2650,14 @@ fun PlanGenieOverlay(
                                 .clip(CircleShape)
                                 .clickable {
                                     clipboard.setText(AnnotatedString(displayValue))
-                                    copiedBanner = true
+                                    g.copiedBanner = true
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                if (copiedBanner) Lucide.Check else Lucide.Copy,
+                                if (g.copiedBanner) Lucide.Check else Lucide.Copy,
                                 contentDescription = "Copiar resultado",
-                                tint = if (copiedBanner) SITE_GREEN_400 else SITE_MUTED,
+                                tint = if (g.copiedBanner) SITE_GREEN_400 else SITE_MUTED,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -2600,9 +2688,9 @@ fun PlanGenieOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        if (copiedBanner) "Copiado" else displayLabel,
+                        if (g.copiedBanner) "Copiado" else displayLabel,
                         style = SiteMicro,
-                        color = if (copiedBanner) SITE_GREEN_400 else SITE_MUTED,
+                        color = if (g.copiedBanner) SITE_GREEN_400 else SITE_MUTED,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -2614,14 +2702,14 @@ fun PlanGenieOverlay(
                                 .clip(CircleShape)
                                 .clickable {
                                     clipboard.setText(AnnotatedString(displayValue))
-                                    copiedBanner = true
+                                    g.copiedBanner = true
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                if (copiedBanner) Lucide.Check else Lucide.Copy,
+                                if (g.copiedBanner) Lucide.Check else Lucide.Copy,
                                 contentDescription = "Copiar resultado",
-                                tint = if (copiedBanner) SITE_GREEN_400 else SITE_MUTED,
+                                tint = if (g.copiedBanner) SITE_GREEN_400 else SITE_MUTED,
                                 modifier = Modifier.size(14.dp),
                             )
                         }
@@ -2646,13 +2734,13 @@ fun PlanGenieOverlay(
         }
 
         // Banner de sessão (grupo fixo / gasto real ligado)
-        if (session.group != null || session.realAll || session.realGroups.isNotEmpty()) {
+        if (g.session.group != null || g.session.realAll || g.session.realGroups.isNotEmpty()) {
             val bannerShape = RoundedCornerShape(12.dp)
             val bannerText = when {
-                session.group != null ->
-                    "Itens novos vão para ${session.group}${if (paidIn(session.group)) ", como planejado e gasto real" else ""}"
-                session.realAll -> "Itens novos entram como planejado e gasto real"
-                else -> "Gasto real ligado em ${session.realGroups.joinToString(", ")}"
+                g.session.group != null ->
+                    "Itens novos vão para ${g.session.group}${if (g.paidIn(g.session.group)) ", como planejado e gasto real" else ""}"
+                g.session.realAll -> "Itens novos entram como planejado e gasto real"
+                else -> "Gasto real ligado em ${g.session.realGroups.joinToString(", ")}"
             }
             Row(
                 modifier = Modifier
@@ -2676,8 +2764,8 @@ fun PlanGenieOverlay(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable {
-                            session = GenieSession()
-                            showAnswer(Answer(title = "De volta ao normal: sem grupo fixo e itens só como planejado."))
+                            g.session = GenieSession()
+                            g.showAnswer(Answer(title = "De volta ao normal: sem grupo fixo e itens só como planejado."))
                         }
                         .heightIn(min = 36.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -2689,7 +2777,7 @@ fun PlanGenieOverlay(
         }
 
         // Tira de sugestões de autocompletar
-        if (suggestions.isNotEmpty() && !busy) {
+        if (suggestions.isNotEmpty() && !g.busy) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2704,7 +2792,7 @@ fun PlanGenieOverlay(
                             .background(INPUT_BG)
                             .border(1.dp, SITE_CARD_BORDER, CircleShape)
                             .clickable {
-                                inputField = TextFieldValue(s.value, TextRange(s.value.length))
+                                g.inputField = TextFieldValue(s.value, TextRange(s.value.length))
                             }
                             .heightIn(min = 34.dp)
                             .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -2729,28 +2817,28 @@ fun PlanGenieOverlay(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(if (keypad) SITE_FOREGROUND else Color.Transparent)
+                    .background(if (g.keypad) SITE_FOREGROUND else Color.Transparent)
                     .clickable {
-                        if (!keypad) {
+                        if (!g.keypad) {
                             keyboard?.hide()
                             focusManager.clearFocus()
                         }
-                        keypad = !keypad
+                        g.keypad = !g.keypad
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Lucide.Calculator,
-                    contentDescription = if (keypad) "Esconder teclado da calculadora" else "Mostrar teclado da calculadora",
-                    tint = if (keypad) SITE_BACKGROUND else SITE_MUTED,
+                    contentDescription = if (g.keypad) "Esconder teclado da calculadora" else "Mostrar teclado da calculadora",
+                    tint = if (g.keypad) SITE_BACKGROUND else SITE_MUTED,
                     modifier = Modifier.size(20.dp),
                 )
             }
 
             val placeholder = when {
-                voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
-                pending != null -> "Responda aqui…"
-                lastCalc != null -> "Continue a conta: + 10%, × 12…"
+                g.voiceState == GenieVoiceState.Listening -> "Ouvindo… fale agora"
+                g.pending != null -> "Responda aqui…"
+                g.lastCalc != null -> "Continue a conta: + 10%, × 12…"
                 else -> "Conta, carteira ou pedido…"
             }
             Box(
@@ -2761,20 +2849,20 @@ fun PlanGenieOverlay(
                     .background(INPUT_BG)
                     .border(
                         1.dp,
-                        if (voiceState == GenieVoiceState.Listening) EMERALD else SITE_CARD_BORDER,
+                        if (g.voiceState == GenieVoiceState.Listening) EMERALD else SITE_CARD_BORDER,
                         CircleShape,
                     )
                     .padding(horizontal = 16.dp, vertical = 11.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (input.isEmpty()) {
+                if (g.input.isEmpty()) {
                     Text(placeholder, style = SiteBody.copy(fontWeight = FontWeight.Normal), color = SITE_MUTED.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BasicTextField(
-                    value = inputField,
+                    value = g.inputField,
                     onValueChange = { nextVal ->
                         val grouped = groupCalcNumbers(nextVal.text)
-                        inputField = if (grouped != nextVal.text) {
+                        g.inputField = if (grouped != nextVal.text) {
                             TextFieldValue(grouped, TextRange(grouped.length))
                         } else nextVal
                     },
@@ -2785,12 +2873,12 @@ fun PlanGenieOverlay(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Send,
                     ),
-                    keyboardActions = KeyboardActions(onSend = { send() }),
+                    keyboardActions = KeyboardActions(onSend = { g.send() }),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
 
-            val listening = voiceState == GenieVoiceState.Listening
+            val listening = g.voiceState == GenieVoiceState.Listening
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -2798,35 +2886,35 @@ fun PlanGenieOverlay(
                     .background(
                         when {
                             listening -> EMERALD
-                            liveActive -> EMERALD.copy(alpha = 0.22f)
+                            g.liveActive -> EMERALD.copy(alpha = 0.22f)
                             else -> Color.Transparent
                         },
                     )
                     .border(
                         1.dp,
-                        if (listening || liveActive) EMERALD else SITE_CARD_BORDER,
+                        if (listening || g.liveActive) EMERALD else SITE_CARD_BORDER,
                         CircleShape,
                     )
-                    .clickable(enabled = !busy) {
-                        if (listening) stopVoiceInput() else startListen(liveActive)
+                    .clickable(enabled = !g.busy) {
+                        if (listening) g.stopVoiceInput() else g.startListen(g.liveActive)
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Lucide.Mic,
                     contentDescription = if (listening) "Parar microfone" else "Falar com o Muvo Gênio",
-                    tint = if (listening) SITE_BACKGROUND else if (liveActive) EMERALD else SITE_FOREGROUND,
+                    tint = if (listening) SITE_BACKGROUND else if (g.liveActive) EMERALD else SITE_FOREGROUND,
                     modifier = Modifier.size(19.dp),
                 )
             }
 
-            val canSend = input.isNotBlank() && !busy
+            val canSend = g.input.isNotBlank() && !g.busy
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(if (canSend) SITE_FOREGROUND else SITE_FOREGROUND.copy(alpha = 0.3f))
-                    .clickable(enabled = canSend) { send() },
+                    .clickable(enabled = canSend) { g.send() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -2840,7 +2928,7 @@ fun PlanGenieOverlay(
 
         // Teclado da calculadora animado
         AnimatedVisibility(
-            visible = keypad,
+            visible = g.keypad,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
@@ -2878,7 +2966,7 @@ fun PlanGenieOverlay(
                                     .clip(shape)
                                     .background(bg)
                                     .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, shape) else Modifier)
-                                    .clickable { pressKey(k) },
+                                    .clickable { g.pressKey(k) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (k == "⌫") {
@@ -2898,6 +2986,7 @@ fun PlanGenieOverlay(
         }
     }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
