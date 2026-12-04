@@ -15,7 +15,7 @@ data class ServerRouteContext(
 )
 
 private val NOT_AN_ITEM = Regex(
-    """^(?:e (?:se|no|na|nos|nas|em|com|de|do|da|para|pra|quanto|qual|quais)\b.*|se\b.*|quanto\b.*|quantos\b.*|quanta\w*\b.*|qual\b.*|quais\b.*|como\b.*|quando\b.*|onde\b.*|por\b.*|em\b.*|com\b.*|para\b.*|pra\b.*|de\b.*|ate\b.*|meses|mes|dias?|anos?|semanas?|mil|milhao|milhoes|k|reais|real)$""",
+    """^(?:e (?:se|no|na|nos|nas|em|com|de|do|da|para|pra|quanto|qual|quais)\b.*|se\b.*|quanto\b.*|quantos\b.*|quanta\w*\b.*|qual\b.*|quais\b.*|como\b.*|quando\b.*|onde\b.*|por\b.*|em\b.*|com\b.*|para\b.*|pra\b.*|de\b.*|ate\b.*|meses|mes|dias?|anos?|semanas?|mil|milhao|milhoes|k|reais|real|rend(?:e|em|eu|er|imentos?)(?: de| do| da)?)$""",
 )
 
 /** Nome que não pode ser um item do planejamento ("meses", "e se for", "quanto renda"…). */
@@ -59,10 +59,18 @@ fun isServerFirstTopic(text: String): Boolean {
 /** Pergunta de renda passiva sobre a carteira do usuário (não é consulta de sobra do mês). */
 fun isPassiveIncomeQuestion(text: String): Boolean = SERVER_TOPICS.take(2).any { it.containsMatchIn(cleanShort(text)) }
 
+private val YIELD_QUESTION = Regex(
+    """\b(?:quanto|quantos|qual|quais)\b.*\brend(?:e|em|eu|er|imentos?)\b|^rend(?:e|em|eu|er)\b.*\d|^rendimentos?(?: de| do| da)?\b.*\d""",
+)
+
+/** "quanto rende 1k", "rende 500", "rendimento de 1000": pergunta de rendimento, nunca lançamento de renda. */
+fun isYieldQuestion(text: String): Boolean = YIELD_QUESTION.containsMatchIn(cleanShort(text))
+
 fun replyAsksQuestion(reply: String): Boolean = reply.trimEnd().takeLast(220).contains('?')
 
 fun shouldAskServerFirst(text: String, ctx: ServerRouteContext): Boolean {
     if (isServerFirstTopic(text)) return true
+    if (isYieldQuestion(text) && parseFinance(normalize(text)) == null) return true
     return when (shortFollowUpKind(text)) {
         FollowUpKind.ANSWER -> ctx.awaitingServer
         FollowUpKind.CONTINUATION -> ctx.awaitingServer || ctx.lastWasServerAnswer

@@ -309,7 +309,7 @@ private fun parseRules(t: String, groups: List<String>, cdiAnual: Double): Genie
         return GenieCmd.Help
     }
     parseFinance(t)?.let { return GenieCmd.Finance(it) }
-    if (isPassiveIncomeQuestion(t)) return GenieCmd.Unknown
+    if (isPassiveIncomeQuestion(t) || isYieldQuestion(t)) return GenieCmd.Unknown
 
     if (!Regex("""\d""").containsMatchIn(t)) {
         if (Regex("""^(?:volta|voltar|volte)\s+(?:ao|pro|para o)\s+normal$|^modo normal$""").matches(t)) {
@@ -624,7 +624,7 @@ private fun fromIntent(intent: Intent, t: String, groups: List<String>): GenieCm
             else -> null
         }
     }
-    Intent.INCOME -> {
+    Intent.INCOME -> if (Regex("""^(?:quanto|quantos|qual|quais|como|quando|onde)\b""").containsMatchIn(t)) null else {
         val slots = extractSlots(t, emptyList(), IntentVerbs.INCOME)
         if (slots.value != null && slots.value > 0) {
             GenieCmd.AddIncome(capitalize(slots.name).ifEmpty { "Renda extra" }, slots.value)

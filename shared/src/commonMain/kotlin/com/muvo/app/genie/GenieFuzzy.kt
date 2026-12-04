@@ -55,6 +55,7 @@ private val COMMANDS = setOf(
 
 private val KEEP = setOf(
     "sobre", "venda", "vendas", "passo", "crise", "nove", "novos", "novas", "gasto", "gastos", "quanta", "posse",
+    "rende", "rendem", "rendeu", "render", "rendo", "rendes", "rendimento", "rendimentos", "renderam", "rendera", "rendendo",
 )
 
 private val RE_DIGIT = Regex("""\d""")

@@ -160,4 +160,51 @@ class GenieRoutingTest {
         assertTrue(replyAsksQuestion("Você recebe cerca de R$ 412 por mês. Quer ver de onde vem cada parte?"))
         assertFalse(replyAsksQuestion("Sua carteira rende 1,2% ao mês."))
     }
+
+    @Test
+    fun perguntasDeRendimentoNaoViramLancamentoDeRenda() {
+        listOf(
+            "quanto rende 1k", "quanto rende 1000 no cdb", "quanto rende 1000", "quanto renda 1k",
+            "quanto rende 1k por mes", "rende 500", "rendimento de 1000", "quanto rendeu 1000",
+        ).forEach {
+            val cmd = parse(it)
+            assertFalse(
+                cmd is GenieCmd.AddIncome || cmd is GenieCmd.DraftIncome || cmd is GenieCmd.AddItems,
+                "«$it» virou lançamento local: $cmd",
+            )
+        }
+    }
+
+    @Test
+    fun perguntasDeRendimentoVaoAoServidorPrimeiro() {
+        listOf("quanto rende 1k", "quanto rende 1000 no cdb", "rende 500", "rendimento de 1000", "Quanto rende 1k?").forEach {
+            assertTrue(shouldAskServerFirst(it, none), "«$it» deveria ir ao servidor primeiro")
+        }
+    }
+
+    @Test
+    fun calculoCompletoDeRendimentoContinuaLocal() {
+        val cmd = parse("quanto rendem 10 mil no cdb em 2 anos")
+        assertIs<GenieCmd.Finance>(cmd)
+        assertFalse(shouldAskServerFirst("quanto rendem 10 mil no cdb em 2 anos", none))
+    }
+
+    @Test
+    fun lancamentoDeRendaComVerboContinuaLocal() {
+        val recebi = parse("recebi 500 de renda")
+        assertIs<GenieCmd.AddIncome>(recebi)
+        assertEquals(500.0, recebi.value)
+        val ganhei = parse("ganhei 200")
+        assertIs<GenieCmd.AddIncome>(ganhei)
+        assertEquals(200.0, ganhei.value)
+        val adicionar = parse("adicionar renda 300")
+        assertIs<GenieCmd.AddIncome>(adicionar)
+        assertEquals(300.0, adicionar.value)
+        val renda = parse("renda de 500")
+        assertIs<GenieCmd.AddIncome>(renda)
+        assertEquals(500.0, renda.value)
+        listOf("recebi 500 de renda", "ganhei 200", "adicionar renda 300", "renda de 500").forEach {
+            assertFalse(shouldAskServerFirst(it, none), "«$it» não deveria ir ao servidor primeiro")
+        }
+    }
 }
