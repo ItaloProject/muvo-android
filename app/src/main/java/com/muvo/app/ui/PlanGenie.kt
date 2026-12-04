@@ -114,6 +114,7 @@ import androidx.core.content.ContextCompat
 import com.muvo.app.R
 import com.muvo.app.data.BotActionItem
 import com.muvo.app.data.BotMessage
+import com.muvo.app.data.BotReply
 import com.muvo.app.data.GenieSource
 import com.muvo.app.data.Income
 import com.muvo.app.data.MuvoApi
@@ -158,8 +159,12 @@ import com.muvo.app.genie.guessType
 import com.muvo.app.genie.looksLikeRephrase
 import com.muvo.app.genie.looksLikeWebQuestion
 import com.muvo.app.genie.money
+import com.muvo.app.genie.ServerRouteContext
+import com.muvo.app.genie.answerToText
 import com.muvo.app.genie.normalize
 import com.muvo.app.genie.parseGenie
+import com.muvo.app.genie.replyAsksQuestion
+import com.muvo.app.genie.shouldAskServerFirst
 import com.muvo.app.genie.plain
 import com.muvo.app.genie.suggest
 import com.muvo.app.genie.termAnswer
@@ -449,6 +454,7 @@ fun PlanGenieOverlay(
     var mem by remember { mutableStateOf(GenieMemState()) }
     var learned by remember { mutableStateOf<List<LearnedPhrase>>(emptyList()) }
     var missRef by remember { mutableStateOf<Pair<String, Long>?>(null) }
+    var serverTriedFor by remember { mutableStateOf<String?>(null) }
     var hydratedKey by remember { mutableStateOf<String?>(null) }
     var copiedBanner by remember { mutableStateOf(false) }
 
@@ -820,20 +826,41 @@ fun PlanGenieOverlay(
 
     fun buildBotHistory(): List<BotMessage> {
         val out = ArrayList<BotMessage>()
-        msgs.takeLast(14).forEach { m ->
+        msgs.takeLast(40).forEach { m ->
             when (m) {
                 is GenieMsg.User -> out.add(BotMessage("user", m.text))
                 is GenieMsg.BotReplyMsg -> out.add(BotMessage("assistant", m.text))
-                is GenieMsg.AnswerMsg -> {
-                    val txt = listOfNotNull(m.answer.title, m.answer.value, m.answer.text).joinToString(" ")
-                    if (txt.isNotBlank()) out.add(BotMessage("assistant", txt))
-                }
-                is GenieMsg.Action -> out.add(BotMessage("assistant", m.title))
-                is GenieMsg.Web -> out.add(BotMessage("assistant", m.answer))
+                is GenieMsg.AnswerMsg -> out.add(BotMessage("assistant", answerToText(m.answer)))
+                is GenieMsg.Action -> out.add(BotMessage("assistant", (listOf(m.title) + m.lines).joinToString(". ").take(700)))
+                is GenieMsg.Web -> out.add(BotMessage("assistant", m.answer.take(700)))
+                is GenieMsg.Pick -> out.add(BotMessage("assistant", m.prompt))
+                is GenieMsg.Ask -> out.add(BotMessage("assistant", listOfNotNull(m.prompt, m.hint).joinToString(" ")))
+                is GenieMsg.Confirm -> out.add(BotMessage("assistant", "${m.title}. ${m.detail}".take(700)))
                 else -> Unit
             }
         }
         return out
+    }
+
+    fun serverRouteContext(): ServerRouteContext {
+        val last = msgs.lastOrNull { it !is GenieMsg.User && it !is GenieMsg.FileMsg }
+        return when (last) {
+            is GenieMsg.BotReplyMsg -> ServerRouteContext(
+                awaitingServer = !last.sharePrompt && replyAsksQuestion(last.text),
+                lastWasServerAnswer = !last.sharePrompt,
+            )
+            is GenieMsg.Web -> ServerRouteContext(lastWasServerAnswer = true)
+            else -> ServerRouteContext()
+        }
+    }
+
+    suspend fun tryServerFirst(): Boolean {
+        val history = buildBotHistory()
+        val reply = withContext(Dispatchers.IO) { runCatching { api.botChat(history, "Plano") }.getOrNull() } ?: return false
+        if (RoboIntents.ehFallbackSemIa(reply.reply)) return false
+        RoboPrefs.setLastInsight(context, reply.reply)
+        push(GenieMsg.BotReplyMsg(newUid(), reply.reply, reply.actions))
+        return true
     }
 
     fun learn(miss: String, means: String) {
@@ -1349,8 +1376,10 @@ fun PlanGenieOverlay(
             else -> "chat"
         }
         val history = buildBotHistory()
-        val result = withContext(Dispatchers.IO) {
-            runCatching { api.botChat(history, "Plano") }
+        val result = if (serverTriedFor == text) {
+            Result.success(BotReply("", emptyList()))
+        } else {
+            withContext(Dispatchers.IO) { runCatching { api.botChat(history, "Plano") } }
         }
         val reading = RoboCaptureBridge.latestReading
         result.onSuccess { reply ->
@@ -1826,6 +1855,7 @@ fun PlanGenieOverlay(
         }
 
         val beforeCount = msgs.size
+        val routeCtx = serverRouteContext()
         push(GenieMsg.User(newUid(), text))
         busy = true
         if (liveActive) {
@@ -1835,6 +1865,12 @@ fun PlanGenieOverlay(
         scope.launch {
             try {
                 if (tratarComandoRobo(text, n)) return@launch
+
+                serverTriedFor = null
+                if (pending == null && shouldAskServerFirst(text, routeCtx)) {
+                    if (tryServerFirst()) return@launch
+                    serverTriedFor = text
+                }
 
                 val openPick = if (pending != null) null else msgs.lastOrNull { it is GenieMsg.Pick && !it.done && !it.cancelled } as? GenieMsg.Pick
                 if (openPick != null) {

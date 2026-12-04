@@ -253,7 +253,7 @@ fun answerFinance(
                 lines = lines,
                 note = "Regra dos 4%: $FREEDOM_MULTIPLE vezes o custo mensal. Projeção em valores de hoje, com rendimento de 4% ao ano acima da inflação." +
                     if (cmd.monthly == null && plan != null) " Usei o planejado do mês como custo de vida." else "",
-                chips = listOf("o que é renda passiva?", "o que é juros compostos?"),
+                chips = listOf("juntar ${target.toLong()} em 20 anos", "o que é renda passiva?", "o que é juros compostos?"),
             )
         }
     }

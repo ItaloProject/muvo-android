@@ -12,19 +12,33 @@ data class BotActionItem(val kind: String, val label: String, val target: String
 data class BotReply(val reply: String, val actions: List<BotActionItem>)
 
 /**
+ * Prepara o histórico para o servidor: descarta turnos vazios, junta turnos seguidos do mesmo papel
+ * (para não perder o que o Gênio respondeu localmente) e garante que comece em "user".
+ */
+fun sanitizeBotTurns(messages: List<BotMessage>, maxTurns: Int = 14): List<BotMessage> {
+    val turns = ArrayList<BotMessage>()
+    messages.forEach { m ->
+        val clean = m.content.trim()
+        if (clean.isEmpty()) return@forEach
+        val last = turns.lastOrNull()
+        if (last != null && last.role == m.role) {
+            turns[turns.lastIndex] = BotMessage(m.role, last.content + "\n" + clean)
+        } else {
+            turns.add(BotMessage(m.role, clean))
+        }
+    }
+    val tail = turns.takeLast(maxTurns).toMutableList()
+    while (tail.isNotEmpty() && tail.first().role != "user") tail.removeAt(0)
+    return tail
+}
+
+/**
  * Conversa com o assistente próprio do Muvo pelo servidor (POST /api/bot/chat), a mesma do site.
  * Envia o histórico limpo para que o reconhecimento de intenções (carteira, meta, termos, contas)
  * funcione exatamente como no site, sem depender de IA externa.
  */
 fun MuvoApi.botChat(messages: List<BotMessage>, tela: String): BotReply {
-    val turns = ArrayList<BotMessage>()
-    messages.takeLast(12).forEach { m ->
-        val clean = m.content.trim()
-        if (clean.isEmpty()) return@forEach
-        if (turns.isNotEmpty() && turns.last().role == m.role) turns.removeAt(turns.lastIndex)
-        turns.add(BotMessage(m.role, clean))
-    }
-    while (turns.isNotEmpty() && turns.first().role != "user") turns.removeAt(0)
+    val turns = sanitizeBotTurns(messages)
 
     val history = JSONArray()
     turns.forEach { m ->

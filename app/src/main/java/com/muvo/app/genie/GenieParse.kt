@@ -309,6 +309,7 @@ private fun parseRules(t: String, groups: List<String>, cdiAnual: Double): Genie
         return GenieCmd.Help
     }
     parseFinance(t)?.let { return GenieCmd.Finance(it) }
+    if (isPassiveIncomeQuestion(t)) return GenieCmd.Unknown
 
     if (!Regex("""\d""").containsMatchIn(t)) {
         if (Regex("""^(?:volta|voltar|volte)\s+(?:ao|pro|para o)\s+normal$|^modo normal$""").matches(t)) {
@@ -590,7 +591,8 @@ private fun parseRules(t: String, groups: List<String>, cdiAnual: Double): Genie
         if (bare.isNotEmpty() && bare.all { x ->
                 x != null && x.name.split(" ").size <= 4 &&
                     !Regex("""\d""").containsMatchIn(x.name) &&
-                    !Regex("""^(?:na verdade|e mais|mais|foram|foi|era)\b""").containsMatchIn(x.name)
+                    !Regex("""^(?:na verdade|e mais|mais|foram|foi|era)\b""").containsMatchIn(x.name) &&
+                    looksLikeItemName(x.name)
             }
         ) {
             return GenieCmd.AddItems(
