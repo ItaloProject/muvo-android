@@ -35,7 +35,17 @@ fun MuvoApi.planGroups(): List<PlanGroup> {
 }
 
 fun MuvoApi.createPlanGroup(name: String, color: String) {
-    request("POST", "/api/plan-groups", JSONObject().put("name", name).put("color", color))
+    createPlanGroupReturning(name, color)
+}
+
+fun MuvoApi.createPlanGroupReturning(name: String, color: String): PlanGroup {
+    val g = JSONObject(request("POST", "/api/plan-groups", JSONObject().put("name", name).put("color", color)))
+    return PlanGroup(
+        id = g.optString("id"),
+        name = g.optString("name"),
+        color = g.optString("color", color),
+        doneMonths = g.doneMonths(),
+    )
 }
 
 fun MuvoApi.updatePlanGroup(id: String, name: String, color: String) {
@@ -110,7 +120,16 @@ fun MuvoApi.planIncomes(month: String): List<Income> {
 }
 
 fun MuvoApi.addPlanIncome(month: String, description: String, amount: Double) {
-    request("POST", "/api/plan-income", JSONObject().put("month", month).put("description", description).put("amount", amount))
+    addPlanIncomeReturning(month, description, amount)
+}
+
+fun MuvoApi.addPlanIncomeReturning(month: String, description: String, amount: Double): List<Income> {
+    val res = JSONObject(request("POST", "/api/plan-income", JSONObject().put("month", month).put("description", description).put("amount", amount)))
+    val array = res.optJSONArray("incomes") ?: return planIncomes(month)
+    return (0 until array.length()).map { i ->
+        val r = array.getJSONObject(i)
+        Income(id = r.optString("id"), description = r.optString("description"), amount = r.optDouble("amount", 0.0))
+    }
 }
 
 /** Copia as receitas de outro mês para este. */
@@ -120,4 +139,13 @@ fun MuvoApi.copyPlanIncomes(month: String, copyFrom: String) {
 
 fun MuvoApi.deletePlanIncome(id: String) {
     request("DELETE", "/api/plan-income/$id")
+}
+
+fun MuvoApi.deletePlanIncomeReturning(id: String): List<Income> {
+    val res = JSONObject(request("DELETE", "/api/plan-income/$id"))
+    val array = res.optJSONArray("incomes") ?: return emptyList()
+    return (0 until array.length()).map { i ->
+        val r = array.getJSONObject(i)
+        Income(id = r.optString("id"), description = r.optString("description"), amount = r.optDouble("amount", 0.0))
+    }
 }

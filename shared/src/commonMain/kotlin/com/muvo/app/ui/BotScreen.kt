@@ -493,7 +493,7 @@ private fun MensagemUsuario(texto: String) {
 
 /** Texto da IA: parágrafos, listas e **negrito**. */
 @Composable
-private fun Resposta(texto: String, modifier: Modifier = Modifier) {
+internal fun Resposta(texto: String, modifier: Modifier = Modifier) {
     val numerado = Regex("^(\\d+)[.)]\\s+(.*)$")
     val marcado = Regex("^[-•*]\\s+(.*)$")
     val titulo = Regex("^#+\\s*")
@@ -578,7 +578,7 @@ private fun ListaSugestoes(enabled: Boolean = true, onEscolher: (String) -> Unit
 
 /** Follow-up curto após uma resposta: pílula compacta (não compete com o menu inicial). */
 @Composable
-private fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun ChipBot(rotulo: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
